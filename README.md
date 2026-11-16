@@ -1,36 +1,143 @@
 # Gestor de Beneficiarios para Entidades
 
-Versión actual: **0.9.0-beta.1**, en fase de pruebas y anterior a la primera versión estable.
+Para comprender la implementación, consulta [Cómo funciona el código y cómo se
+manejan los datos](docs/CODIGO-Y-DATOS.md): modelo familiar, historial por meses,
+guardado local, vigencia, recuentos e importación Excel.
+
+El [modelo de listado 2.0](docs/LISTADO-2.0.md) documenta sus cálculos y diferencias
+con el Excel exportado; el [inventario](docs/LISTADO-2.0-INVENTARIO.md) recoge las
+fórmulas, formatos condicionales y validaciones exactos de la plantilla actual.
+
+Versión actual: **0.9.0-beta.2**, en fase de pruebas y anterior a la primera versión estable.
+
+La entrega para la prueba con la entidad del 04/11/2026 incluye el instalador
+`GestorBeneficiarios-0.9.0-beta.2-Windows-setup.exe`, una
+[guía rápida imprimible](docs/sesion-entidad/guia-rapida.html), las
+[instrucciones de instalación](docs/sesion-entidad/INSTALACION-PRUEBA.txt) y la
+[hoja de comentarios](docs/sesion-entidad/hoja-feedback.html), agrupados en
+`GestorBeneficiarios-0.9.0-beta.2-Windows.zip`. Se utiliza el Excel de prueba
+aportado por la entidad. La instalación y las funciones de escritorio deben
+comprobarse en Windows.
+
+Esta entrega corrige la exportación trimestral cuando Excel reorganiza las rutas
+internas de las hojas al guardar la plantilla. El exportador identifica Listado,
+Resumen y Reparto por sus nombres y conserva la compatibilidad con la plantilla
+anterior.
+
+## Primera sesión con una entidad
+
+El [material de introducción y prueba](docs/sesion-entidad/LEEME.md) incluye una guía
+imprimible, una hoja de comentarios, un guion de 45 minutos y un Excel con familias
+ficticias para practicar. La [revisión de mejoras](REVISION-USABILIDAD-2026-10-29.md)
+recoge qué observar durante la cita.
+
+La persona titular debe tener **18 años o más**. La aplicación revisa su fecha de
+nacimiento al editar el listado y al cargar un Excel.
+
+## Inicio
+
+La aplicación abre en **Inicio**, con un resumen breve de los periodos elegidos: familias
+y beneficiarios registrados, pendientes del listado, familias de alta y de baja
+y cifras del mensual. Los accesos abren cada apartado con su filtro y periodo.
+Las cifras registradas incluyen bajas y familias archivadas; el recuento mensual
+mantiene el criterio guardado para ese mes, tanto automático como manual.
+
+En **Mensual → Resumen mensual** están visibles las acciones **Copiar imagen**,
+**Preparar correo** y **Generar Excel mensual**. El correo permite guardar un
+borrador con la imagen incrustada y elegir la aplicación de correo en Windows o
+Linux. En el navegador se descarga el `.eml`, o se copia la imagen para pegarla en el correo web. La ayuda de cada apartado
+se despliega cuando se necesita.
+
+## Periodos de trabajo
+
+El trimestre de trabajo y el mes de cierre mensual se eligen de forma independiente
+y se recuerdan al volver a abrir la aplicación. Por ejemplo, en diciembre puedes
+preparar el primer trimestre del año siguiente y seguir cerrando diciembre en Mensual.
+
+En Trimestral, el botón de calendario permite elegir el trimestre y el año. Al
+consultar otro trimestre, pulsa **Trabajar en este trimestre** para activar su edición.
+También puedes volver al trimestre anterior para terminarlo. El calendario real no
+cambia automáticamente el periodo de trabajo. Inicio muestra el trimestre activo y
+permite cambiar el mes de cierre con el mismo selector de calendario.
+
+Las ediciones se guardan en la versión del periodo de trabajo, manteniendo las
+versiones que ya existan de otros meses. La limpieza de bajas sigue siendo opcional.
 
 ## Edición del listado
 
-En **Mensual → Familias de alta**, los botones **Lista / Cuadrícula** permiten
+En **Trimestral → Listado**, el selector **Tabla / Familias** permite
+comparar las dos formas de trabajar. La tabla muestra las filas juntas, como un
+Excel y ofrece el icono **Ver ficha** junto al número de cada familia. En Familias se muestra una fila por titular, con el número de miembros. Pulsa
+una fila o **Ver ficha** para abrir la familia completa en una pantalla propia.
+El miembro seleccionado queda señalado en la ficha. **Volver al listado** recupera
+la búsqueda, los filtros, el foco y la posición desde la que entraste.
+
+La cabecera destaca **Añadir familia** y **Excel**. El menú **Más opciones (⋯)**
+reúne Imprimir, Ayuda y Eliminar bajas anteriores. La búsqueda única acepta nombres,
+documentos, «menores» y números de familia precedidos de **#**, por ejemplo **#12**.
+Todos los filtros están visibles en una barra: Todas, Por revisar, Caducadas,
+próximas vigencias, citas vencidas, visibilidad de bajas y familias archivadas.
+La selección se indica en cada control; **Todas** quita los filtros. El menú de cada fila
+reúne las acciones menos frecuentes, como borrar la familia.
+
+Las dos vistas utilizan los mismos registros, búsqueda, filtros, guardado automático,
+validaciones y botones Deshacer / Rehacer. Puedes añadir y quitar miembros y cambiar
+altas y bajas desde la ficha. La vista elegida se recuerda en este navegador u
+ordenador. En un trimestre en consulta, los datos siguen siendo de solo lectura.
+La ficha presenta las personas en el bloque principal y reúne derivación, vigencia,
+origen, próxima cita, teléfonos y observaciones en **Seguimiento**. En pantallas
+estrechas, Seguimiento aparece debajo de las personas. El estado se resume en una
+etiqueta y sus explicaciones se despliegan con **Ver detalle del estado**.
+El menú de cabecera incluye Imprimir ficha, Dar de alta/baja y Borrar familia.
+**Imprimir ficha** imprime esa familia; **Excel** conserva
+el contenido del trimestre, con independencia de la vista elegida.
+En **Teléfonos y observaciones** puedes usar **Teléfono**, **Observación** y **Fecha**
+para crear los campos que necesites, incluidos varios
+del mismo tipo. Cada fecha permite indicar una hora opcional. Los campos se pueden
+quitar por separado y el texto de observaciones anterior se conserva como una entrada.
+Cada entrada admite una etiqueta opcional, como «Teléfono de la madre» o «Cita con la entidad».
+Cada dato se guarda al salir del campo, admite Deshacer / Rehacer y se conserva entre trimestres y al
+actualizar la familia mediante Excel. Las observaciones se incluyen al imprimir la
+ficha; el Excel trimestral mantiene sus columnas habituales.
+La casilla **Ocultar familias de baja** filtra ambas vistas. **Todas** vuelve a
+mostrarlas. El Excel conserva las bajas del trimestre y las coloca después de
+las altas, ordenando cada grupo por número de familia sin renumerar expedientes.
+
+En el trimestre de trabajo activo, **Eliminar bajas anteriores** permite revisar y borrar juntas
+las familias de baja del trimestre anterior que ya no participan en el actual.
+Las familias con un alta futura registrada se conservan. La confirmación muestra
+los expedientes y los meses afectados: se eliminan las fichas y su histórico
+familiar, se liberan sus números y los resúmenes mensuales afectados conservan sus
+cifras como recuento manual. No se puede deshacer desde el listado.
+
+En **Mensual → Altas y bajas**, los botones **Lista / Cuadrícula** permiten
 elegir la presentación. La cuadrícula muestra tarjetas compactas con titular,
 documento, miembros, situación e inclusión en el recuento. Desde cada tarjeta se
 puede dar de alta/baja o abrir la familia en el listado trimestral. La vista
 elegida se recuerda en este navegador u ordenador cuando está disponible el
 almacenamiento de preferencias.
 
-Las tarjetas se organizan en páginas de 60 familias, ordenadas por número.
+Las tarjetas muestran todas las familias con desplazamiento continuo, ordenadas por número.
 La búsqueda y los filtros se aplican a todas las familias del periodo. Los
 totales mensuales conservan el recuento completo, con independencia de la página.
 
 Las familias se identifican como `#12` en pantalla; sus números siguen siendo
-numéricos en los datos y en Excel. La búsqueda del trimestral y de Familias de
-alta acepta tanto `12` como `#12`.
+numéricos en los datos y en Excel. En el trimestral, escribe `#12` para localizar
+una familia por número. En Altas y bajas se acepta tanto `12` como `#12`.
 
 La renovación se realiza cambiando las fechas de derivación y vigencia del
 titular. La documentación de menores no es obligatoria; la de adultos sí.
 
-`Ctrl+Z` y el botón **Deshacer** recuperan ediciones guardadas en las celdas del
+`Ctrl+Z` y el botón **Deshacer** recuperan ediciones guardadas y familias o miembros borrados del
 trimestral. `Ctrl+Mayús+Z`, `Ctrl+Y` y **Rehacer** vuelven a aplicarlas. En Mac se
 puede utilizar `⌘Z` y `⌘Mayús+Z`. Mientras escribes una casilla, se mantiene el
 deshacer de texto del navegador; `Escape` recupera su dato guardado.
 
-Se conservan hasta 100 ediciones durante la sesión, incluidas fechas compartidas,
-origen y condición de menor. El historial se reinicia al recargar, importar o
-añadir/borrar familias o miembros. Los borrados tienen su propio botón
-**Deshacer borrado**. Cada recuperación se guarda y actualiza el recuento
+Se conservan hasta 100 cambios durante la sesión, incluidas fechas compartidas,
+origen, condición de menor, observaciones y altas o borrados de familias y miembros.
+Todos se deshacen y rehacen en el mismo orden. El historial se reinicia al recargar,
+importar, cambiar el periodo de trabajo o realizar una limpieza de datos.
+Cada recuperación se guarda y actualiza el recuento
 automático, conservando las versiones de meses anteriores.
 
 ## Reglas de vigencia y recuento
@@ -46,9 +153,11 @@ La [guía de fórmulas y reglas del Excel y la app](GUIA-EXCEL-2.0.md) recoge la
   de cerrar y abrir la aplicación. Marcar No muestra solo la fecha calculada y desmarcarlo recupera la original.
   Cambiar la derivación recalcula el límite automático y la fecha aplicada.
 - El mensual cuenta las familias que continúan de alta y con vigencia válida al
-  cierre del mes, con margen de 90 días. El trimestral conserva la participación
+  cierre del mes. Si lleva entre 1 y 90 días caducada, necesita una cita válida
+  no anterior al cierre ni posterior a vigencia más 90 días. El trimestral conserva la participación
   anterior aunque después haya baja. Las bajas se archivan al cambiar de trimestre.
-- La próxima cita sirve para seguir la renovación y no condiciona el recuento.
+- Con vigencia al día no hace falta cita para contar. Con vigencia caducada entre
+  1 y 90 días, la cita válida del titular es obligatoria para el recuento mensual.
   Debe ser una fecha real, de hoy o futura, y puede ser anterior o igual al vencimiento.
   Se mantiene el máximo de vigencia más 90 días y el aviso de cita pendiente o inválida.
 - La exportación utiliza `Modelo  listado v(2.0).xlsx` con las columnas de origen y vigencia
@@ -57,6 +166,17 @@ La [guía de fórmulas y reglas del Excel y la app](GUIA-EXCEL-2.0.md) recoge la
   el máximo de tres meses sin ampliar una vigencia más corta. Se conservan las citas de todos los miembros y la marca de menor.
   El reparto mensual está en un [Excel independiente](GUIA-RESUMEN-MENSUAL.md).
   La pantalla Reparto usa las cifras del resumen mensual seleccionado.
+- Las bajas muestran **De baja** en amarillo en la app y no generan tareas de renovación.
+  El Excel añade **Situación** y **Mes de baja** en cada persona; J muestra
+  **No aplica** y la fila se distingue en gris con bordes visibles. Las familias de baja con
+  participación registrada cuentan una sola vez en su trimestre, aunque falte
+  vigencia o cita, y se archivan después. Se mantienen las comprobaciones de
+  identidad. La situación corresponde al mes de referencia del Excel.
+  Al importar ese Excel se conserva la baja; no se deshace una reactivación posterior.
+- En el Excel trimestral, la alerta de la columna J indica los días que faltan
+  desde hoy hasta el vencimiento: para familias de alta, positivo significa vigente, cero vence hoy y
+  negativo indica caducada. Las alertas y citas usan la fecha actual; las edades
+  y el recuento trimestral conservan su criterio de cierre y participación.
 - En el trimestral, los rangos de edad usan años cumplidos: 0–2, 3–18 y 19–100, como la plantilla 2.0.
 - «Caducada» indica que venció la vigencia y aún no han pasado más de 90 días.
   «Fuera de plazo» indica una cita no válida; «Fuera de recuento», más de 90 días desde
@@ -735,16 +855,17 @@ LibreOffice). En el navegador, el archivo se descarga con el nombre
 
 ## Trimestral y Mensual
 
-La navegación se organiza en dos secciones con sus subpáginas:
+Desde Inicio puedes acceder a dos secciones con sus subpáginas:
 
 - **Trimestral → Listado y Resumen del listado.** La columna Situación permite
   indicar el alta o baja desde el mes seleccionado. Las familias de baja siguen
   visibles durante su trimestre y pasan al histórico al comenzar el siguiente.
   «Ver familias archivadas» permite recuperarlas. Los números siguen reservados.
   El resumen conserva las familias vigentes en algún momento del trimestre.
-- **Mensual → Familias de alta, Resumen mensual y Reparto.** El mes representa
+- **Mensual → Altas y bajas, Resumen mensual y Reparto.** El mes representa
   el cierre para prever alimentos del siguiente: se cuentan las familias que
-  continúan de alta y cumplen la vigencia, con margen de 90 días incluido.
+  continúan de alta y tienen vigencia al día, o hasta 90 días de caducidad con
+  cita válida al cierre y dentro de ese plazo.
   Las edades se calculan al último día del mes. Los grupos son menores sin edad,
   0–2, 3–17 y 18 o más; se admiten familias de 1–10 miembros para exportar.
 

@@ -1,7 +1,7 @@
 import { motivoExclusion, diaFecha, diaHoy } from './vigencia.mjs';
 export const alimentos = ['Leche', 'Harinas y gofio', 'Arroz', 'Pasta', 'Legumbres', 'Salsas variadas', 'Aceites', 'Pescado en conserva', 'Carne en conserva'];
 export const MAX_REPARTO_FILAS = 16;
-export const AVISO_RECUENTO_REPARTO = 'Las familias cuentan en Resumen y Reparto durante los primeros 90 días desde el vencimiento, incluido el día 90, con o sin cita. Desde el día 91 quedan excluidas aunque tengan cita. También se excluyen si falta una vigencia válida. La próxima cita sirve para seguir la renovación y puede ser anterior al vencimiento.';
+export const AVISO_RECUENTO_REPARTO = 'En las hojas Resumen y Reparto de este Excel trimestral, las familias cuentan durante los primeros 90 días desde el vencimiento, incluido el día 90, con o sin cita. Desde el día 91 quedan excluidas aunque tengan cita. También se excluyen si falta una vigencia válida. Este criterio es distinto del resumen mensual de la aplicación: si la vigencia ha caducado al cierre del mes, el mensual exige una cita válida dentro del plazo de 90 días.';
 // Las fechas compartidas y las citas no identifican a un beneficiario.
 // Un menor declarado cuenta aunque falten su nombre y su fecha de nacimiento.
 export function tieneDatosBeneficiario(persona) {

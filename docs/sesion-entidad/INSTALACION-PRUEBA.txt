@@ -1,0 +1,36 @@
+GESTOR DE BENEFICIARIOS — PRUEBA CON UNA ENTIDAD
+Versión: 0.9.0-beta.2 | Preparada: 04/11/2026
+
+INSTALACIÓN EN WINDOWS DE 64 BITS
+1. Copia y extrae todo el ZIP en el ordenador de la entidad.
+2. Ejecuta GestorBeneficiarios-0.9.0-beta.2-Windows-setup.exe y sigue
+   las pantallas en español. Se instala para el usuario actual de Windows.
+3. Si falta Microsoft WebView2, el instalador necesita Internet para descargarlo.
+   La aplicación funciona sin conexión una vez instalada.
+4. Abre Gestor de beneficiarios. Cierra y vuelve a abrir tras un primer cambio
+   de prueba para comprobar que conserva los datos.
+
+PRIMERA PRUEBA
+- Usa vuestro Excel de familias de prueba; no se incluye otro listado en el ZIP.
+- Abre GUIA-RAPIDA.html en el navegador. Se puede imprimir con Ctrl+P en A4.
+- Carga el Excel desde Trimestral > Cargar Excel. Debe ser un .xlsx compatible
+  con la hoja Listado de la plantilla. Revisa el informe antes de confirmar.
+- Comprueba el trimestre de trabajo y el mes de cierre mensual por separado.
+- Prueba búsqueda, edición, altas/bajas y generación de los dos Excel.
+- Abre HOJA-COMENTARIOS.html para imprimir y recoger las observaciones.
+
+DATOS Y ALCANCE DE LA PRUEBA
+Los datos se guardan en la cuenta de Windows de este ordenador. Una nueva
+instalación o actualización conserva los datos de esa cuenta: no crea un entorno
+de ensayo separado. Si ya se usa la aplicación con datos reales, utiliza una
+cuenta de Windows distinta para esta prueba.
+
+Al cargar un listado, las familias ausentes pasan a baja; las bajas guardadas
+no se reactivan por volver a importar. El archivo Excel original no se modifica.
+Conserva los Excel generados. El trimestral traslada las familias, pero no todo
+el historial mensual. No existe sincronización entre ordenadores.
+
+Es una versión beta. El instalador no está firmado digitalmente y Windows puede
+mostrar un aviso de editor desconocido. Comprueba el origen antes de ejecutarlo.
+La instalación, apertura y funciones de escritorio deben comprobarse en Windows;
+la compilación y las pruebas automáticas se realizan desde Linux.

@@ -10,7 +10,7 @@ export function resumenParaEnviar(datos) {
   const entidad = datos.entidad.trim();
   const periodo = nombreMes(datos.mes);
   const familias = datos.tamanos.map((n, i) => [`${i + 1} ${i === 0 ? 'miembro' : 'miembros'}`, Number(n)]);
-  const edades = GRUPOS_MENSUALES.map((grupo, i) => [grupo, Number(datos.edades[i])]);
+  const edades = GRUPOS_MENSUALES.map((grupo, i) => [grupo, Number(datos.edades[i + 1])]);
   return {
     entidad, periodo, familias, edades, totalFamilias: r.familias, totalPersonas: r.personas,
     archivo: `Resumen-mensual-${datos.mes}.png`,
@@ -32,6 +32,36 @@ export function resumenParaEnviar(datos) {
 export function enlaceBorrador({ para, asunto, cuerpo }) {
   if (!/^[^\s@,;?&#]+@[^\s@,;?&#]+\.[^\s@,;?&#]+$/.test(para)) throw new Error('Escribe un destinatario de correo válido.');
   return `mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo.replace(/\r?\n/g, '\r\n'))}`;
+}
+
+// Borrador MIME con la imagen incrustada; no depende de imágenes remotas.
+export function correoConImagen({ para, asunto, entidad }, dataUrl) {
+  if (!/^[^\s@,;?&#]+@[^\s@,;?&#]+\.[^\s@,;?&#]+$/.test(para)) throw new Error('Escribe un destinatario de correo válido.');
+  if (!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(dataUrl)) throw new Error('No se pudo preparar la imagen del resumen.');
+  const base64 = texto => btoa(Array.from(new TextEncoder().encode(texto), byte => String.fromCharCode(byte)).join(''));
+  const lineas = texto => texto.match(/.{1,76}/g).join('\r\n');
+  const partesAsunto = [];
+  let fragmento = '';
+  for (const caracter of asunto) {
+    if (new TextEncoder().encode(fragmento + caracter).length > 42) {
+      partesAsunto.push(`=?UTF-8?B?${base64(fragmento)}?=`);
+      fragmento = '';
+    }
+    fragmento += caracter;
+  }
+  partesAsunto.push(`=?UTF-8?B?${base64(fragmento)}?=`);
+  const boundary = 'gestor-resumen-mensual';
+  const html = `<html><body><p>Buenos días,</p><p>Enviamos el resumen mensual.</p><img src="cid:resumen-mensual@gestor" alt="Resumen mensual" width="900" style="max-width:100%;height:auto"><p>Un saludo,<br>${esc(entidad)}</p></body></html>`;
+  return [
+    `To: ${para}`, `Subject: ${partesAsunto.join('\r\n ')}`, `Date: ${new Date().toUTCString()}`,
+    'X-Unsent: 1', 'MIME-Version: 1.0',
+    `Content-Type: multipart/related; boundary="${boundary}"; type="text/html"`, '',
+    `--${boundary}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', lineas(base64(html)),
+    `--${boundary}`, 'Content-Type: image/png; name="resumen-mensual.png"',
+    'Content-Transfer-Encoding: base64', 'Content-ID: <resumen-mensual@gestor>',
+    'Content-Disposition: inline; filename="resumen-mensual.png"', '', lineas(dataUrl.split(',')[1]),
+    `--${boundary}--`, '',
+  ].join('\r\n');
 }
 
 // Informe independiente de los controles y del tamaño de la ventana.

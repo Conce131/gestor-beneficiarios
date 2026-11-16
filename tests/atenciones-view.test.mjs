@@ -27,8 +27,26 @@ test('las pantallas conservan atenciones históricas, escapan nombres y distingu
     assert.match(html, /data-attendance-quick-status role="status"/);
     assert.doesNotMatch(html, /data-action="refreshAttendance"/);
     assert.match(paginaMensual(datos, {}), /data-month-count="tamanos:0"[^>]*readonly/);
-    assert.match(paginaMensual(datos, {}), /Falta revisar el nacimiento/);
+    assert.match(paginaMensual(datos, {}), /Falta una fecha de nacimiento válida/);
     assert.doesNotMatch(paginaMensual(manual, {}), /readonly/);
     assert.match(paginaAtenciones(manual, {}, [], { fecha: '2026-10-22' }), /Contar desde las atenciones/);
+  } finally { await server.close(); }
+});
+
+test('el resumen mensual muestra todos los bloqueos y solo indica listo cuando se resuelven', async () => {
+  const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false } });
+  try {
+    const { totalesMensuales } = await server.ssrLoadModule('/src/mensual-view.js');
+    const datos = crearMensual('2026-10');
+    datos.tamanos[0] = 1;
+    const errores = totalesMensuales(datos);
+    assert.match(errores, /data-check="error"/);
+    assert.match(errores, /Escribe el nombre de la entidad/);
+    assert.match(errores, /debe coincidir con el total por edades/);
+    datos.edades[3] = 1;
+    assert.match(totalesMensuales(datos), /data-check="error"/);
+    datos.entidad = 'Entidad';
+    assert.match(totalesMensuales(datos), /data-check="ok"/);
+    assert.match(totalesMensuales(datos), /Ya puedes generar el Excel/);
   } finally { await server.close(); }
 });

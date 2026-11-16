@@ -12,7 +12,11 @@ export function saveReparto(data) {
   const snapshot = structuredClone(data);
   const write = queue.then(async () => {
     if (isTauri()) {
-      const s = await getStore(); await s.set('alimentos', snapshot); await s.save();
+      const s = await getStore();
+      const anterior = await s.get('alimentos');
+      await s.set('alimentos', snapshot);
+      try { await s.save(); }
+      catch (error) { await s.set('alimentos', anterior ?? null); throw error; }
     } else await writeBrowserData('gestor-reparto', snapshot);
   });
   queue = write.catch(() => {});

@@ -16,8 +16,10 @@ export function saveMensuales(datos) {
   const write = queue.then(async () => {
     if (isTauri()) {
       const s = await getStore();
+      const anterior = await s.get('meses');
       await s.set('meses', snapshot);
-      await s.save();
+      try { await s.save(); }
+      catch (error) { await s.set('meses', anterior ?? null); throw error; }
     } else await writeBrowserData('gestor-mensuales', snapshot);
   });
   queue = write.catch(() => {});

@@ -1,0 +1,181 @@
+/* Herramientas y ficha: cada bloque sigue el orden de trabajo. */
+@media screen {
+  .action-menu{position:relative;flex:none;margin:0}
+  .action-menu>summary{display:flex;align-items:center;justify-content:center;width:34px;height:34px;box-sizing:border-box;border:1px solid #b9c9d4;border-radius:6px;background:#fff;color:#36566c;list-style:none;cursor:pointer}
+  .action-menu>summary::-webkit-details-marker{display:none}
+  .action-menu>summary .icon{width:20px;height:20px;margin:0}
+  .action-menu>summary:hover,.action-menu[open]>summary{background:#eaf1f5;border-color:#7898ad}
+  .action-menu-panel{position:absolute;top:calc(100% + 6px);right:0;z-index:50;width:290px;max-width:calc(100vw - 32px);max-height:65dvh;overflow:auto;padding:7px;border:1px solid #c3d0da;border-radius:8px;background:#fff;box-shadow:0 8px 24px #193f5526}
+  .action-menu-panel>button{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:38px;padding:8px 10px;border:0;border-radius:4px;background:#fff;color:#24485e;text-align:left;font-size:13px;white-space:normal}
+  .action-menu-panel>button:hover{background:#edf3f7}
+  .action-menu-panel>button.danger{color:#a52828}
+  .action-menu-panel>button.danger:hover{background:#fff1f0}
+  .action-menu-panel p{margin:7px 10px;color:#637480;font-size:12px;line-height:1.4}
+  .action-menu-divider{height:1px;margin:5px;background:#e1e8ed}
+  #app[data-view="listado"] .list-controls.list-tools-redesigned{display:flex;flex-direction:column;gap:12px;padding:16px 18px;background:#fff;border-bottom:1px solid #dbe3e8;position:relative;z-index:20}
+  /* Los encabezados y campos de la tabla quedan dentro de su propia capa. */
+  #app[data-view="listado"] .list-tools-redesigned~#beneficiaryTable{position:relative;z-index:0}
+  #app[data-view="listado"] .list-tools-redesigned .list-workspace-heading{align-items:center;gap:12px;flex-wrap:wrap}
+  #app[data-view="listado"] .list-tools-redesigned .list-workspace-heading>div:first-child{display:block}
+  #app[data-view="listado"] .list-tools-redesigned h2{font-size:20px}
+  .list-heading-period{display:inline-block;margin-left:10px;font-size:13px;font-weight:400;color:#637480}
+  #app[data-view="listado"] .list-tools-redesigned .list-intro{font-size:12px;margin-top:5px}
+  #app[data-view="listado"] .list-tools-redesigned .list-workspace-actions{width:auto;max-width:100%;margin-left:auto}
+  #app[data-view="listado"] .list-tools-redesigned .list-workspace-action-buttons{align-items:center;flex-wrap:wrap;gap:8px}
+  #app[data-view="listado"] .list-tools-redesigned .list-workspace-action-buttons>button{min-height:36px;padding:7px 12px}
+  #app[data-view="listado"] .list-tools-redesigned .list-workspace-action-buttons .status-legend{display:block;flex:none;width:auto;max-width:100%;margin:0}
+  #app[data-view="listado"] .list-tools-redesigned .status-legend>summary{min-height:auto;padding:4px 0;border:0;border-radius:0;background:transparent;font-family:Arial,sans-serif;font-size:12px;font-weight:600;white-space:normal}
+  #app[data-view="listado"] .list-tools-redesigned .status-legend>summary:hover{text-decoration:underline}
+  #app[data-view="listado"] .list-tools-redesigned .quarter-departures{margin:5px;font-size:12px}
+  #app[data-view="listado"] .list-tools-redesigned .list-search-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0}
+  #app[data-view="listado"] .list-tools-redesigned .list-filters{flex:1;min-width:240px;margin:0;padding:0;border:0}
+  #app[data-view="listado"] .list-tools-redesigned .text-search{flex:1;min-width:0;margin:0}
+  #app[data-view="listado"] .list-tools-redesigned .search{height:38px;min-height:38px;padding:8px 35px 8px 12px;border:1px solid #b8cbd7;border-radius:6px;background:#f8fafb;font-size:14px}
+  #app[data-view="listado"] .list-tools-redesigned .list-view-switch{flex:none;background:#f5f8fa}
+  #app[data-view="listado"] .list-tools-redesigned .pending-workspace{width:100%;min-width:0;max-width:none;padding:0;border:0;background:transparent}
+  #app[data-view="listado"] .list-tools-redesigned .pending-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  #app[data-view="listado"] .list-tools-redesigned .quick-filters{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+  #app[data-view="listado"] .list-tools-redesigned .quick-filters button{min-height:32px;padding:6px 10px;border:1px solid #d3dfe6;border-radius:5px;background:#fff;color:#52616c;font-size:12px;box-sizing:border-box}
+  #app[data-view="listado"] .list-tools-redesigned .quick-filters button[aria-pressed="true"]{border-color:#245b7a;background:#e9f2f8;color:#193f55;box-shadow:inset 0 -2px #245b7a}
+  #app[data-view="listado"] .list-tools-redesigned .quick-filters .pending-show-families.has-pending-items{border-color:#d7a920;background:#fff3c4;color:#674b00;box-shadow:none}
+  #app[data-view="listado"] .list-tools-redesigned .quick-filters .pending-show-families.has-pending-items:hover{background:#ffeb9c}
+  #app[data-view="listado"] .list-tools-redesigned .quick-filters .pending-show-families.has-pending-items[aria-pressed="true"]{border-color:#a66d00;background:#ffe59a;color:#674b00;box-shadow:inset 0 -2px #a66d00}
+  #app[data-view="listado"] .list-tools-redesigned .pending-show-families.has-pending-items strong{background:#fff9e6;color:#674b00}
+  #app[data-view="listado"] .list-tools-redesigned .pending-toolbar{justify-content:flex-start;gap:10px 16px}
+  #app[data-view="listado"] .list-visibility-filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px}
+  #app[data-view="listado"] .list-visibility-filters .list-archive-toggle{display:flex;align-items:center;gap:8px;margin:0;color:#3d5667;font-size:12px}
+  #app[data-view="listado"] .list-tools-redesigned .pending-actions{margin-left:auto}
+  .list-archive-toggle input{width:17px;height:17px;margin:0}
+  #app[data-view="listado"] .list-tools-redesigned [hidden]{display:none!important}
+  #app[data-view="listado"] .list-tools-redesigned .history-hint{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:8px 10px;background:#fff7e5;color:#69551e;font-size:12px}
+  .history-hint button{min-height:30px;padding:5px 8px;font-size:12px}
+  /* Acciones junto a Miembros; cada miembro conserva su botón en su fila. */
+  #beneficiaryTable .list-actions-column{width:66px;min-width:66px;max-width:66px;padding:3px 4px;vertical-align:top}
+  #beneficiaryTable .list-row-actions{display:flex;align-items:center;justify-content:center;gap:4px;min-height:28px}
+  #beneficiaryTable .list-row-actions button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:28px;min-width:0;min-height:0;margin:0!important;padding:5px}
+  #beneficiaryTable .list-row-actions .icon{width:16px;height:16px;margin:0;flex:none}
+  .family-row-actions-dialog{position:fixed;width:260px;max-width:calc(100vw - 32px);padding:12px;border:1px solid #c3d0da;border-radius:8px;background:#fff;color:#193f55;box-shadow:0 8px 24px #193f5526}
+  .family-row-actions-dialog::backdrop{background:#193f5518}
+  .family-row-actions-dialog:focus{outline:none}
+  .family-row-actions-dialog h3{margin:0 0 12px;font-size:15px}
+  .family-row-actions-dialog button{display:flex;justify-content:flex-start;gap:8px;width:100%;min-height:36px;margin-top:6px;padding:8px;font-size:13px}
+  .family-detail-heading{align-items:center;padding:16px 18px;gap:14px;overflow:visible}
+  .family-detail-identity{display:flex;align-items:flex-start;gap:16px;min-width:0}
+  .family-detail-heading h2{margin:0 0 8px;font-size:21px}
+  .family-detail-heading .record-back{flex:none;min-height:34px;padding:7px 9px;background:#f4f7f9;border-color:#d3dfe6}
+  .family-detail-heading p{gap:10px;font-size:12px}
+  .family-detail-actions{display:flex;align-items:center;gap:12px;flex:none}
+  .record-save-state{max-width:220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#637480;font-size:12px}
+  .record-save-state[data-status="error"]{color:#a52828}
+  .record-save-state[data-status="pending"],.record-save-state[data-status="saving"]{color:#815c00}
+  #beneficiaryTable.family-detail-content{padding:18px;background:#f4f7f9}
+  #beneficiaryTable.family-detail-content .family-record{display:grid;grid-template-columns:minmax(310px,340px) minmax(0,1fr);gap:20px;align-items:start;max-width:none;padding:0;border:0;background:transparent}
+  .family-detail-content .record-people-section{min-width:0;margin:0;padding:0;border:0}
+  .family-detail-content .record-people-heading{margin:0 0 12px;padding:0;border:0}
+  .family-detail-content .record-people-heading h3,.family-followup>h3{margin:0;font-size:16px;color:#193f55}
+  .family-detail-content .record-people-heading button{min-height:34px;padding:6px 9px;border-color:#c3d4df;background:#fff;font-size:12px}
+  #beneficiaryTable .family-record .record-people-section .family-record-fields>tbody{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;grid-auto-rows:auto}
+  #beneficiaryTable .family-record .record-person[data-record-person-card]{padding:14px;border:1px solid #d7e2e9;border-left:3px solid #c4d4df;border-radius:7px;background:#fff}
+  #beneficiaryTable .family-record .record-holder-person[data-record-person-card]{border-left-color:#245b7a;background:#fff}
+  #beneficiaryTable .family-record .record-person[data-selected-person="true"]{border-color:#245b7a;box-shadow:0 0 0 1px #245b7a}
+  .family-followup{display:grid;gap:14px;min-width:0;padding:14px;border:1px solid #d7e2e9;border-radius:8px;background:#fff}
+  .family-detail-content .family-followup .record-shared-section{padding:0;border:0;border-radius:0;background:transparent}
+  .family-detail-content .record-referral-heading{align-items:center;flex-direction:row;gap:8px}
+  .record-referral-heading h4,.record-notes-heading h4{margin:0;color:#36566c;font-size:14px}
+  .family-detail-content .record-referral-status{font-size:11px;padding:3px 6px}
+  .record-referral-help{margin:8px 0 14px}
+  .record-referral-help>summary{cursor:pointer;font-size:12px;color:#637480}
+  .record-referral-help p{margin:8px 0 0;padding:9px;border-radius:5px;background:#f5f8fa;color:#52616c;font-size:12px;line-height:1.5}
+  #beneficiaryTable .family-record .record-common{grid-template-columns:minmax(0,1fr);gap:14px;margin:0;padding:0;border:0}
+  #beneficiaryTable.family-detail-content .record-field-vigencia .validity-days{display:table;margin:8px 0 0}
+  #beneficiaryTable.family-detail-content .record-field-vigencia .record-field-message{margin-top:10px}
+  .family-followup .record-notes-section{padding-top:14px;border-top:1px solid #e1e8ed}
+  .family-followup .record-notes-heading{display:grid;gap:10px}
+  .family-followup .record-notes-add{gap:5px}
+  .family-followup .record-notes-add button{min-height:30px;padding:5px 7px;font-size:11px}
+  .family-followup .record-notes-add .icon{width:14px;height:14px}
+  .family-followup .record-notes-section>p{font-size:11px;color:#637480}
+  .family-followup .record-note-entry{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:9px;padding:10px;border:1px solid #e1e8ed;background:#fafcfd}
+  .family-followup .record-note-title{grid-column:1;grid-row:1;min-width:0}
+  .family-followup .record-note-value{grid-column:1/-1;grid-row:2;min-width:0}
+  .family-followup .record-note-time{grid-column:1/-1;grid-row:3;max-width:140px}
+  #beneficiaryTable .family-followup .record-note-remove{grid-column:2;grid-row:1;order:0;width:30px;height:30px;min-height:30px;margin:0;padding:6px;color:#9b5555;background:transparent;border-color:#e1d9d9}
+  #beneficiaryTable .family-followup .record-note-label-input{min-height:30px;height:30px;padding:5px 7px;font-size:12px;background:#fff}
+  .family-detail-footer{background:#fff;border-top:1px solid #dbe3e8}
+}
+@media screen and (min-width:1380px){
+  #beneficiaryTable .family-record .record-people-section .family-record-fields>tbody{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (max-width:979px){
+  #beneficiaryTable.family-detail-content .family-record{grid-template-columns:minmax(0,1fr)}
+  .family-followup{margin-top:4px}
+  .family-followup .record-notes-entries{max-width:none}
+}
+@media screen and (max-width:650px){
+  #app[data-view="listado"] .list-controls.list-tools-redesigned{padding:12px;gap:10px}
+  #app[data-view="listado"] .list-tools-redesigned h2{font-size:18px}
+  .list-heading-period{display:block;margin:4px 0 0}
+  #app[data-view="listado"] .list-tools-redesigned .list-workspace-actions{margin-left:0}
+  #app[data-view="listado"] .list-tools-redesigned .list-workspace-action-buttons{width:100%}
+  #app[data-view="listado"] .list-tools-redesigned .list-filters{flex-basis:100%;min-width:0}
+  .action-menu-panel{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-width:none}
+  .family-detail-heading{padding:12px;align-items:flex-start}
+  .family-detail-identity{gap:10px;flex-wrap:wrap}
+  .family-detail-heading h2{font-size:18px}
+  .family-detail-actions{width:100%;justify-content:space-between}
+  #beneficiaryTable.family-detail-content{padding:10px}
+}
+@media print{
+  .action-menu,.record-save-state,.record-note-title,.family-followup>h3,.record-referral-help>summary{display:none!important}
+  .family-followup{display:block;border:0;padding:0;background:#fff}
+  .record-referral-help:not([open])>p{display:block}
+  .record-referral-heading h4,.record-notes-heading h4{margin:10px 0;font-size:12pt}
+}
+
+/* Prueba de diseño del listado: agrupación familiar y vigencia con alta/baja.
+   Acotada a la tabla de edición para poder retirarla sin afectar a las fichas. */
+@media screen {
+  #beneficiaryTable .list-table-design .family-group-number{
+    background:#e3edf4;color:#173f57;border-right:1px solid #c2d2df;
+    vertical-align:top;padding:5px 8px;
+  }
+  #beneficiaryTable .list-table-design .family-group-members{
+    background:#f0f3f6;color:#425563;border-right:2px solid #c5d2dc;
+    font-size:14px;font-weight:600;padding:5px 8px;
+  }
+  #beneficiaryTable .list-table-design .family-cell-info .family-number{
+    color:#173f57;font-size:16px;font-weight:800;line-height:26px;
+  }
+  #beneficiaryTable .list-table-design .family-cell-info{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1}
+  #beneficiaryTable .list-table-design .family-cell-info .family-open-record{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;min-width:0;min-height:0;margin:0 0 0 auto;padding:5px;background:#fff;border:1px solid #b4c6d2;border-radius:4px;color:#36566c}
+  #beneficiaryTable .list-table-design .family-cell-info .family-open-record:hover{background:#edf3f7;border-color:#7898ad}
+  #beneficiaryTable .list-table-design .family-open-record .icon{width:16px;height:16px;margin:0}
+  #beneficiaryTable .list-table-design .list-actions-column{width:34px;min-width:34px;max-width:34px}
+  #beneficiaryTable .list-table-design .family-group-members span{line-height:26px}
+  #beneficiaryTable .list-table-design .family-group>td:not(.family-group-number):not(.family-group-members):not([data-person-status]):not(.cell-validity):not(.cell-missing):not(.cell-invalid):not(.cell-expired){background:#e7eef4}
+  #beneficiaryTable .list-table-design .family-group:not(.titular-row)>td:not(.family-group-number):not(.family-group-members):not([data-person-status]):not(.cell-validity):not(.cell-missing):not(.cell-invalid):not(.cell-expired){background:#fff}
+  #beneficiaryTable .list-table-design .titular-row>td:not(.family-group-number):not(.family-group-members):not([data-person-status]):not(.cell-validity):not(.cell-missing):not(.cell-invalid):not(.cell-expired){background:#f9fcff}
+  #beneficiaryTable .list-table-design .family-start:not(:first-child)>td{border-top:4px solid #c5d2dc}
+  #beneficiaryTable .list-table-design td{border-bottom-color:#e4eaf0}
+  #beneficiaryTable .list-table-design .list-row-actions .secondary{background:transparent;border-color:transparent;color:#526c7e}
+  #beneficiaryTable .list-table-design .list-row-actions .secondary:hover{background:#e8f0f6;border-color:#b3c7d5;color:#173f57}
+  #beneficiaryTable .list-table-design .list-row-actions .danger{background:transparent;border-color:transparent;color:#a34b45}
+  #beneficiaryTable .list-table-design .list-row-actions .danger:hover{background:#fff0ee;border-color:#dfa9a2;color:#8e2921}
+  #beneficiaryTable .list-table-design .table-validity-layout{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #beneficiaryTable .list-table-design .table-validity-data{white-space:nowrap}
+  #beneficiaryTable .list-table-design .cell-validity .cell-print,
+  #beneficiaryTable .list-table-design .cell-validity input[data-list-field="vigencia"],
+  #beneficiaryTable .list-table-design .cell-validity .validity-days{font-weight:700}
+  #beneficiaryTable .list-table-design .table-validity-actions{display:flex;align-items:center;flex:none}
+  #beneficiaryTable .list-table-design .family-active-button{width:28px;height:28px;min-height:28px;border-color:#b4c6d2;background:#fff;color:#36566c}
+  #beneficiaryTable .list-table-design .family-active-button:hover:not(:disabled){background:#edf3f7;border-color:#7898ad}
+  #beneficiaryTable .list-table-design .table-validity-actions[data-family-status="baja"] .family-active-button{border-color:#c58b62;color:#71330d}
+  #beneficiaryTable .list-table-design .table-validity-unknown{max-width:66px;white-space:normal;font-size:11px;line-height:1.3;color:#637480}
+  #beneficiaryTable .list-table-design button:focus-visible{outline:2px solid #245b7a;outline-offset:2px}
+  /* El foco de edición enmarca la celda completa, también en fechas y casillas. */
+  #beneficiaryTable .list-table-design td:has(input:focus){position:relative;z-index:13;outline:2px solid #245b7a;outline-offset:-2px}
+  #beneficiaryTable .list-table-design td input:focus{outline:none;box-shadow:none}
+  #beneficiaryTable .list-table-design input[data-list-field],
+  #beneficiaryTable .list-table-design input[data-list-field]:hover,
+  #beneficiaryTable .list-table-design input[data-list-field]:focus{border:0;border-radius:0;outline:none;box-shadow:none}
+}

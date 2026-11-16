@@ -1,4 +1,5 @@
 import { unzipSync, strFromU8 } from "fflate";
+import { erroresFamilia } from './validacion.mjs';
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -39,6 +40,17 @@ export function parseExcelDate(value, date1904 = false) {
   return date.toISOString().slice(0, 10);
 }
 
+function mesBajaExcel(valor) {
+  const texto = String(valor ?? '').trim().toLocaleLowerCase('es');
+  if (/^(?:19|[2-9]\d)\d{2}-(?:0[1-9]|1[0-2])$/.test(texto)) return texto;
+  const numerico = /^(0?[1-9]|1[0-2])\/(\d{4})$/.exec(texto);
+  if (numerico && Number(numerico[2]) >= 1900) return `${numerico[2]}-${numerico[1].padStart(2, '0')}`;
+  const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const escrito = /^(\S+) (?:de )?(\d{4})$/.exec(texto);
+  const indice = escrito ? meses.indexOf(escrito[1]) : -1;
+  return indice >= 0 && Number(escrito[2]) >= 1900 ? `${escrito[2]}-${String(indice + 1).padStart(2, '0')}` : null;
+}
+
 function cellValue(cell, sharedStrings) {
   const type = cell.getAttribute("t");
   if (type === "inlineStr") return Array.from(cell.getElementsByTagNameNS(NS, "t"), t => t.textContent).join('');
@@ -48,7 +60,7 @@ function cellValue(cell, sharedStrings) {
   return raw;
 }
 
-export function importWorkbook(bytes) {
+export function importWorkbook(bytes, { hoy = new Date() } = {}) {
   let files;
   try { files = unzipSync(new Uint8Array(bytes)); }
   catch { throw new Error("No se pudo abrir el Excel. Selecciona un archivo .xlsx válido."); }
@@ -118,6 +130,17 @@ export function importWorkbook(bytes) {
         continue;
       }
       current = { id: crypto.randomUUID(), numero: number, personas: [] };
+      if (headerCells.get('Q') === 'situación' && headerCells.get('R') === 'mes de baja') {
+        const situacion = (values.get(16) ?? '').trim().toLocaleLowerCase('es');
+        const baja = (values.get(17) ?? '').trim();
+        if ((situacion && !['de alta', 'de baja'].includes(situacion)) || (situacion === 'de baja' && !mesBajaExcel(baja)) || (situacion !== 'de baja' && baja)) {
+          issues.push({ ...referencia, row: rowNumber, reason: 'revisa la situación y el mes de baja de la familia' });
+          current = null;
+          continue;
+        }
+        if (situacion) current.deAlta = situacion === 'de alta';
+        if (situacion === 'de baja') current.mesBaja = mesBajaExcel(baja);
+      }
       families.push(current);
       familiaOmitida = '';
     } else if (!current) {
@@ -143,7 +166,16 @@ export function importWorkbook(bytes) {
       continue;
     }
     const birthDate = parsedDates[0] || '';
-    const minor = Boolean(current.personas.length) && (esMenor(birthDate)
+    if (!current.personas.length && birthDate) {
+      const errores = erroresFamilia({ personas: [{ titular: true, nacimiento: birthDate }] }, hoy, { permitirIncompletos: true });
+      if (errores.length) {
+        issues.push({ ...referencia, row: rowNumber, reason: errores[0].mensaje });
+        familiaOmitida = current.numero;
+        current = null;
+        continue;
+      }
+    }
+    const minor = Boolean(current.personas.length) && (esMenor(birthDate, hoy)
       || (!birthDate && nombre.toLocaleUpperCase('es') === 'MENOR')
       || ['sí', 'si'].includes(values.get(15)?.trim().toLocaleLowerCase('es')));
     const nombreGuardado = minor && nombre.toLocaleUpperCase('es') === 'MENOR' ? '' : nombre;

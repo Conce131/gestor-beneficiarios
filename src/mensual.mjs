@@ -1,10 +1,12 @@
 import { prepararReparto, validarReparto } from './reparto.mjs';
 import { validarAtenciones, aplicarRecuentoAtenciones, recuentoAtenciones } from './atenciones.mjs';
 
-export const GRUPOS_MENSUALES = ['Menores sin edad conocida', '0–2 años', '3–17 años', '18 años o más'];
+export const GRUPOS_MENSUALES = ['0–2 años', '3–17 años', '18 años o más'];
 export const mesValido = mes => typeof mes === 'string' && /^(?:19|[2-9]\d)\d{2}-(?:0[1-9]|1[0-2])$/.test(mes);
 export const recuentoValido = valor => valor === '' || (Number.isSafeInteger(valor) && valor >= 0);
 
+// Se conserva la casilla 0 de edades para detectar datos antiguos sin edad;
+// los tres grupos actuales ocupan las casillas 1, 2 y 3.
 export function crearMensual(mes, entidad = '', alimentos = null) {
   if (!mesValido(mes)) throw new Error('Selecciona un mes válido.');
   return { mes, entidad, tamanos: Array(10).fill(''), edades: Array(4).fill(''),
@@ -54,33 +56,47 @@ export function validarMensuales(datos) {
 export function resumenMensual(datos) {
   const familias = datos.tamanos.reduce((s, n) => s + Number(n), 0);
   const personas = datos.tamanos.reduce((s, n, i) => s + Number(n) * (i + 1), 0);
-  const porEdad = datos.edades.reduce((s, n) => s + Number(n), 0);
+  const porEdad = datos.edades.slice(1).reduce((s, n) => s + Number(n), 0);
   const diferencia = porEdad - personas;
   const coincide = diferencia === 0;
   const atenciones = datos.recuentoDesdeAltas ? recuentoAtenciones({ atenciones: datos.altas }) : datos.recuentoDesdeAtenciones ? recuentoAtenciones(datos) : null;
   const atencionesValidas = !atenciones || (!atenciones.pendientes.length && !atenciones.fueraDeModelo.length);
   return { familias, personas, porEdad, diferencia, coincide,
-    puedeRepartir: coincide && personas > 0 && atencionesValidas && !(datos.recuentoDesdeAltas && datos.historialIncompleto) };
+    puedeRepartir: coincide && !Number(datos.edades[0]) && personas > 0 && atencionesValidas && !(datos.recuentoDesdeAltas && datos.historialIncompleto) };
 }
 
 export function estadoMensual(datos) {
+  const errores = erroresExportacionMensual(datos);
+  if (errores.length) return { tipo: 'error', texto: errores.join(' ') };
   const r = resumenMensual(datos);
-  if (!r.coincide) return { tipo: 'error', texto: `Los totales no coinciden: hay una diferencia de ${Math.abs(r.diferencia)} beneficiarios.` };
   if (!r.personas) return { tipo: 'empty', texto: 'Mes sin beneficiarios. Ya puedes generar el Excel.' };
   return { tipo: 'ok', texto: 'Los totales coinciden. Ya puedes generar el Excel.' };
 }
 
-export function erroresExportacionMensual(datos) {
-  datos = validarMensual(datos);
+export function erroresRecuentoMensual(datos) {
   const r = resumenMensual(datos), errores = [];
+  if (Number(datos.edades[0]) > 0) errores.push('Hay menores sin edad conocida en el recuento guardado. Completa sus fechas de nacimiento o corrige las cifras por edades antes de enviar el mensual.');
   if (datos.recuentoDesdeAltas && datos.historialIncompleto) errores.push('No hay historial suficiente para reconstruir las altas de este mes. Conserva el recuento anterior o introduce las cifras manualmente.');
-  if (!datos.entidad.trim()) errores.push('Escribe el nombre de la entidad.');
   if (!r.coincide) errores.push('El total de beneficiarios por familias debe coincidir con el total por edades.');
   if (datos.recuentoDesdeAtenciones || datos.recuentoDesdeAltas) {
     const atenciones = recuentoAtenciones(datos.recuentoDesdeAltas ? { atenciones: datos.altas } : datos);
     if (atenciones.pendientes.length) errores.push(`Falta una fecha de nacimiento válida en ${atenciones.pendientes.length} personas del recuento. Revisa los nacimientos en el listado.`);
     if (atenciones.fueraDeModelo.length) errores.push('Hay familias del recuento con más de 10 miembros; el modelo mensual actual no admite esos tamaños.');
   }
+  return errores;
+}
+
+export function familiasRevisionMensual(datos) {
+  const atenciones = datos.recuentoDesdeAltas ? datos.altas ?? [] : datos.recuentoDesdeAtenciones ? datos.atenciones ?? [] : [];
+  const recuento = recuentoAtenciones({ atenciones });
+  const numeros = new Set([...recuento.pendientes.map(p => p.numero), ...recuento.fueraDeModelo]);
+  return atenciones.filter(a => numeros.has(a.numero));
+}
+
+export function erroresExportacionMensual(datos) {
+  datos = validarMensual(datos);
+  const errores = erroresRecuentoMensual(datos);
+  if (!datos.entidad.trim()) errores.unshift('Escribe el nombre de la entidad.');
   return errores;
 }
 

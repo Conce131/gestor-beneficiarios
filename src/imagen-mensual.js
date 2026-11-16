@@ -18,7 +18,7 @@ export async function generarImagenMensual(resumen, logo) {
 export function copiarImagenMensual(resumen, logo) {
   if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined'
     || ClipboardItem.supports?.('image/png') === false) {
-    return Promise.reject(new Error('Este navegador no permite copiar imágenes. Utiliza «Descargar imagen» para adjuntarla al correo.'));
+    return Promise.reject(new Error('Este navegador no permite copiar imágenes. Puedes usar «Preparar correo» para guardar un borrador con la imagen.'));
   }
   // Entrega la promesa al portapapeles durante el clic. La imagen se genera
   // después, conservando el gesto necesario en los navegadores más restrictivos.

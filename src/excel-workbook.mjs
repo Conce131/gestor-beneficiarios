@@ -1,6 +1,6 @@
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 import { MAX_REPARTO_FILAS, AVISO_RECUENTO_REPARTO } from "./reparto.mjs";
-import { finMes, mesesTrimestre } from './actividad.mjs';
+import { finMes, mesesTrimestre, familiaEnMes } from './actividad.mjs';
 import { vigenciaAplicada } from './vigencia.mjs';
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -45,7 +45,17 @@ export function buildWorkbook(templateBytes, familias, reparto, opciones = {}) {
     throw new Error(`La plantilla actual admite exportar hasta ${MAX_BENEFICIARIOS} beneficiarios. Hay ${total}.`);
   }
   const files = unzipSync(new Uint8Array(templateBytes));
-  const sheet = parse(files["xl/worksheets/sheet1.xml"]);
+  const workbook = parse(files['xl/workbook.xml']);
+  const relaciones = parse(files['xl/_rels/workbook.xml.rels']);
+  const rutas = new Map(Array.from(relaciones.getElementsByTagName('Relationship'), relacion => {
+    const target = relacion.getAttribute('Target');
+    return [relacion.getAttribute('Id'), target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`];
+  }));
+  const hojas = new Map(Array.from(workbook.getElementsByTagNameNS(NS, 'sheet'), hoja =>
+    [hoja.getAttribute('name'), rutas.get(hoja.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'))]));
+  const listadoPath = hojas.get('Listado'), resumenPath = hojas.get('Resumen'), repartoPath = hojas.get('Reparto');
+  if (!listadoPath || !files[listadoPath]) throw new Error('Falta la hoja Listado en la plantilla.');
+  const sheet = parse(files[listadoPath]);
   const cells = new Map(Array.from(sheet.getElementsByTagNameNS(NS, "c"), cell => [cell.getAttribute("r"), cell]));
   const sharedStrings = files['xl/sharedStrings.xml']
     ? Array.from(parse(files['xl/sharedStrings.xml']).getElementsByTagNameNS(NS, 'si'), si => si.textContent)
@@ -90,8 +100,94 @@ export function buildWorkbook(templateBytes, familias, reparto, opciones = {}) {
     cell.appendChild(element);
   }
 
+  if (tieneOrigen) {
+    write('P1', 'Menor (dato interno)', true);
+    write('Q1', 'Situación', true);
+    write('R1', 'Mes de baja', true);
+    for (const ref of ['Q1', 'R1']) cells.get(ref).setAttribute('s', cells.get('M1').getAttribute('s'));
+    // Q/R eran columnas vacías ocultas. P conserva la marca interna de menor.
+    const cols = sheet.getElementsByTagNameNS(NS, 'cols')[0];
+    for (const col of Array.from(cols.children ?? cols.childNodes).filter(node => node.nodeType === 1)) {
+      const min = Number(col.getAttribute('min')), max = Number(col.getAttribute('max'));
+      for (let n = min; n <= max; n++) {
+        const copia = col.cloneNode(true);
+        copia.setAttribute('min', String(n)); copia.setAttribute('max', String(n));
+        if (n === 15) copia.setAttribute('hidden', '1'); // Nota de instrucciones, fuera del listado.
+        if (n === 17 || n === 18) {
+          copia.setAttribute('hidden', '0'); copia.setAttribute('width', n === 17 ? '14' : '20');
+          copia.setAttribute('customWidth', '1');
+        }
+        cols.insertBefore(copia, col);
+      }
+      cols.removeChild(col);
+    }
+    // Amplía la tabla del Listado para poder filtrar también situación y baja.
+    if (files['xl/tables/table1.xml']) {
+      const table = parse(files['xl/tables/table1.xml']);
+      table.documentElement.setAttribute('ref', 'A1:R2999');
+      table.getElementsByTagNameNS(NS, 'autoFilter')[0]?.setAttribute('ref', 'A1:R2999');
+      const columns = table.getElementsByTagNameNS(NS, 'tableColumns')[0];
+      const nota = cells.get('O1');
+      const nombreNota = nota?.getAttribute('t') === 's' ? sharedStrings[Number(nota.textContent)] : nota?.textContent;
+      const nombres = ['Próxima cita', 'Servicios Sociales', 'Vigencia aplicada', nombreNota || 'Notas', 'Menor (dato interno)', 'Situación', 'Mes de baja'];
+      for (let n = columns.getElementsByTagNameNS(NS, 'tableColumn').length + 1; n <= 18; n++) {
+        const col = table.createElementNS(NS, 'tableColumn');
+        col.setAttribute('id', String(n)); col.setAttribute('name', nombres[n - 12]);
+        columns.appendChild(col);
+      }
+      columns.setAttribute('count', '18');
+      files['xl/tables/table1.xml'] = strToU8(new XMLSerializer().serializeToString(table));
+    }
+    // Fórmulas independientes: reemplazar una fórmula compartida de J podría
+    // dejar sin fórmula a otros miembros o a la siguiente familia.
+    for (const [ref, cell] of cells) {
+      if (!/^J\d+$/.test(ref) || Number(ref.slice(1)) < 2) continue;
+      const formula = cell.getElementsByTagNameNS(NS, 'f')[0];
+      if (!formula) continue;
+      const fila = ref.slice(1);
+      for (const attr of ['t', 'ref', 'si']) formula.removeAttribute(attr);
+      formula.textContent = `IF($Q${fila}="De baja","No aplica",IFERROR(IF(ISNUMBER(INDEX(VigenciasFamilia,ROW())),INDEX(VigenciasFamilia,ROW())-TODAY(),""),""))`;
+    }
+    // Una única regla prioritaria neutraliza las alertas de las filas de baja.
+    const styles = parse(files['xl/styles.xml']);
+    const dxfs = styles.getElementsByTagNameNS(NS, 'dxfs')[0];
+    const dxf = styles.createElementNS(NS, 'dxf');
+    const font = styles.createElementNS(NS, 'font'), color = styles.createElementNS(NS, 'color');
+    color.setAttribute('rgb', 'FF52616C'); font.appendChild(color); dxf.appendChild(font);
+    const fill = styles.createElementNS(NS, 'fill'), pattern = styles.createElementNS(NS, 'patternFill');
+    pattern.setAttribute('patternType', 'solid');
+    const foreground = styles.createElementNS(NS, 'fgColor'); foreground.setAttribute('rgb', 'FFF1F3F5');
+    pattern.appendChild(foreground); fill.appendChild(pattern); dxf.appendChild(fill);
+    // El relleno oculta la cuadrícula de Excel: dibuja bordes reales por celda.
+    const border = styles.createElementNS(NS, 'border');
+    for (const lado of ['left', 'right', 'top', 'bottom']) {
+      const edge = styles.createElementNS(NS, lado); edge.setAttribute('style', 'thin');
+      const color = styles.createElementNS(NS, 'color'); color.setAttribute('rgb', 'FF9CAAB5');
+      edge.appendChild(color); border.appendChild(edge);
+    }
+    dxf.appendChild(border);
+    const id = dxfs.getElementsByTagNameNS(NS, 'dxf').length;
+    dxfs.appendChild(dxf); dxfs.setAttribute('count', String(id + 1));
+    for (const rule of Array.from(sheet.getElementsByTagNameNS(NS, 'cfRule'))) rule.setAttribute('priority', String(Number(rule.getAttribute('priority')) + 1));
+    const formatting = sheet.createElementNS(NS, 'conditionalFormatting'); formatting.setAttribute('sqref', 'A2:R2999');
+    const rule = sheet.createElementNS(NS, 'cfRule');
+    for (const [attr, value] of Object.entries({ type: 'expression', dxfId: String(id), priority: '1', stopIfTrue: '1' })) rule.setAttribute(attr, value);
+    const condition = sheet.createElementNS(NS, 'formula'); condition.textContent = '$Q2="De baja"';
+    rule.appendChild(condition); formatting.appendChild(rule);
+    sheet.documentElement.insertBefore(formatting, sheet.getElementsByTagNameNS(NS, 'conditionalFormatting')[0]);
+    // Las citas históricas de bajas no se validan como citas pendientes.
+    for (const validation of Array.from(sheet.getElementsByTagNameNS(NS, 'dataValidation'))) {
+      if (validation.getAttribute('sqref') !== 'L2:L2999') continue;
+      const formula = validation.getElementsByTagNameNS(NS, 'formula1')[0];
+      formula.textContent = `OR($Q2="De baja",${formula.textContent})`;
+    }
+    files['xl/styles.xml'] = strToU8(new XMLSerializer().serializeToString(styles));
+  }
+
   let row = 2, beneficiary = 1;
-  for (const family of [...familias].sort((a, b) => a.numero - b.numero)) {
+  const ordenadas = familias.map(family => ({ family, situacion: opciones.trimestre && family.seguimiento ? familiaEnMes(family, opciones.trimestre) ?? family : family }))
+    .sort((a, b) => Number(a.situacion.deAlta === false) - Number(b.situacion.deAlta === false) || a.family.numero - b.family.numero);
+  for (const { family, situacion } of ordenadas) {
     for (const [index, person] of family.personas.entries()) {
       write(`A${row}`, index === 0 ? family.numero : null);
       write(`B${row}`, beneficiary++);
@@ -105,12 +201,16 @@ export function buildWorkbook(templateBytes, familias, reparto, opciones = {}) {
       if (tieneOrigen) {
         write(`M${row}`, index === 0 ? (person.serviciosSociales === false ? 'No' : 'Sí') : '', true);
         write(`P${row}`, index > 0 && person.menor ? 'Sí' : '', true);
+        write(`Q${row}`, situacion.deAlta === false ? 'De baja' : 'De alta', true);
+        write(`R${row}`, situacion.deAlta === false && situacion.mesBaja
+          ? new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${situacion.mesBaja}-01T12:00:00Z`)) : '', true);
+        for (const col of ['Q', 'R']) cells.get(`${col}${row}`).setAttribute('s', cells.get(`E${row}`).getAttribute('s'));
+
       }
-      // G, J y K mantienen las fórmulas oficiales, también en filas vacías.
+      // Las fórmulas de edad, alerta y miembros siguen disponibles al editar el Excel.
       row++;
     }
   }
-  const workbook = parse(files["xl/workbook.xml"]);
   // La plantilla trae un nodo workbookProtection vacío. Excel puede interpretarlo
   // como un libro marcado como protegido aunque no defina ninguna protección.
   for (const protection of Array.from(workbook.getElementsByTagNameNS(NS, "workbookProtection"))) {
@@ -121,9 +221,9 @@ export function buildWorkbook(templateBytes, familias, reparto, opciones = {}) {
   calc.setAttribute("fullCalcOnLoad", "1");
   calc.setAttribute("forceFullCalc", "1");
   const serializer = new XMLSerializer();
-  files["xl/worksheets/sheet1.xml"] = strToU8(serializer.serializeToString(sheet));
-  if (files['xl/worksheets/sheet2.xml'] && (reparto || tieneOrigen)) {
-    const repartoSheet = parse(files['xl/worksheets/sheet2.xml']);
+  files[listadoPath] = strToU8(serializer.serializeToString(sheet));
+  if (repartoPath && files[repartoPath] && (reparto || tieneOrigen)) {
+    const repartoSheet = parse(files[repartoPath]);
     const repartoCells = new Map(Array.from(repartoSheet.getElementsByTagNameNS(NS,'c'), c=>[c.getAttribute('r'),c]));
     for (let i = 0; reparto && i < MAX_REPARTO_FILAS; i++) {
       const alimento = reparto[i] ?? { nombre: "", cantidad: "" };
@@ -183,12 +283,12 @@ export function buildWorkbook(templateBytes, familias, reparto, opciones = {}) {
       xfs.setAttribute('count', String(xfs.getElementsByTagNameNS(NS, 'xf').length));
       files['xl/styles.xml'] = strToU8(serializer.serializeToString(styles));
     }
-    files['xl/worksheets/sheet2.xml']=strToU8(serializer.serializeToString(repartoSheet));
+    files[repartoPath]=strToU8(serializer.serializeToString(repartoSheet));
   }
   files["xl/workbook.xml"] = strToU8(serializer.serializeToString(workbook));
   if (tieneOrigen) {
     // Evita mostrar resultados guardados de otra sesión antes del recálculo.
-    for (const path of ['xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml', 'xl/worksheets/sheet3.xml']) {
+    for (const path of [listadoPath, repartoPath, resumenPath]) {
       if (!files[path]) continue;
       const doc = parse(files[path]);
       for (const cell of Array.from(doc.getElementsByTagNameNS(NS, 'c'))) {
@@ -210,23 +310,26 @@ export function buildWorkbook(templateBytes, familias, reparto, opciones = {}) {
   if (opciones.trimestre) {
     const fecha = finMes(mesesTrimestre(opciones.trimestre)[2]);
     const fechaExcel = excelDate(fecha);
-    // Es una fotografía trimestral: las bajas o la fecha de apertura del Excel
-    // no deben excluir familias que participaron antes dentro del trimestre.
-    for (const path of ['xl/worksheets/sheet1.xml', 'xl/worksheets/sheet3.xml']) {
+    // El recuento conserva la participación y las edades al cierre del trimestre.
+    // Las alertas de vigencia y cita y la validación de fechas siguen usando hoy:
+    // sustituir TODAY() en J adelantaría las caducidades al final del trimestre.
+    for (const path of [listadoPath, resumenPath]) {
       if (!files[path]) continue;
       const doc = parse(files[path]);
       for (const cell of Array.from(doc.getElementsByTagNameNS(NS, 'c'))) {
         for (const formula of Array.from(cell.getElementsByTagNameNS(NS, 'f'))) {
-          formula.textContent = formula.textContent.replace(/TODAY\(\)/g, String(fechaExcel));
-          if (path.endsWith('sheet3.xml') && /^Q\d+$/.test(cell.getAttribute('r'))) {
+          const ref = cell.getAttribute('r');
+          const edadAlCierre = path === listadoPath && /^G\d+$/.test(ref);
+          const edadesPlantillaAnterior = path === resumenPath && /^E[456]$/.test(ref);
+          if (edadAlCierre || edadesPlantillaAnterior) {
+            formula.textContent = formula.textContent.replace(/TODAY\(\)/g, String(fechaExcel));
+          }
+          if (path === resumenPath && /^Q\d+$/.test(cell.getAttribute('r'))) {
             const fila = cell.getAttribute('r').slice(1);
             for (const attr of ['t', 'ref', 'si']) formula.removeAttribute(attr);
             formula.textContent = `IF(N${fila}="",0,1)`;
           }
         }
-      }
-      for (const tag of ['formula', 'formula1', 'formula2']) {
-        for (const formula of Array.from(doc.getElementsByTagNameNS(NS, tag))) formula.textContent = formula.textContent.replace(/TODAY\(\)/g, String(fechaExcel));
       }
       files[path] = strToU8(serializer.serializeToString(doc));
     }

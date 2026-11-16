@@ -65,7 +65,6 @@ export function recuentoAtenciones(datos) {
     if (a.personas.length <= 10) tamanos[a.personas.length - 1]++;
     else fueraDeModelo.push(a.numero);
     for (const p of a.personas) {
-      if (!p.nacimiento && p.menor) { edades[0]++; continue; }
       if (!Number.isFinite(diaFecha(p.nacimiento)) || p.nacimiento > a.fecha) {
         pendientes.push({ numero: a.numero, nombre: p.nombre });
         continue;

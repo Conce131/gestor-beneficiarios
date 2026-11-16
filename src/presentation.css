@@ -1,0 +1,331 @@
+/* Retoques de consulta, navegación y herramientas. El área de edición conserva sus estilos. */
+@media screen {
+  /* Acciones arriba, búsquedas en el centro y modos de vista junto al listado. */
+  #app[data-view="listado"] .list-workspace-heading{align-items:flex-start;flex-wrap:wrap}
+  #app[data-view="listado"] .list-workspace-actions{max-width:100%;justify-content:flex-end;margin-left:auto}
+  #app[data-view="listado"] .list-workspace-action-buttons{flex-wrap:wrap;justify-content:flex-start}
+  #app[data-view="listado"] .list-workspace-action-buttons .list-add-family{order:0;flex:none;align-self:center;margin:0}
+  #app[data-view="listado"] .list-workspace-action-buttons .list-undo-family{order:1}
+  #app[data-view="listado"] .list-controls .list-lifecycle-tools{justify-content:space-between;gap:8px 16px;padding-top:8px;border-top:1px solid #e0e7ec}
+  #app[data-view="listado"] .list-view-tools,
+  #app[data-view="listado"] .list-period-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-width:0;max-width:100%}
+  #app[data-view="listado"] .list-period-tools{margin-left:auto;justify-content:flex-end;color:#59656d;font-size:12px}
+  #app[data-view="listado"] .list-view-tools .list-archive-toggle{margin:0;white-space:normal}
+  #app[data-view="listado"] .list-visibility-mode{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:6px 10px;border:1px solid #a6bbc9;background:#fff;color:#334155;font-size:12px;white-space:normal}
+  #app[data-view="listado"] .list-visibility-mode:hover{border-color:#365b7d;background:#eef3f7}
+  #app[data-view="listado"] .list-visibility-mode[aria-pressed="true"]{border-color:#365b7d;background:#e6eff5;color:#193f55;box-shadow:inset 3px 0 #365b7d;font-weight:700}
+  #app[data-view="listado"] .list-visibility-mode .icon{flex:none;width:17px;height:17px;margin:0}
+  #app[data-view="listado"] .visibility-mode-state{padding:2px 6px;border-radius:4px;background:#365b7d;color:#fff;font-size:11px;line-height:1.3}
+  #app[data-view="listado"] .list-visibility-mode:focus-visible{outline:3px solid #17364b;outline-offset:2px}
+  #app[data-view="listado"] .list-search-tools{grid-column:1/-1;grid-row:2;display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px 12px;min-width:0}
+  #app[data-view="listado"] .list-controls .list-filters{flex:1 1 360px;min-width:0;gap:8px;padding:0;border:0}
+  #app[data-view="listado"] .list-filters .family-search{flex:0 0 90px;min-width:90px}
+  #app[data-view="listado"] .list-filters .text-search{order:0;flex:1 1 240px;min-width:200px;max-width:none}
+  #app[data-view="listado"] .list-filter-tools{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;max-width:100%;min-width:0}
+  #app[data-view="listado"] .list-controls .pending-workspace{flex:0 1 auto;min-width:0;width:fit-content;max-width:100%;padding:6px 8px;border:1px solid #a6bbc9;border-left:3px solid #365b7d;border-radius:6px;background:#eef3f7}
+  #app[data-view="listado"] .list-controls .pending-workspace:focus-within{border-color:#365b7d}
+  #app[data-view="listado"] .pending-toolbar{justify-content:flex-start}
+  #app[data-view="listado"] .list-show-all[aria-pressed="true"],
+  #app[data-view="listado"] .pending-show-families[aria-pressed="true"]{border-color:#365b7d;background:#365b7d;color:#fff;box-shadow:inset 0 0 0 1px #365b7d}
+  #app[data-view="listado"] .list-controls .list-lifecycle-tools{grid-row:3}
+  #app[data-view="listado"] .list-controls .quarter-departures{grid-row:4}
+  #app[data-view="listado"] .list-lifecycle-tools .history-hint{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+  #app[data-view="listado"] .history-hint>[data-action="activateWorkingQuarter"]{min-height:30px;padding:5px 9px;border:1px solid #365b7d;background:#fff;color:#24485e;font-size:12px;font-weight:600}
+  #app[data-view="listado"] .list-bottom-bar #counter{font-size:13px;font-weight:700;color:#193f55}
+  #app[data-view="listado"] .quarter-cleanup{min-height:30px;padding:5px 8px;border:1px solid #b6c4d1;background:#fff;color:#334155;font-size:12px}
+  .quarter-cleanup-dialog{width:640px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border:1px solid #a6bbc9;border-radius:8px;color:#193f55}
+  .quarter-cleanup-dialog::backdrop{background:#193f5570}
+  .quarter-cleanup-dialog h2{margin:0 0 12px;font-size:21px}
+  .quarter-cleanup-dialog p{font-size:14px;line-height:1.5}
+  .quarter-cleanup-families{max-height:32dvh;overflow:auto;padding:10px 10px 10px 30px;border:1px solid #dbe3e8;border-radius:6px;background:#f5f8fa;font-size:14px;line-height:1.6}
+  .quarter-cleanup-dialog .actions{justify-content:flex-end}
+
+  /* Contraste en la selección, sin aumentar la altura del menú. */
+  #sectionNavigation .section-groups button{border:1px solid #b6c4d1;background:#fff;color:#334155}
+  #sectionNavigation .section-groups button[aria-current="page"]{border-color:#365b7d;background:#365b7d;color:#fff}
+  #sectionNavigation .section-groups button:hover{border-color:#365b7d;background:#f2f5f8;color:#365b7d}
+  #sectionNavigation .section-groups button[aria-current="page"]:hover{border-color:#294761;background:#294761;color:#fff}
+  #sectionNavigation .section-pages button[aria-current="page"]{background:#f2f5f8;color:#365b7d;box-shadow:inset 0 -2px #365b7d;font-weight:700}
+  #sectionNavigation .navigation-bottom{border-top-color:#c7d1db}
+  #sectionNavigation button:focus-visible,#sectionNavigation summary:focus-visible{outline:3px solid #17364b;outline-offset:2px}
+
+
+  #app[data-view="inicio"] .home-panel-active .home-status-altas-no-incluidas{grid-column:1/-1}
+  #app[data-view="inicio"] .home-period{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-left:auto}
+  /* Los periodos usan los mismos controles que el resto de Inicio. */
+  #app[data-view="inicio"] .home-quarter,
+  #app[data-view="inicio"] .home-month-selector .month-picker>summary{position:static;display:flex;align-items:center;justify-content:space-between;gap:12px;width:220px;min-width:0;height:auto;min-height:44px;margin:0;padding:8px 12px;border:2px solid var(--home-border);border-radius:6px;background:#fff;color:var(--home-ink);font-family:inherit;font-size:.9375rem;font-weight:600;line-height:1.45;text-align:left}
+  #app[data-view="inicio"] .home-period .home-link .icon{width:20px;height:20px;margin:0;flex:none;color:inherit}
+  #app[data-view="inicio"] .home-quarter:hover,
+  #app[data-view="inicio"] .home-month-selector .month-picker>summary:hover,
+  #app[data-view="inicio"] .home-month-selector .month-picker[open]>summary{border-color:var(--home-pending-accent);background:var(--home-pending-soft)}
+  #app[data-view="inicio"] .home-month-selector{padding:0;border:0;margin:0;background:transparent}
+  #app[data-view="inicio"] .home-month-selector .month-field{width:220px;min-width:0;gap:0}
+  #app[data-view="inicio"] .home-month-selector .month-field>.visually-hidden{min-width:0}
+  #app[data-view="inicio"] .home-month-selector .month-entry>input.visually-hidden{width:1px;height:1px;min-width:0;padding:0;border:0}
+  #app[data-view="inicio"] .home-month-selector .month-picker{width:100%}
+  #app[data-view="inicio"] .month-picker-panel{left:auto;right:0;border:2px solid var(--home-border);border-radius:6px;color:var(--home-ink)}
+  #app[data-view="inicio"] .home-quarter:focus-visible,
+  #app[data-view="inicio"] .home-month-selector .month-picker>summary:focus-visible{outline:3px solid #101820;outline-offset:4px;box-shadow:0 0 0 4px #fff}
+  .quarter-picker{position:relative}
+  .quarter-picker>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;padding:6px 10px;border:1px solid #b9c3ca;border-radius:6px;background:#fff;color:#193f55;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+  .quarter-picker>summary::-webkit-details-marker{display:none}
+  .quarter-picker>summary .icon{width:20px;height:20px;margin:0;flex:none}
+  .quarter-picker>summary:hover,.quarter-picker[open]>summary{border-color:#245b7a;background:#f2f5f8}
+  .quarter-picker>summary:focus-visible{outline:2px solid #245b7a;outline-offset:2px}
+  #sectionNavigation .quarter-picker .month-picker-panel{right:0;left:auto}
+  .quarter-picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #sectionNavigation .quarter-period{max-width:none;flex-wrap:wrap;justify-content:flex-end}
+  #sectionNavigation .quarter-period>.monthly-period{padding:0;border:0;background:transparent}
+  #sectionNavigation .quarter-period .month-field>label{flex:none}
+  #sectionNavigation .quarter-period .month-picker-panel label{display:grid;min-width:0;gap:6px}
+  #sectionNavigation .quarter-period .month-picker-panel input{width:100%;height:34px}
+  #sectionNavigation .quarter-period>[data-action="activateWorkingQuarter"]{min-height:34px;padding:6px 10px;border:1px solid #365b7d;background:#edf3f7;color:#24485e;font-size:12px;white-space:nowrap}
+
+  #app[data-view="mensual"] .monthly-share-actions{display:flex;flex-wrap:wrap;gap:8px}
+  #app[data-view="mensual"] .monthly-heading>div>p a{overflow-wrap:anywhere;color:#245b7a}
+  #app[data-view="mensual"] .monthly-entity{padding-left:4px;margin-left:0;max-width:544px}
+  #app[data-view="mensual"] .monthly-entity input:focus-visible{outline:2px solid #245b7a;outline-offset:-2px}
+  .monthly-email-preview{margin:16px 0;padding:8px;border:1px solid #dbe3e8;border-radius:6px;background:#f5f8fa}
+  .monthly-email-preview img{display:block;width:100%;height:auto}
+
+  /* Títulos y explicaciones con una jerarquía común. */
+  #app[data-view="mensual"] .monthly-heading h2,
+  #app[data-view="atenciones"] .attendance-heading h2,
+  #app[data-view="importar"] .page-heading h2,
+  #app[data-view="resumen"] .summary-heading h2,
+  #app[data-view="reparto"] .reparto-heading h2{font-size:21px;line-height:1.3;color:#193f55}
+  #app[data-view="mensual"] .monthly-heading .section-eyebrow,
+  #app[data-view="reparto"] .section-eyebrow{color:#865e42}
+  #app[data-view="atenciones"] .attendance-heading .section-eyebrow{color:#705981}
+  #app[data-view="importar"] .page-heading .section-eyebrow,
+  #app[data-view="resumen"] .section-eyebrow{color:#365b7d}
+  #app[data-view="mensual"] .monthly-heading>div>p,
+  #app[data-view="atenciones"] .attendance-heading>div>p,
+  #app[data-view="importar"] .page-heading>div>p,
+  #app[data-view="resumen"] .summary-date,
+  #app[data-view="reparto"] .reparto-screen-description{font-size:13px;line-height:1.5}
+
+  /* La información secundaria se presenta sin recuadros superpuestos. */
+  #app[data-view="mensual"] .monthly-attendance-source{padding:8px 0;border:0;border-bottom:1px solid #dbe3e8;border-radius:0;background:transparent}
+  #app[data-view="mensual"] .monthly-attendance-source>p>span{max-width:460px;line-height:1.5}
+  #app[data-view="mensual"] .monthly-grid>section{border-color:#e1e7ec}
+  #app[data-view="mensual"] .monthly-grid h3{margin-top:0}
+  #app[data-view="atenciones"] .attendance-summary>div{padding:4px 12px;border:0;border-radius:0;background:transparent}
+  #app[data-view="atenciones"] .attendance-summary>div+div{border-left:1px solid #dbe3e8}
+  #app[data-view="atenciones"] .attendance-help{margin:4px 0 8px}
+  #app[data-view="reparto"] .reparto-summary>div{display:flex;align-items:baseline;gap:7px}
+  #app[data-view="reparto"] .reparto-summary span{padding:0;background:transparent;font-size:13px;color:#52616c}
+  #app[data-view="reparto"] .reparto-summary strong{margin:0;font-size:22px}
+  #app[data-view="resumen"] .report-grid h2{font-size:16px}
+  /* Las dos cifras principales ocupan el ancho del resumen. */
+  #app[data-view="resumen"] .summary-image>.card .summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:16px}
+  #app[data-view="resumen"] .summary-image>.card .stat{min-width:0;min-height:78px;align-items:center;justify-content:center;padding:14px 20px;border:1px solid #dbe3e8;border-radius:8px;background:#f5f8fa;text-align:center}
+  #app[data-view="resumen"] .summary-image>.card .stat strong{font-size:30px}
+  /* Carga centrada en una única acción y ayuda secundaria desplegable. */
+  #app[data-view="importar"] .import-page{max-width:780px;padding:24px}
+  #app[data-view="importar"] .page-heading{gap:16px}
+  #app[data-view="importar"] .excel-drop-zone{gap:10px;padding:28px 20px;border:1px dashed #8095a4;background:#f7f9fb;color:#193f55}
+  #app[data-view="importar"] .excel-drop-zone>button{min-height:42px;padding:10px 24px}
+  #app[data-view="importar"] .excel-drop-zone.drag-over{border-color:#245b7a;background:#e4eff5;box-shadow:inset 0 0 0 1px #245b7a}
+  #app[data-view="importar"] .import-reassurance{margin:10px 0 20px;text-align:center;font-size:13px;color:#3e5363}
+  #app[data-view="importar"] .import-warning{padding:12px 14px;font-size:13px;line-height:1.6}
+  #app[data-view="importar"] .backup-help{margin-top:18px}
+  #app[data-view="importar"] .backup-help>summary{min-height:30px}
+
+  /* El encabezado y el recuento se mantienen al alternar Lista y Cuadrícula. */
+  #app[data-view="atenciones"] .attendance-page .attendance-heading h2{font-size:22px}
+  #app[data-view="atenciones"] .attendance-heading-period{font-size:.76em;font-weight:500;color:#52616c}
+  #app[data-view="atenciones"] .attendance-page .attendance-summary{border:0;background:transparent}
+  #app[data-view="atenciones"] .attendance-page .attendance-summary>div{padding:9px 12px;border:1px solid #dbe3e8;border-radius:6px;background:#f5f8fa}
+  #app[data-view="atenciones"] .attendance-page .attendance-help{margin:8px 0}
+  #app[data-view="atenciones"] .attendance-page .attendance-filters{margin-bottom:8px}
+  #app[data-view="atenciones"] .attendance-page button:focus-visible{outline:2px solid #245b7a;outline-offset:2px}
+
+  /* Distribución de lista con la cabecera de mayor contraste. */
+  #app[data-view="atenciones"] .active-families-table td,
+  #app[data-view="atenciones"] .active-families-table th{padding:6px 8px}
+  #app[data-view="atenciones"] .active-families-table th{background:#24485e;color:#fff}
+  #app[data-view="atenciones"] .active-families-table .badge.unknown{background:#e8edf1;color:#354d5c}
+  #app[data-view="atenciones"] .active-families-table tr[data-status="baja"]>td{background:#fff8f4}
+  #app[data-view="atenciones"] .active-families-table td:nth-child(4){min-width:0;white-space:nowrap}
+  #app[data-view="atenciones"] .active-families-table tr[data-included="true"]>td:first-child{box-shadow:inset 4px 0 #48845b}
+  #app[data-view="atenciones"] .active-families-table tr[data-status="alta"][data-included="false"]>td:first-child{box-shadow:inset 4px 0 #c69200}
+  #app[data-view="atenciones"] .active-families-table tbody tr:is(:hover,:focus-within)>td{background:#eef5fa}
+  #app[data-view="atenciones"] .active-families-table tbody tr[data-status="baja"]:is(:hover,:focus-within)>td{background:#e4eff5}
+  #app[data-view="atenciones"] .active-families-table tbody tr[data-included="true"]:is(:hover,:focus-within)>td:first-child{box-shadow:inset 4px 0 #48845b}
+  #app[data-view="atenciones"] .active-families-table tbody tr[data-status="alta"][data-included="false"]:is(:hover,:focus-within)>td:first-child{box-shadow:inset 4px 0 #c69200}
+  #app[data-view="atenciones"] .active-families-table tbody tr[data-status="baja"]:is(:hover,:focus-within)>td:first-child{box-shadow:inset 4px 0 #c45d18}
+  #app[data-view="atenciones"] .active-families-table .active-family-actions{flex-wrap:nowrap;gap:5px}
+  #app[data-view="atenciones"] .active-families-table .active-family-actions button{flex:none;white-space:nowrap;min-height:28px;padding:4px 8px;font-size:12px}
+
+  /* Tarjetas densas: resultado, identidad y acciones en cuatro líneas. */
+  #app[data-view="atenciones"] .active-family-grid-wrap{padding:8px;background:#f5f7f9}
+  #app[data-view="atenciones"] .active-family-grid{grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}
+  #app[data-view="atenciones"] .active-family-card{display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid #cbd7df;border-radius:6px;background:#fff;color:#243b4b}
+  #app[data-view="atenciones"] .active-family-card[data-included],
+  #app[data-view="atenciones"] .active-family-grid .active-family-card[data-status]{background:#fff;border-color:#cbd7df}
+  #app[data-view="atenciones"] .active-family-grid .active-family-card[data-included="true"]{border-left:3px solid #48845b}
+  #app[data-view="atenciones"] .active-family-grid .active-family-card[data-status="alta"][data-included="false"]{border-left:3px solid #c69200}
+  #app[data-view="atenciones"] .active-family-grid .active-family-card[data-status="baja"][data-included="false"]{border-left:3px solid #c45d18}
+  #app[data-view="atenciones"] .active-family-grid .active-family-card{transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease}
+  #app[data-view="atenciones"] .active-family-grid .active-family-card:hover{transform:translateY(-1px);box-shadow:0 3px 9px #193f5526}
+  #app[data-view="atenciones"] .active-family-card:focus-within{outline:1px solid #6e94ae;outline-offset:1px}
+  #app[data-view="atenciones"] .active-card-heading{gap:8px;margin:0;min-height:21px}
+  #app[data-view="atenciones"] .active-card-number{padding:0;background:transparent;color:#193f55;font-size:14px;line-height:1.3;font-variant-numeric:tabular-nums}
+  #app[data-view="atenciones"] .active-card-inclusion{display:inline-flex;align-items:center;gap:4px;padding:2px 5px;border-radius:3px;background:#e3f1e7;color:#205330;font-size:11px;line-height:1.3;font-weight:700;white-space:nowrap}
+  #app[data-view="atenciones"] .active-card-inclusion::before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:currentColor}
+  #app[data-view="atenciones"] .active-family-card[data-included="false"] .active-card-inclusion{background:#fff0cc;color:#6e4b00}
+  #app[data-view="atenciones"] .active-family-card[data-status="baja"] .active-card-inclusion{background:#fbe5d6;color:#71330d}
+  #app[data-view="atenciones"] .active-family-card[data-status="desconocida"] .active-card-inclusion{background:#e8edf1;color:#354d5c}
+  #app[data-view="atenciones"] .active-card-holder{margin:0;overflow:visible;text-overflow:clip;font-size:13px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;color:#17364b}
+  #app[data-view="atenciones"] .active-card-meta{align-items:baseline;gap:8px;color:#3e5363;font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums}
+  #app[data-view="atenciones"] .active-card-meta>span:first-child{min-width:0;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+  #app[data-view="atenciones"] .active-card-meta>span:last-child{flex:none;font-weight:700;color:#243b4b}
+  #app[data-view="atenciones"] .active-card-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;padding-top:5px;border-top:1px solid #e2e9ee}
+  #app[data-view="atenciones"] .active-card-reason{min-width:0;margin:0;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;color:#3e5363}
+  #app[data-view="atenciones"] .active-family-card[data-included="false"] .active-card-reason{color:#6e4b00}
+  #app[data-view="atenciones"] .active-family-card[data-status="baja"] .active-card-reason{color:#71330d}
+  #app[data-view="atenciones"] .active-family-card[data-status="desconocida"] .active-card-reason{color:#354d5c}
+  #app[data-view="atenciones"] .active-family-card .active-family-actions{flex:none;flex-wrap:nowrap;gap:4px;margin:0;padding:0}
+  #app[data-view="atenciones"] .active-family-card .active-family-actions button{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;min-height:28px;padding:0;border:1px solid #b8c9d4;border-radius:4px;background:#f4f8fa;color:#24485e}
+  #app[data-view="atenciones"] .active-family-card .active-family-actions button:hover:not(:disabled){background:#e4eef4;border-color:#7898ad;color:#193f55}
+  #app[data-view="atenciones"] .active-family-card .active-family-actions button[data-next-active="false"]:hover:not(:disabled){background:#fff1ed;border-color:#bd8876;color:#8a3f27}
+  #app[data-view="atenciones"] .active-family-card .active-family-actions button[data-next-active="true"]:hover:not(:disabled){background:#edf6ef;border-color:#78a886;color:#27603a}
+  #app[data-view="atenciones"] .active-family-card .active-family-actions .icon{width:15px;height:15px;margin:0}
+
+}
+@media screen and (max-width:440px){
+  #app[data-view="atenciones"] .active-family-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (prefers-reduced-motion:reduce){
+  #app[data-view="atenciones"] .active-family-grid .active-family-card{transition:none}
+  #app[data-view="atenciones"] .active-family-grid .active-family-card:hover{transform:none}
+}
+@media screen and (max-width:420px){
+  #app[data-view="resumen"] .summary-image>.card .summary{grid-template-columns:1fr}
+}
+@media screen and (max-width:650px){
+  #app[data-view="mensual"] .monthly-heading,
+  #app[data-view="atenciones"] .attendance-heading{gap:10px}
+  #app[data-view="atenciones"] .attendance-summary{flex-wrap:wrap;gap:8px}
+  #app[data-view="atenciones"] .attendance-summary>div{min-width:100px;padding:4px 8px}
+  #app[data-view="importar"] .excel-drop-zone{padding:20px 14px}
+}
+@media (forced-colors:active){
+  #sectionNavigation .section-groups button[aria-current="page"],
+  #sectionNavigation .section-pages button[aria-current="page"]{border:1px solid Highlight;color:Highlight}
+}
+
+@media screen and (max-width:650px){
+  #app[data-view="listado"] .list-workspace-actions{width:100%;margin-left:0;justify-content:flex-start}
+  #app[data-view="listado"] .list-search-tools{align-items:stretch}
+  #app[data-view="listado"] .list-filters .text-search{min-width:0;flex-basis:180px}
+  #app[data-view="listado"] .list-filter-tools{justify-content:flex-start}
+  #app[data-view="listado"] .list-period-tools{margin-left:0;justify-content:flex-start}
+}
+
+@media screen {
+  .home-renewal-notice{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:20px;padding:16px 18px;border:2px solid var(--home-monthly-accent,#9a4514);border-radius:10px;background:var(--home-monthly-soft,#fff2e9);color:var(--home-ink)}
+  .home-renewal-notice>.icon{flex:none;width:26px;height:26px;color:var(--home-monthly-accent,#9a4514)}
+  .home-renewal-notice>div{flex:1 1 240px;min-width:0}
+  .home-renewal-notice h3{margin:0 0 4px;font-size:1.0625rem;line-height:1.4}
+  .home-renewal-notice p{margin:0;font-size:.9375rem;line-height:1.5}
+  .home-page .home-renewal-notice .home-link{border-color:var(--home-monthly-accent,#9a4514);font-weight:700}
+}
+@media (forced-colors:active){.home-renewal-notice{border-color:CanvasText}}
+
+/* Aviso común de revisión del mensual, con sus acciones en la misma franja. */
+.monthly-status{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border:1px solid #c7dfce;border-radius:6px;background:#eff7f1;color:#246438}
+.monthly-status[data-check="error"]{border-color:#e5c7c0;background:#fff4f1;color:#8b3227}
+.monthly-status>.icon{flex:none;width:17px;height:17px}
+.monthly-status .monthly-status-copy{flex:1;min-width:0;margin:0;font-size:12px;line-height:1.45;color:inherit}
+.monthly-status-copy>strong{margin-right:5px}
+.monthly-status-actions{display:flex;align-items:center;flex:none;gap:8px}
+.monthly-status-actions:empty{display:none}
+.monthly-status .monthly-status-actions>button{min-height:28px;margin:0;padding:4px 8px;border:1px solid currentColor;border-radius:4px;background:transparent;color:inherit;font-size:12px;line-height:1.4;white-space:nowrap}
+.monthly-status .monthly-status-actions>button:hover{background:#8b322710;color:inherit}
+.monthly-status-details{position:relative;font-size:12px}
+.monthly-status-details>summary{padding:5px 3px;cursor:pointer;white-space:nowrap;font-weight:600}
+.monthly-status-details .help-panel{top:calc(100% + 8px);width:370px;color:#3e4950}
+@media screen {
+  #app[data-view="mensual"]>.monthly-page{width:min(100%,1080px);padding-block:6px;scrollbar-gutter:stable}
+  #app[data-view="mensual"] .monthly-heading{gap:8px 16px;margin-bottom:8px}
+  #app[data-view="mensual"] .monthly-heading>div:first-child{min-width:0;flex:1 1 350px}
+  #app[data-view="mensual"] .monthly-heading .section-eyebrow{margin-bottom:2px}
+  #app[data-view="mensual"] .monthly-heading>div>p{margin-top:3px;font-size:12px}
+  #app[data-view="mensual"] .monthly-share-actions{gap:6px}
+  #app[data-view="mensual"] .monthly-share-actions>button{min-height:32px;font-size:12px;padding:5px 9px;border-radius:4px}
+  #app[data-view="mensual"] .monthly-entity{gap:3px;margin:0 0 6px;padding:0;max-width:none;font-size:12px}
+  #app[data-view="mensual"] .monthly-entity input{min-height:32px;padding:5px 9px;border-radius:4px}
+  #app[data-view="mensual"] .monthly-period-actions{gap:6px 16px;margin-bottom:6px;padding:5px 0 8px}
+  #app[data-view="mensual"] .monthly-period-actions>div{gap:6px}
+  #app[data-view="mensual"] .monthly-period-actions button{min-height:32px;padding:5px 9px;font-size:12px;border-radius:4px}
+  #app[data-view="mensual"] .monthly-period-actions p{font-size:11px;line-height:1.4}
+  #app[data-view="mensual"] .monthly-attendance-source{gap:6px 12px;margin-bottom:8px;padding:5px 0 7px}
+  #app[data-view="mensual"] .monthly-attendance-source>p{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px}
+  #app[data-view="mensual"] .monthly-attendance-source>p>span{font-size:11px}
+  #app[data-view="mensual"] .monthly-review{flex:none;margin:0 0 8px}
+  #app[data-view="mensual"] .monthly-grid{gap:12px}
+  #app[data-view="mensual"] .monthly-grid>section{padding:10px;border-radius:6px}
+  #app[data-view="mensual"] .monthly-grid h3{font-size:14px;margin-bottom:6px}
+}
+@media screen and (max-width:650px){
+  .monthly-status{flex-wrap:wrap}
+  .monthly-status .monthly-status-copy{flex-basis:calc(100% - 30px)}
+  .monthly-status-actions{margin-left:25px;flex-wrap:wrap}
+  #app[data-view="mensual"] .monthly-heading>div:first-child{flex-basis:100%}
+  #app[data-view="mensual"] .monthly-period-actions p{flex-basis:100%}
+}
+@media screen {
+  .home-panel-monthly .monthly-status{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:start;gap:8px 10px;margin:0 0 14px;padding:12px;border-color:var(--home-accent);background:#fff;color:var(--home-accent)}
+  .home-panel-monthly .monthly-status>.icon{margin-top:3px}
+  .home-panel-monthly .monthly-status .monthly-status-copy{font-size:.875rem;line-height:1.5;overflow-wrap:anywhere}
+  .home-panel-monthly .monthly-status-copy>strong{display:block;margin:0 0 3px}
+  .home-panel-monthly .monthly-status-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;min-width:0;margin:0}
+  .home-panel-monthly .monthly-status .monthly-status-actions>button{flex:1 1 150px;min-width:0;min-height:36px;padding:6px 10px;background:#fff;color:var(--home-accent);border-color:var(--home-accent);font-size:.875rem;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+  .home-panel-monthly .monthly-status .monthly-status-actions>button:hover{background:#fff;border-color:var(--home-hover);color:var(--home-hover)}
+  .home-panel-monthly .monthly-status-details{min-width:0;color:var(--home-accent);font-size:.875rem}
+  .home-panel-monthly .monthly-status-details>summary{min-height:36px;padding:6px 3px;line-height:1.5}
+  .home-panel-monthly .monthly-status-details[open]{flex-basis:100%}
+  .home-panel-monthly .monthly-status-details .help-panel{position:static;width:100%;max-width:100%;max-height:none;margin-top:4px;padding:8px 0 0;border:0;border-top:1px solid var(--home-accent);border-radius:0;background:#fff;box-shadow:none;color:var(--home-accent);overflow-wrap:anywhere}
+  .home-panel-monthly .monthly-status-details .help-panel p{font-size:.875rem;line-height:1.5;color:inherit}
+}
+@media print{
+  .monthly-status-actions{display:none!important}
+  .monthly-status{background:none;color:#111;border-color:#999}
+}
+
+/* Altas fuera del recuento: aviso preventivo para el cierre mensual. */
+@media screen {
+  .monthly-status[data-check="warn"]{background:#fffbef;border-color:#d8bd7a;color:#795512}
+  #app[data-view="mensual"] .monthly-excluded-notice{flex:none;margin:0 0 8px}
+  .attendance-summary>.active-excluded-total{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:0;margin:0;padding:8px 12px;border:1px solid #dbe3e8;border-radius:6px;background:#fff;color:#52616c;text-align:left;font:inherit;white-space:normal}
+  .attendance-summary>.active-excluded-total[data-warning="true"]{background:#fffbef;border-color:#d8bd7a;color:#795512}
+  .attendance-summary>.active-excluded-total:hover,.attendance-summary>.active-excluded-total[aria-pressed="true"]{box-shadow:inset 0 0 0 1px currentColor}
+  .attendance-summary>.active-excluded-total>strong{color:inherit;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+  .attendance-summary>.active-excluded-total>span{display:flex;align-items:center;gap:5px;font-size:12px;line-height:1.4}
+  .active-excluded-total .icon{width:15px;height:15px;flex:none}
+  .attendance-summary>.active-excluded-total>small{font-size:11px;line-height:1.4}
+}
+
+/* El acceso al listado ocupa el mismo espacio con cualquier filtro. */
+@media screen {
+  #app[data-view="atenciones"] .attendance-page .attendance-filters{display:grid;grid-template-columns:minmax(160px,1fr) minmax(180px,220px) 144px auto;grid-template-areas:"search filter edit view";align-items:end;gap:10px}
+  #app[data-view="atenciones"] .attendance-filters>label{min-width:0}
+  #app[data-view="atenciones"] .attendance-filters>label:first-child{grid-area:search;min-width:0}
+  #app[data-view="atenciones"] .attendance-filters>label:nth-child(2){grid-area:filter}
+  #app[data-view="atenciones"] .attendance-filters select{width:100%;min-width:0}
+  #app[data-view="atenciones"] .attendance-filters>.active-list-action{grid-area:edit;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:38px;margin:0;padding:7px 9px;border:1px solid #b9c3ca;border-radius:6px;background:#fff;color:#245b7a;font-size:12px;line-height:1.4;white-space:nowrap}
+  #app[data-view="atenciones"] .active-list-action>.icon{width:16px;height:16px;flex:none}
+  #app[data-view="atenciones"] .active-list-action:hover:not(:disabled){background:#edf3f6;border-color:#245b7a}
+  #app[data-view="atenciones"] .active-list-action:disabled{color:#52616c;background:#f5f8fa;opacity:.6}
+  #app[data-view="atenciones"] .attendance-filters>.active-view-switch{grid-area:view;justify-self:end;margin:0}
+}
+@media screen and (max-width:900px){
+  #app[data-view="atenciones"] .attendance-page .attendance-filters{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"search view" "filter edit"}
+}
+@media screen and (max-width:520px){
+  #app[data-view="atenciones"] .attendance-page .attendance-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"search search" "filter edit" "view view"}
+}
+@media print{.active-list-action{display:none!important}}

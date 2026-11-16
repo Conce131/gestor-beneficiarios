@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Primeros pasos · Gestor de beneficiarios</title>
+  <style>
+    :root{font-family:Arial,Helvetica,sans-serif;color:#203746;background:#edf1f4;font-size:16px;line-height:1.45}
+    *{box-sizing:border-box}body{margin:0}a{color:#185677}h1,h2,h3{line-height:1.2;color:#193f55}h1{font-size:30px;margin:10px 0 20px}h2{font-size:24px;margin:8px 0 18px}h3{font-size:18px;margin:19px 0 8px}p{margin:8px 0 12px}li{margin:6px 0}ol,ul{padding-left:24px}strong{font-weight:700}
+    .toolbar{max-width:210mm;margin:20px auto;padding:14px 20px;background:#fff;border-radius:8px}.toolbar p{margin:4px 0}.toolbar nav{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}
+    .page{position:relative;max-width:210mm;margin:20px auto;padding:17mm;background:#fff;border-top:6px solid #245b7a;box-shadow:0 4px 16px #193f5510}.eyebrow{font-size:12px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#526b79}.intro{font-size:18px}.box{padding:12px 15px;margin:16px 0;background:#edf5f8;border-left:4px solid #245b7a;border-radius:3px}.box p:last-child{margin-bottom:0}.note{background:#fff7e6;border-color:#9b6821}.small{font-size:14px;color:#455d6a}table{border-collapse:collapse;width:100%;margin:10px 0 16px;font-size:15px}th,td{padding:9px 10px;text-align:left;vertical-align:top;border-bottom:1px solid #d6e0e7}th{background:#edf3f6}footer{margin-top:23px;padding-top:10px;border-top:1px solid #d6e0e7;font-size:12px;display:flex;justify-content:space-between;gap:14px;color:#526b79}.steps>li{padding-left:3px;margin-bottom:11px}.route{font-weight:bold;color:#193f55}.checklist{list-style-type:square}.no-break{break-inside:avoid}
+    @media(max-width:700px){.page{margin:12px;padding:22px}.toolbar{margin:12px}table{font-size:14px}th,td{padding:7px}h1{font-size:27px}}
+    @page{size:A4;margin:14mm}
+    @media print{:root{background:#fff;font-size:11.5pt;line-height:1.35}body{background:#fff}.toolbar{display:none}.page{max-width:none;margin:0;padding:0;border:0;box-shadow:none;break-after:page}.page:last-child{break-after:auto}h1{font-size:24pt}h2{font-size:21pt}h3{font-size:14pt;margin-top:14px}.intro{font-size:13pt}.eyebrow,footer{font-size:9pt}.small{font-size:10pt}table{font-size:10.5pt}th,td{padding:7px 8px}.box{margin:12px 0;padding:10px 12px}p{margin:7px 0 10px}li{margin:5px 0}h2,h3{break-after:avoid}tr,.box{break-inside:avoid}a{color:inherit;text-decoration:none}footer{margin-top:18px}}
+  </style>
+</head>
+<body>
+  <aside class="toolbar" aria-label="Cómo usar esta guía">
+    <p><strong>Guía de consulta para la entidad.</strong> Ábrela junto a la aplicación.</p>
+    <p>Para imprimir o guardar como PDF: <strong>Ctrl+P</strong> — en Mac, <strong>⌘P</strong> — y tamaño A4.</p>
+    <nav aria-label="Páginas de la guía"><a href="#orientarse">1. Orientarse</a><a href="#listado">2. Las familias</a><a href="#mensual">3. Altas y bajas</a><a href="#entrega">4. Preparar la entrega</a></nav>
+  </aside>
+
+  <main>
+    <article class="page" id="orientarse" aria-labelledby="titulo">
+      <p class="eyebrow">Gestor de beneficiarios · Primeros pasos</p>
+      <h1 id="titulo">Del listado de familias<br />al resumen del mes</h1>
+      <p class="intro">Con esta aplicación puedes mantener las familias al día y preparar los documentos de tu entidad.</p>
+      <div class="box"><p><strong>El recorrido habitual es:</strong><br />buscar o añadir una familia → revisar sus datos → comprobar las altas y bajas → generar el documento.</p></div>
+
+      <h2>¿Dónde hago cada cosa?</h2>
+      <table>
+        <thead><tr><th scope="col">Quiero…</th><th scope="col">Voy a…</th></tr></thead>
+        <tbody>
+          <tr><td>Ver cómo está mi trabajo</td><td><strong>Inicio</strong></td></tr>
+          <tr><td>Buscar, añadir o actualizar una familia</td><td><strong>Trimestral → Listado</strong></td></tr>
+          <tr><td>Revisar qué familias cuenta el mes</td><td><strong>Mensual → Altas y bajas</strong></td></tr>
+          <tr><td>Preparar el documento del mes</td><td><strong>Mensual → Resumen mensual</strong></td></tr>
+          <tr><td>Calcular las cantidades por familia</td><td><strong>Mensual → Reparto</strong></td></tr>
+        </tbody>
+      </table>
+
+      <h3>Antes de empezar: mira el periodo</h3>
+      <p>El <strong>trimestre de trabajo</strong> y el <strong>mes de cierre</strong> se eligen por separado. Comprueba ambos al abrir la aplicación.</p>
+      <p>Por ejemplo: el cierre de <strong>octubre</strong> sirve para prever alimentos de <strong>noviembre</strong>. El resumen trimestral reúne la participación de octubre, noviembre y diciembre.</p>
+
+      <h3>¿Cómo sé que se ha guardado?</h3>
+      <p>En el listado, escribe un dato y pulsa <strong>Tab</strong> o sal de la casilla. Mira el mensaje de guardado de la parte superior.</p>
+      <p><strong>Guardado no significa completo:</strong> una familia puede estar guardada y tener datos por revisar. Desde Inicio, pulsa <strong>Familias por revisar</strong> para encontrarlas.</p>
+      <footer><span>Guía de introducción · Versión 0.9.0-beta.1 · 29/10/2026</span><span>1 / 4</span></footer>
+    </article>
+
+    <article class="page" id="listado" aria-labelledby="titulo-listado">
+      <p class="eyebrow">Trabajar con las familias</p>
+      <h2 id="titulo-listado">Buscar, añadir y corregir</h2>
+      <p>Elige <strong>Tabla</strong> para editar filas o <strong>Listado y ficha</strong> para abrir cada familia. Puedes buscar por cualquier miembro. Marca <strong>Ocultar familias de baja</strong> para despejar el listado; <strong>Todas</strong> las recupera. <strong>Volver al listado</strong> conserva tus filtros y posición.</p>
+
+      <h3>Buscar una familia que ya existe</h3>
+      <ol class="steps">
+        <li>Abre <span class="route">Trimestral → Listado</span>.</li>
+        <li>Escribe el nombre o documento, o usa <strong>N.º de familia</strong>. Verás juntos a sus miembros.</li>
+        <li>Si faltan familias en pantalla, pulsa <strong>Todas</strong> para quitar las búsquedas y los filtros.</li>
+      </ol>
+
+      <h3>Añadir una familia nueva</h3>
+      <ol class="steps">
+        <li>Pulsa <strong>Añadir familia</strong> e indica cuántas personas tiene, <strong>incluido el titular</strong>. La aplicación asigna el número.</li>
+        <li>Completa el <strong>titular</strong>: nombre, apellidos, documento y nacimiento. En Tabla aparece primero; en la ficha tiene su propio apartado.</li>
+        <li>Indica <strong>derivación</strong>, <strong>Servicios sociales</strong> y <strong>vigencia</strong>: en la fila del titular o en el bloque común de la ficha.</li>
+        <li>Completa los miembros. Para añadir otra persona, usa el icono de persona con + en Tabla o <strong>Añadir miembro</strong> dentro de la ficha.</li>
+      </ol>
+      <div class="box"><p><strong>El titular debe tener 18 años o más.</strong> Una fecha que indique una edad inferior no se acepta. Comprueba la fecha o quién debe ser el titular.</p><p>Los demás miembros pueden ser menores. Su documento es opcional. Si no conoces su nacimiento, marca <strong>Menor</strong>; contará como menor sin edad conocida.</p></div>
+
+      <h3>Renovar una derivación</h3>
+      <p>Busca a la familia y cambia <strong>Derivación</strong> y <strong>Vigencia</strong> según el documento recibido. En la ficha están en el bloque común. Se aplican a toda la familia; no necesitas crear otra.</p>
+      <p class="small">Marca «No» en Servicios sociales solo cuando la derivación no proceda de allí. En ese caso, la aplicación calcula un máximo de tres meses desde la derivación, sin ampliar una vigencia anterior.</p>
+
+      <h3>Si te equivocas</h3>
+      <p>Mientras editas, <strong>Escape</strong> recupera el valor guardado. Para una edición ya guardada, usa <strong>Deshacer</strong>; <strong>Rehacer</strong> la vuelve a aplicar. Los borrados tienen su propio botón <strong>Deshacer borrado</strong>, durante la sesión.</p>
+      <footer><span>Fechas: día / mes / año, por ejemplo 10/04/1985</span><span>2 / 4</span></footer>
+    </article>
+
+    <article class="page" id="mensual" aria-labelledby="titulo-mensual">
+      <p class="eyebrow">Revisar quién cuenta en el mes</p>
+      <h2 id="titulo-mensual">Las bajas continúan hasta una nueva alta</h2>
+      <ol class="steps">
+        <li>Abre <span class="route">Mensual → Altas y bajas</span> y elige el <strong>mes de cierre</strong>.</li>
+        <li>Busca la familia. Puedes elegir <strong>Lista</strong> o <strong>Cuadrícula</strong>.</li>
+        <li>Pulsa <strong>Dar de baja</strong> o <strong>Dar de alta</strong>. El cambio se aplica desde el mes que estás viendo.</li>
+        <li>Comprueba la situación de la familia y si aparece como <strong>Incluida</strong> o <strong>No incluida</strong>.</li>
+      </ol>
+      <div class="box"><p><strong>Ejemplo:</strong> una baja en octubre sigue de baja en noviembre y diciembre. Si la familia vuelve en diciembre, dale el alta en diciembre. Octubre y noviembre siguen de baja.</p></div>
+
+      <h3>¿Por qué una familia de alta puede no contar?</h3>
+      <p>El recuento automático revisa su situación al <strong>último día del mes</strong> y su vigencia. Una vigencia vencida permite contar hasta <strong>90 días</strong>, incluido el día 90, solo con una cita válida no anterior al cierre del mes ni posterior a vigencia + 90 días. Sin cita válida o desde el día 91 queda fuera del recuento.</p>
+      <p>La próxima cita ayuda a seguir la renovación. <strong>Una cita no amplía esos 90 días.</strong> Mira el motivo de «No incluida» y revisa la documentación de la familia.</p>
+
+      <h3>¿Tengo que volver a marcar las familias cada mes?</h3>
+      <p>No. Los meses nuevos usan el <strong>recuento automático</strong> y mantienen las altas y bajas hasta que las cambies.</p>
+      <p>Un mes ya guardado puede tener <strong>cifras manuales</strong> o un recuento de <strong>atenciones guardadas</strong>. En esos modos las altas y bajas no actualizan sus cifras. El aviso indica qué modo se está usando.</p>
+      <p>Si corresponde recalcular ese mes desde las familias, pulsa <strong>Usar recuento automático</strong>. Revisa el cambio; se conserva una copia de las cifras anteriores.</p>
+
+      <h3>¿Dónde están las bajas antiguas?</h3>
+      <p>En Altas y bajas, selecciona <strong>De baja (incluye archivadas)</strong>. En el listado trimestral, activa <strong>Ver familias archivadas</strong>.</p>
+      <p class="small">El trimestral conserva las bajas que participaron: indica su situación y mes de baja. No exige renovar su vigencia y la alerta muestra «No aplica».</p>
+      <footer><span>Comprueba siempre el mes antes de dar un alta o una baja</span><span>3 / 4</span></footer>
+    </article>
+
+    <article class="page" id="entrega" aria-labelledby="titulo-entrega">
+      <p class="eyebrow">Preparar los documentos</p>
+      <h2 id="titulo-entrega">Revisar, generar y comprobar</h2>
+      <ol class="steps">
+        <li>Abre <span class="route">Mensual → Resumen mensual</span>. Comprueba el mes y escribe el <strong>nombre de la entidad</strong>.</li>
+        <li>Revisa familias y beneficiarios. El total por familias debe coincidir con el total por edades. Si aparece <strong>Por revisar</strong>, lee el motivo y corrígelo.</li>
+        <li>Si vas a calcular alimentos, abre <strong>Reparto</strong> e introduce las cantidades en envases. Es opcional. Los redondeos pueden hacer que la suma repartida difiera de la cantidad inicial.</li>
+        <li>Pulsa <strong>Generar Excel mensual</strong>. Abre el archivo guardado o descargado y comprueba entidad, mes y totales. Incluye el resumen y el reparto.</li>
+      </ol>
+
+      <h3>¿Y si quiero preparar un correo?</h3>
+      <p>Con <strong>Copiar imagen</strong>, puedes pegar el resumen dentro de un mensaje. <strong>Preparar correo</strong> prepara un borrador con imagen; según dónde uses la aplicación, se abre en tu correo o se descarga un archivo para abrirlo.</p>
+      <p><strong>Revisa el destinatario y envía tú el mensaje.</strong> En la primera prueba basta con generar el documento; no hace falta enviarlo.</p>
+      <p>El <strong>Excel trimestral</strong> se genera desde <span class="route">Trimestral → Listado → Generar Excel trimestral</span>.</p>
+
+      <h3>Si algo no sale como esperabas</h3>
+      <table>
+        <thead><tr><th scope="col">Lo que veo</th><th scope="col">Qué puedo hacer</th></tr></thead>
+        <tbody>
+          <tr><td>No encuentro una familia</td><td>Quita los filtros con <strong>Todas</strong>; revisa trimestre y archivadas.</td></tr>
+          <tr><td>No puedo editar</td><td>Si el trimestre está en consulta, pulsa <strong>Trabajar en este trimestre</strong> cuando sea el que quieres modificar.</td></tr>
+          <tr><td>El mensual no cambia</td><td>Comprueba el mes y si utiliza recuento automático o cifras manuales.</td></tr>
+        </tbody>
+      </table>
+      <div class="box note"><p><strong>Para cargar un Excel:</strong> usa el listado trimestral completo y más reciente. Las familias ausentes pasarán a baja. El Excel mensual no sirve para cargar familias.</p></div>
+      <p class="small"><strong>Antes de cerrar:</strong> comprueba el guardado y conserva los Excel generados. Los datos se guardan en este ordenador o navegador. El Excel trimestral permite trasladar el listado, pero no es una copia completa de los meses y su historial.</p>
+      <footer><span>Si necesitas ayuda, anota la pantalla, el paso y el mensaje exacto</span><span>4 / 4</span></footer>
+    </article>
+  </main>
+</body>
+</html>

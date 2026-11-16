@@ -17,7 +17,7 @@ export function editarPersona(familia, personaId, campo, valor, hoy = new Date()
     p[campo] = valor;
     if (campo === 'serviciosSociales') p.serviciosSocialesConfigurado = true;
   });
-  if (campo === 'proximaCita') {
+  if (campo === 'proximaCita' && copia.deAlta !== false) {
     const mensaje = errorProximaCita(copia.personas.find(p => p.titular), valor, hoy);
     if (mensaje) throw new Error(mensaje);
   }

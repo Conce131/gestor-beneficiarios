@@ -5,7 +5,7 @@ import { marcarAtencionRapida, sincronizarAtenciones, cambiarFechaAtencion, fech
 
 const familia = (numero = 12) => ({ id: `f-${numero}`, numero, personas: [
   { id: 'titular', titular: true, nombre: 'Ana', apellidos: 'Prueba', documento: 'DOC-12', nacimiento: '1980-01-01', vigencia: '2020-01-01' },
-  { id: 'menor', titular: false, menor: true, nombre: '', nacimiento: '' },
+  { id: 'menor', titular: false, menor: true, nombre: '', nacimiento: '2015-01-01' },
 ] });
 const mes = (periodo = '2026-10') => cambiarOrigenRecuento(crearMensual(periodo, 'Entidad'), true);
 
@@ -17,7 +17,7 @@ test('una familia atendida cuenta una sola vez en el mes, con independencia de l
   assert.equal(repetido.atenciones.length, 1);
   assert.equal(repetido.atenciones[0].fecha, '2026-10-05');
   assert.deepEqual(repetido.tamanos, [0, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.deepEqual(repetido.edades, [1, 0, 0, 1]);
+  assert.deepEqual(repetido.edades, [0, 0, 1, 1]);
   assert.equal(resumenMensual(repetido).personas, 2);
   assert.deepEqual(erroresExportacionMensual(repetido), []);
 });
@@ -69,12 +69,12 @@ test('los miembros atendidos se conservan aunque se edite, borre o reimporte el 
   assert.equal(marcado.atenciones[0].personas.length, 2);
 });
 
-test('las fechas ausentes o inválidas de adultos bloquean el Excel; los menores declarados sin nacimiento tienen su grupo', () => {
-  for (const nacimiento of ['', '2026-02-30', '2030-01-01']) {
-    const f = familia(); f.personas[0].nacimiento = nacimiento;
+test('las fechas ausentes o inválidas de adultos y menores bloquean el Excel', () => {
+  for (const indice of [0, 1]) for (const nacimiento of ['', '2026-02-30', '2030-01-01']) {
+    const f = familia(); f.personas[indice].nacimiento = nacimiento;
     const datos = registrarAtencion(mes(), f, '2026-10-05');
     assert.equal(recuentoAtenciones(datos).pendientes.length, 1);
-    assert.equal(datos.edades[0], 1);
+    assert.equal(datos.edades[0], 0);
     assert.ok(erroresExportacionMensual(datos).some(e => e.includes('fecha de nacimiento')));
   }
 });
@@ -150,7 +150,7 @@ test('editar el listado sincroniza solo el mes indicado y conserva fecha y famil
   const actualizado = sincronizarAtenciones(octubre, [f], [corregida]);
   assert.equal(actualizado.atenciones[0].fecha, '2026-10-05');
   assert.deepEqual(actualizado.edades, [0, 1, 0, 1]);
-  assert.deepEqual(noviembre.edades, [1, 0, 0, 1]);
+  assert.deepEqual(noviembre.edades, [0, 0, 1, 1]);
   assert.equal(sincronizarAtenciones(octubre, [f], []), octubre);
   const manual = cambiarOrigenRecuento(octubre, false);
   const sincronizadoManual = sincronizarAtenciones(manual, [f], [corregida]);

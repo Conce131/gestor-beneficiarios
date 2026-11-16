@@ -73,5 +73,13 @@ test('la fecha activa menor automáticamente hasta el día anterior a cumplir 18
   assert.equal(original.personas[1].menor, false);
   const adulto = editarPersona(menor, 'b', 'nacimiento', '2008-10-07', hoy);
   assert.equal(adulto.personas[1].menor, false);
-  assert.equal(editarPersona(original, 'a', 'nacimiento', '2016-01-01', hoy).personas[0].menor, false);
+  assert.throws(() => editarPersona(original, 'a', 'nacimiento', '2016-01-01', hoy), /titular debe tener 18 años o más/);
+  assert.deepEqual(original.personas[0], familia.personas[0]);
+});
+
+test('el titular solo admite una fecha de nacimiento adulta, incluida la fecha exacta de los 18 años', () => {
+  assert.throws(() => editarPersona(familia, 'a', 'nacimiento', '2008-10-08', hoy), /18 años o más/);
+  assert.equal(editarPersona(familia, 'a', 'nacimiento', '2008-10-07', hoy).personas[0].nacimiento, '2008-10-07');
+  assert.throws(() => editarPersona(familia, 'a', 'menor', true, hoy), /titular no puede/);
+  assert.equal(familia.personas[0].nacimiento, '1980-01-01');
 });

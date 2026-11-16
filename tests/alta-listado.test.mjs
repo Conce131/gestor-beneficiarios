@@ -72,3 +72,13 @@ test('un miembro incompleto hereda fechas aunque el titular esté incompleto', (
   assert.equal(datosPendientesFamilia(guardada, hoy).length, 1);
   assert.deepEqual(datosPendientesFamilia(guardada, hoy)[0].campos, ['documento']);
 });
+
+test('una familia nueva no admite un titular menor aunque se permitan campos pendientes', () => {
+  for (const permitirIncompletos of [false, true]) {
+    assert.throws(() => incorporarAlta(familias, {
+      id: 'nueva', persona: { ...titular, id: 'menor-titular', nacimiento: '2016-01-01' },
+    }, hoy, { permitirIncompletos }), /titular debe tener 18 años o más/);
+  }
+  assert.equal(familias.length, 1);
+  assert.equal(familias[0].personas.length, 1);
+});

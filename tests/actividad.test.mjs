@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { iniciarSeguimiento, cambiarAlta, familiaEnMes, guardarVersiones, visibleEnTrimestre, activarAltas, actualizarAltas, familiasRecuentoTrimestral, resumenTrimestral, incorporarImportacion, validarSeguimiento } from '../src/actividad.mjs';
+import { iniciarSeguimiento, cambiarAlta, familiaEnMes, guardarVersiones, visibleEnTrimestre, activarAltas, actualizarAltas, familiasRecuentoTrimestral, resumenTrimestral, incorporarImportacion, validarSeguimiento, altasNoIncluidas } from '../src/actividad.mjs';
+import { tareasListado } from '../src/tareas-listado.mjs';
 import { crearMensual, validarMensual, erroresExportacionMensual, resumenMensual } from '../src/mensual.mjs';
 const familia = (numero = 12) => ({ id: `f-${numero}`, numero, personas: [{ id: `p-${numero}`, titular: true, nombre: 'Ana', apellidos: 'Prueba', documento: `DOC-${numero}`, nacimiento: '1980-01-01', derivacion: '2026-01-01', vigencia: '2027-01-01' }] });
 const mensual = mes => crearMensual(mes, 'Entidad');
@@ -33,8 +34,27 @@ test('la continuidad de alta se hereda y una reactivación no modifica la baja d
   assert.equal(visibleEnTrimestre(reactivada, '2027-01'), true);
 });
 
+test('una baja se mantiene al abrir meses nuevos, cambiar de trimestre y cambiar de año hasta el alta expresa', () => {
+  const original = familia();
+  original.personas[0].vigencia = '2027-12-31';
+  const baja = cambiarAlta(iniciarSeguimiento(original, '2026-07'), '2026-08', false);
+  const familias = [cambiarAlta(baja, '2027-02', true)];
+  const anteriores = structuredClone(familias);
+  for (const mes of ['2026-08', '2026-09', '2026-10', '2026-12', '2027-01']) {
+    const nuevo = activarAltas(mensual(mes), familias);
+    const recuperado = validarMensual(nuevo);
+    assert.equal(familiaEnMes(familias[0], mes).deAlta, false, mes);
+    assert.equal(recuperado.recuentoDesdeAltas, true, mes);
+    assert.equal(resumenMensual(recuperado).familias, 0, mes);
+    assert.equal(resumenMensual(recuperado).personas, 0, mes);
+  }
+  assert.equal(resumenMensual(activarAltas(mensual('2027-02'), familias)).familias, 1);
+  assert.equal(resumenMensual(activarAltas(mensual('2026-07'), familias)).familias, 1);
+  assert.deepEqual(familias, anteriores);
+});
+
 test('la vigencia se evalúa al cierre: el día 90 cuenta y el 91 no; el trimestral conserva la participación', () => {
-  const f = familia(); f.personas[0].vigencia = '2026-08-02';
+  const f = familia(); f.personas[0].vigencia = '2026-08-02'; f.personas[0].proximaCita = '2026-10-31';
   const vigente = iniciarSeguimiento(f, '2026-07');
   assert.equal(activarAltas(mensual('2026-10'), [vigente]).altas.length, 1, '31 de octubre: día 90');
   const antes = familia(); antes.personas[0].vigencia = '2026-08-01';
@@ -98,4 +118,50 @@ test('los meses anteriores a una migración no se exportan como un mensual vací
   assert.equal(validarMensual(septiembre).historialIncompleto, true);
   const nueva = iniciarSeguimiento(familia(), '2026-10');
   assert.equal(activarAltas(mensual('2026-09'), [nueva]).historialIncompleto, false, 'una nueva alta real no existía antes');
+});
+
+
+test('el mensual exige cita al cierre dentro del plazo de 90 días y recalcula al corregirla', () => {
+  const preparar = (vigencia, proximaCita) => {
+    const f = familia();
+    Object.assign(f.personas[0], { vigencia, proximaCita });
+    return iniciarSeguimiento(f, '2026-10');
+  };
+  for (const cita of ['', '2026-10-30', '2026-11-01', '2026-02-30']) {
+    const f = preparar('2026-08-02', cita);
+    const excluido = activarAltas(mensual('2026-10'), [f]);
+    assert.equal(resumenMensual(excluido).personas, 0, cita);
+    const corregida = preparar('2026-08-02', '2026-10-31');
+    const incluido = actualizarAltas(excluido, [corregida]);
+    assert.equal(resumenMensual(incluido).personas, 1);
+    assert.equal(resumenMensual(actualizarAltas(incluido, [f])).personas, 0);
+  }
+  // El primer día caducado al cierre admite una cita futura dentro del margen.
+  assert.equal(activarAltas(mensual('2026-10'), [preparar('2026-10-30', '2026-11-15')]).altas.length, 1);
+  assert.equal(activarAltas(mensual('2026-10'), [preparar('2026-10-31', '')]).altas.length, 1);
+});
+
+test('las altas no incluidas identifican exclusiones del mes sin bajas, filas vacías ni familias futuras', () => {
+  const crear = (numero, vigencia, cita = '') => iniciarSeguimiento({ ...familia(numero), personas: [{ ...familia(numero).personas[0], vigencia, proximaCita: cita }] }, '2026-10');
+  const familias = [crear(1, '2026-10-01'), crear(2, '2027-01-01'), crear(3, '2026-10-01', '2026-10-31'),
+    cambiarAlta(crear(4, '2026-10-01'), '2026-10', false),
+    iniciarSeguimiento(familia(5), '2026-11'),
+    iniciarSeguimiento({ id: 'vacia', numero: 6, personas: [{ titular: true }] }, '2026-10'),
+  ];
+  const copia = structuredClone(familias);
+  assert.deepEqual(altasNoIncluidas(familias, '2026-10').map(f => f.familia.numero), [1]);
+  assert.deepEqual(altasNoIncluidas(familias, '2026-11').map(f => f.familia.numero), [1, 3]);
+  assert.deepEqual(familias, copia);
+});
+
+test('una familia próxima con cita válida hoy puede quedar fuera del mensual al cierre sin tareas pendientes', () => {
+  const preparar = cita => iniciarSeguimiento({ ...familia(99), personas: [{
+    ...familia(99).personas[0], vigencia: '2026-10-20', proximaCita: cita,
+  }] }, '2026-10');
+  const f = preparar('2026-10-25');
+  assert.deepEqual(tareasListado([f], {}, new Date(2026, 9, 14, 12)), []);
+  assert.deepEqual(altasNoIncluidas([f], '2026-10').map(fila => fila.familia.id), [f.id]);
+  for (const cita of ['2026-10-31', '2026-11-01']) {
+    assert.deepEqual(altasNoIncluidas([preparar(cita)], '2026-10'), []);
+  }
 });

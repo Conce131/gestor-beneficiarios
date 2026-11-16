@@ -36,7 +36,7 @@ test('Todos los adultos necesitan documento y los menores pueden dejarlo vacío'
   assert.equal(validar(titular, miembro).campo, 'documento');
   assert.equal(validar({ ...titular, documento: '' }).campo, 'documento');
   assert.equal(validar(titular, { ...miembro, documento: 'XYZ' }), null);
-  assert.equal(validar(titular, { menor: true, documento: '' }), null);
+  assert.equal(validar(titular, { menor: true, documento: '', nacimiento: '2020-01-01' }), null);
 });
 
 test('Acepta documentos sin letras, como algunos pasaportes extranjeros', () => {
@@ -46,7 +46,7 @@ test('Acepta documentos sin letras, como algunos pasaportes extranjeros', () => 
 });
 
 test('Un menor sin identidad necesita una fecha que confirme su edad', () => {
-  assert.equal(validar(titular, { menor: true }), null);
+  assert.equal(validar(titular, { menor: true }).campo, 'nacimiento');
   assert.equal(validar(titular, { menor: true, nacimiento: '2016-10-07' }), null);
   assert.equal(validar(titular, { menor: true, nacimiento: '2008-10-08' }), null);
   assert.ok(validar(titular, { menor: true, nacimiento: '2008-10-07' }));
@@ -76,4 +76,24 @@ test('Todo adulto necesita nacimiento aunque tenga documento; se permite guardar
   const adulto = { nombre: 'Luis', apellidos: 'Pérez', documento: 'XYZ' };
   assert.equal(validar(titular, adulto).campo, 'nacimiento');
   assert.deepEqual(erroresFamilia({ personas: [titular, adulto] }, hoy, { permitirIncompletos: true }), []);
+});
+
+test('los menores necesitan nacimiento para distinguir su grupo de edad y pueden guardar el borrador', () => {
+  for (const nacimiento of ['', undefined]) {
+    const familia = { personas: [titular, { id: 'm', menor: true, nacimiento }] };
+    assert.deepEqual(erroresFamilia(familia, hoy).map(e => [e.indice, e.campo]), [[1, 'nacimiento']]);
+    assert.deepEqual(erroresFamilia(familia, hoy, { permitirIncompletos: true }), []);
+  }
+});
+
+test('el titular debe ser adulto incluso al completar el listado casilla a casilla', () => {
+  for (const permitirIncompletos of [false, true]) {
+    for (const nacimiento of ['2016-01-01', '2008-10-08']) {
+      const errores = erroresFamilia({ personas: [{ ...titular, nacimiento }] }, hoy, { permitirIncompletos });
+      assert.deepEqual(errores.map(e => e.campo), ['nacimiento']);
+      assert.match(errores[0].mensaje, /titular debe tener 18 años o más/);
+    }
+    assert.deepEqual(erroresFamilia({ personas: [{ ...titular, nacimiento: '2008-10-07' }] }, hoy, { permitirIncompletos }), []);
+    assert.match(erroresFamilia({ personas: [{ ...titular, menor: true }] }, hoy, { permitirIncompletos })[0].mensaje, /18 años o más/);
+  }
 });

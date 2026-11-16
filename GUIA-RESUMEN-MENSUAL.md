@@ -8,10 +8,12 @@ prever los alimentos del siguiente. No cuenta entregas ni firmas.
 1. En **Trimestral → Listado**, selecciona el mes en «Situación al cierre del mes».
 2. En la columna **Situación**, indica **De alta** o **De baja** para cada familia.
    El cambio se aplica desde ese mes y se mantiene hasta otra modificación.
-3. En **Mensual → Familias de alta**, revisa las incluidas y las excluidas, con su
+3. En **Mensual → Altas y bajas**, revisa las incluidas y las excluidas, con su
    motivo. Se cuenta una familia una sola vez si continúa de alta y tiene
-   vigencia válida al último día del mes, con el margen de 90 días incluido.
-   Una cita no amplía ese margen.
+   vigencia al día al último día del mes. Si lleva entre 1 y 90 días caducada,
+   incluido el día 90, necesita una cita válida no anterior al cierre del mes
+   ni posterior a vigencia + 90 días. Sin cita, con cita pasada, inválida o fuera
+   del plazo, no cuenta. Desde el día 91 queda fuera aunque tenga cita.
 4. En **Resumen mensual**, revisa entidad, totales y edades y genera el Excel.
    Los grupos son menores sin edad conocida, 0–2, 3–17 y 18 años o más. Las edades
    se calculan al último día del mes. El reparto usa estas mismas cantidades.
@@ -42,9 +44,12 @@ para que abrir el Excel más adelante no cambie ese recuento.
 Al iniciar esta versión, las familias existentes se consideran de alta desde el
 mes de la carga y requieren revisar su situación inicial. No se inventan altas,
 bajas ni composiciones para meses anteriores al comienzo del historial.
-Los meses ya guardados conservan su criterio y cifras. **Contar familias de alta**
-permite cambiar un mes expresamente y guarda una copia del recuento anterior;
-**Restaurar criterio anterior** recupera esas cifras y sus marcas guardadas.
+Los meses ya guardados recuperan su modo de recuento y sus cifras. Si se usan
+cifras manuales o atenciones guardadas, las altas y bajas no actualizan esas cifras;
+la pantalla identifica expresamente ese modo. **Usar recuento automático** permite
+cambiar ese mes y guarda una copia de las cifras actuales. **Restaurar cifras
+anteriores** recupera esa copia y sus marcas guardadas. Un mes nuevo empieza con
+recuento automático aunque el mes que se estaba consultando usara cifras manuales.
 Si falta historial para reconstruir un mes, se impide exportarlo como si fuera
 un cero confirmado. Se pueden conservar las cifras anteriores o introducirlas
 manualmente.

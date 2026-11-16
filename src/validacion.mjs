@@ -1,8 +1,10 @@
-import { vigenciaAplicada, errorProximaCita, diaFecha, diaHoy } from './vigencia.mjs';
+import { vigenciaAplicada, errorProximaCita, diaFecha, diaHoy, vigenciaFueraDePlazo, citaPendienteEsteMes } from './vigencia.mjs';
 
 export function erroresFamilia(familia, hoy = new Date(), { permitirIncompletos = false } = {}) {
   const errores = [];
+  const deBaja = familia.deAlta === false;
   const personas = familia.personas ?? [];
+  const fueraDePlazo = vigenciaFueraDePlazo(personas.find(p => p.titular), hoy);
   if (!personas.length || personas.filter(p => p.titular).length !== 1) {
     return [{ indice: 0, campo: 'nombre', mensaje: 'La familia debe tener una persona titular.' }];
   }
@@ -14,22 +16,25 @@ export function erroresFamilia(familia, hoy = new Date(), { permitirIncompletos 
         if (!String(persona[campo] ?? '').trim()) error(campo, `Completa ${etiqueta} de ${persona.titular ? 'la persona titular' : `la persona ${indice + 1}`}.`);
       }
     }
-    if (!permitirIncompletos && !menor && !String(persona.nacimiento ?? '').trim()) {
+    if (!permitirIncompletos && !String(persona.nacimiento ?? '').trim()) {
       error('nacimiento', `Completa la fecha de nacimiento de ${persona.titular ? 'la persona titular' : `la persona ${indice + 1}`}.`);
     }
     if (!permitirIncompletos && persona.titular && !String(persona.derivacion ?? '').trim()) {
       error('derivacion', 'Completa la fecha de derivación de la persona titular.');
     }
-    if (!permitirIncompletos && persona.titular && !String(vigenciaAplicada(persona)).trim()) {
+    if (!deBaja && !permitirIncompletos && persona.titular && !String(vigenciaAplicada(persona)).trim()) {
       error('vigencia', 'Completa la fecha de vigencia de la persona titular.');
     }
-    if (!permitirIncompletos && persona.titular && diaFecha(vigenciaAplicada(persona)) < diaHoy(hoy)) {
+    if (!deBaja && !permitirIncompletos && persona.titular && citaPendienteEsteMes(persona, hoy) && !String(persona.proximaCita ?? '').trim()) {
+      error('proximaCita', 'La vigencia vence este mes. Anota una próxima cita válida para preparar la renovación.');
+    }
+    if (!deBaja && !permitirIncompletos && !fueraDePlazo && persona.titular && diaFecha(vigenciaAplicada(persona)) < diaHoy(hoy)) {
       const cita = persona.proximaCita;
       const inicioHoy = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
       if (!String(cita ?? '').trim()) error('proximaCita', 'La vigencia está caducada. Completa la próxima cita.');
       else if (new Date(`${cita}T00:00:00`) < inicioHoy) error('proximaCita', 'La cita ya pasó. Anota una próxima cita vigente.');
     }
-    if (!permitirIncompletos && persona.proximaCita) {
+    if (!deBaja && !permitirIncompletos && !fueraDePlazo && persona.proximaCita) {
       const mensaje = errorProximaCita(personas.find(p => p.titular), persona.proximaCita, hoy);
       if (mensaje && !errores.some(e => e.indice === indice && e.campo === 'proximaCita')) error('proximaCita', mensaje);
     }
@@ -46,9 +51,13 @@ export function erroresFamilia(familia, hoy = new Date(), { permitirIncompletos 
         if (fecha > hoy) error(campo, 'La fecha de nacimiento no puede ser futura.');
         let edad = hoy.getFullYear() - fecha.getFullYear();
         if (hoy.getMonth() < fecha.getMonth() || (hoy.getMonth() === fecha.getMonth() && hoy.getDate() < fecha.getDate())) edad--;
+        if (persona.titular && fecha <= hoy && edad < 18) error(campo, 'La persona titular debe tener 18 años o más. Revisa su fecha de nacimiento.');
         if (menor && edad >= 18) error(campo, 'Esta persona es mayor de edad. Completa sus datos como adulto.');
       }
       if (campo === 'derivacion' && fecha > hoy) error(campo, 'La fecha de derivación no puede ser futura.');
+    }
+    if (persona.titular && persona.menor && !errores.some(e => e.indice === indice && e.campo === 'nacimiento')) {
+      error('nacimiento', 'La persona titular debe tener 18 años o más. Revisa su fecha de nacimiento.');
     }
   }
   return errores;

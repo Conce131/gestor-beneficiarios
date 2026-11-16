@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HistorialCeldas, mismaEstructura } from '../src/historial-celdas.mjs';
-import { editarPersona } from '../src/edicion-listado.mjs';
+import { editarPersona, eliminarMiembro } from '../src/edicion-listado.mjs';
 import { guardarVersiones, familiaEnMes } from '../src/actividad.mjs';
+import { guardarCambiosPeriodo } from '../src/periodos-trabajo.mjs';
 
 const hoy = new Date('2026-10-27T12:00:00');
 const original = { id: 'f1', numero: 12, personas: [
@@ -109,4 +110,97 @@ test('limita la memoria y detecta altas y borrados que invalidan el historial', 
   assert.equal(mismaEstructura([original], [actual]), true);
   assert.equal(mismaEstructura([original], []), false);
   assert.equal(mismaEstructura([original], [{ ...original, personas: [original.personas[0]] }]), false);
+});
+
+test('deshace y rehace edición, borrado de miembro y borrado de familia en orden', () => {
+  const h = new HistorialCeldas();
+  const otra = { id: 'f2', numero: 30, personas: [{ id: 'p3', titular: true, nombre: 'Otra' }] };
+  let actuales = guardarVersiones([], [structuredClone(original), otra], '2026-09');
+  const iniciales = structuredClone(actuales);
+  function guardar(antes, despues, personaId) {
+    const siguientes = despues ? actuales.map(f => f.id === antes.id ? despues : f) : actuales.filter(f => f.id !== antes.id);
+    actuales = guardarCambiosPeriodo(actuales, siguientes, contexto.mes);
+    h.registrar(antes, despues, { ...contexto, personaId, indiceFamilia: 0 });
+  }
+  const editada = editarPersona(actuales[0], 'p2', 'nombre', 'Miembro editado', hoy);
+  guardar(actuales[0], editada, 'p2');
+  guardar(actuales[0], eliminarMiembro(actuales[0], 'p2'), 'p2');
+  const borrada = structuredClone(actuales[0]);
+  guardar(actuales[0], null);
+  const recuperar = rehacer => {
+    const op = h.preparar(actuales, contexto.mes, rehacer);
+    actuales = guardarCambiosPeriodo(actuales, op.familias, contexto.mes);
+    h.confirmar(op);
+  };
+  recuperar(false);
+  assert.deepEqual(actuales[0], borrada);
+  recuperar(false);
+  assert.equal(actuales[0].personas[1].nombre, 'Miembro editado');
+  recuperar(false);
+  assert.deepEqual(actuales[0].personas, original.personas);
+  assert.deepEqual(familiaEnMes(actuales[0], '2026-09').personas, original.personas);
+  assert.deepEqual(actuales[1], iniciales[1]);
+  recuperar(true);
+  recuperar(true);
+  recuperar(true);
+  assert.deepEqual(actuales, [iniciales[1]]);
+});
+
+test('recupera todos los datos y la posición de miembros y familias sin duplicarlos', () => {
+  const h = new HistorialCeldas();
+  const conNotas = { ...structuredClone(original), observaciones: 'Teléfono: 600 123 456\nLlamada: 04/11 a las 10:30' };
+  const copia = eliminarMiembro(conNotas, 'p2');
+  h.registrar(conNotas, copia, { ...contexto, personaId: 'p2' });
+  assert.deepEqual(aplicar(h, [copia])[0], conNotas);
+  assert.throws(() => h.preparar([copia], contexto.mes, true), /datos han cambiado/);
+  h.registrar(conNotas, null, { ...contexto, indiceFamilia: 0 });
+  const otra = { ...structuredClone(original), id: 'otra', numero: 25 };
+  assert.deepEqual(aplicar(h, [otra]), [conNotas, otra]);
+});
+
+test('un guardado fallido de recuperación no consume el borrado', () => {
+  const h = new HistorialCeldas();
+  h.registrar(original, null, contexto);
+  const intento = h.preparar([], contexto.mes);
+  assert.deepEqual(intento.familias, [original]);
+  assert.equal(h.atras.length, 1);
+  assert.equal(h.adelante.length, 0);
+  assert.deepEqual(h.preparar([], contexto.mes), intento);
+});
+
+test('recuperar una familia con número ocupado usa un número libre y permite rehacer', () => {
+  const h = new HistorialCeldas();
+  h.registrar(original, null, contexto);
+  const otra = { ...structuredClone(original), id: 'otra' };
+  const op = h.preparar([otra], contexto.mes);
+  assert.equal(op.numeroRestaurado, 1);
+  h.confirmar(op);
+  assert.deepEqual(aplicar(h, op.familias, true), [otra]);
+  assert.throws(() => h.preparar([original], contexto.mes), /datos han cambiado/);
+});
+
+test('añadir una familia o miembros conserva los pasos anteriores y se puede rehacer', () => {
+  const h = new HistorialCeldas();
+  h.registrar(null, original, contexto);
+  const conMiembros = { ...structuredClone(original), personas: [...original.personas, { id: 'p3', menor: true }, { id: 'p4', menor: true }] };
+  h.registrar(original, conMiembros, { ...contexto, personaId: 'p3' });
+  const sinMiembros = aplicar(h, [conMiembros]);
+  assert.deepEqual(sinMiembros, [original]);
+  const vacio = aplicar(h, sinMiembros);
+  assert.deepEqual(vacio, []);
+  assert.deepEqual(aplicar(h, aplicar(h, vacio, true), true), [conMiembros]);
+});
+
+test('las observaciones se deshacen sin sustituir personas ni su seguimiento', () => {
+  const h = new HistorialCeldas();
+  const conNotas = { ...structuredClone(original), observaciones: 'Cita: 05/11 a las 12:00\nTeléfono: 600123456' };
+  h.registrar(original, conNotas, { ...contexto, campo: 'observaciones' });
+  const actual = structuredClone(conNotas);
+  actual.personas[0].nombre = 'Nombre actualizado fuera del historial';
+  actual.seguimiento = { dato: 'Conservar' };
+  const sinNotas = aplicar(h, [actual])[0];
+  assert.equal(sinNotas.observaciones, undefined);
+  assert.deepEqual(sinNotas.personas, actual.personas);
+  assert.deepEqual(sinNotas.seguimiento, actual.seguimiento);
+  assert.equal(aplicar(h, [sinNotas], true)[0].observaciones, conNotas.observaciones);
 });

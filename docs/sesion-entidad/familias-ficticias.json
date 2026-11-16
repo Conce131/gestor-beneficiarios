@@ -1,0 +1,23 @@
+[
+  {
+    "id": "demo-familia-1", "numero": 1,
+    "personas": [
+      { "id": "demo-alba", "titular": true, "menor": false, "nombre": "Alba", "apellidos": "Ensayo", "documento": "PRUEBA-001", "nacimiento": "1985-04-10", "derivacion": "2026-10-01", "vigencia": "2027-12-31", "proximaCita": "", "serviciosSociales": true, "serviciosSocialesConfigurado": true },
+      { "id": "demo-iris", "titular": false, "menor": true, "nombre": "Iris", "apellidos": "Ensayo", "documento": "", "nacimiento": "2018-06-15", "derivacion": "2026-10-01", "vigencia": "2027-12-31", "proximaCita": "", "serviciosSociales": true, "serviciosSocialesConfigurado": true }
+    ]
+  },
+  {
+    "id": "demo-familia-2", "numero": 2,
+    "personas": [
+      { "id": "demo-bruno", "titular": true, "menor": false, "nombre": "Bruno", "apellidos": "Muestra", "documento": "PRUEBA-002", "nacimiento": "1978-02-20", "derivacion": "2026-10-01", "vigencia": "2027-12-31", "proximaCita": "", "serviciosSociales": true, "serviciosSocialesConfigurado": true },
+      { "id": "demo-dora", "titular": false, "menor": false, "nombre": "Dora", "apellidos": "Muestra", "documento": "PRUEBA-004", "nacimiento": "1980-09-12", "derivacion": "2026-10-01", "vigencia": "2027-12-31", "proximaCita": "", "serviciosSociales": true, "serviciosSocialesConfigurado": true },
+      { "id": "demo-leo", "titular": false, "menor": true, "nombre": "Leo", "apellidos": "Muestra", "documento": "", "nacimiento": "2025-03-05", "derivacion": "2026-10-01", "vigencia": "2027-12-31", "proximaCita": "", "serviciosSociales": true, "serviciosSocialesConfigurado": true }
+    ]
+  },
+  {
+    "id": "demo-familia-3", "numero": 3,
+    "personas": [
+      { "id": "demo-carla", "titular": true, "menor": false, "nombre": "Carla", "apellidos": "Taller", "documento": "PRUEBA-003", "nacimiento": "1990-11-08", "derivacion": "2026-10-01", "vigencia": "2027-12-31", "proximaCita": "", "serviciosSociales": true, "serviciosSocialesConfigurado": true }
+    ]
+  }
+]

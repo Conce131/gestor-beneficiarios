@@ -1,3 +1,10 @@
+/**
+ * Historial familiar por meses AAAA-MM y recuentos por periodo, sin persistencia.
+ * seguimiento separa estados (alta/baja), versiones (numero/personas) y
+ * participaciones (instantáneas para conservar la participación trimestral).
+ * Las consultas históricas deben pasar por familiaEnMes, no leer solo deAlta.
+ * Modelo y flujo completos: docs/CODIGO-Y-DATOS.md.
+ */
 import { diaFecha, motivoExclusion, vigenciaAplicada } from './vigencia.mjs';
 import { tieneDatosBeneficiario, resumen } from './reparto.mjs';
 import { recuentoAtenciones, validarAtenciones } from './atenciones.mjs';
@@ -29,6 +36,18 @@ export function validarSeguimiento(s) {
   if (s.estados.some(e => typeof e.alta !== 'boolean') || s.versiones.some(v => !Number.isSafeInteger(v.numero) || v.numero < 1 || !Array.isArray(v.personas) || !v.personas.length)) throw new Error('Los datos del historial familiar no son válidos.');
   return s;
 }
+// Inicio de la baja que continúa en el mes consultado, sin mostrar bajas futuras.
+export function mesBajaFamilia(familia, mes) {
+  let baja = '', alta = true;
+  for (const estado of [...(familia.seguimiento?.estados ?? [])].filter(e => e.mes <= mes).sort((a, b) => a.mes.localeCompare(b.mes))) {
+    if (estado.alta) baja = '';
+    else if (alta) baja = estado.mes;
+    alta = estado.alta;
+  }
+  return baja;
+}
+
+/** Última versión y estado hasta mes; null si no existen. Sin historial asume alta. */
 export function familiaEnMes(familia, mes) {
   const s = familia.seguimiento;
   if (!s) return { ...familia, deAlta: true };
@@ -36,7 +55,7 @@ export function familiaEnMes(familia, mes) {
   const version = ultima(s.versiones, mes);
   const estado = ultima(s.estados, mes);
   if (!version || !estado) return null;
-  return { ...familia, numero: version.numero, personas: structuredClone(version.personas), deAlta: estado.alta };
+  return { ...familia, numero: version.numero, personas: structuredClone(version.personas), deAlta: estado.alta, mesBaja: mesBajaFamilia(familia, mes) };
 }
 export function cambiarAlta(familia, mes, alta) {
   finMes(mes);
@@ -47,9 +66,10 @@ export function cambiarAlta(familia, mes, alta) {
     copia.seguimiento.participaciones = [...(copia.seguimiento.participaciones ?? []), { mes, ...datos(familiaEnMes(copia, mes)) }];
   }
   copia.seguimiento.estados = [...copia.seguimiento.estados.filter(e => e.mes !== mes), { mes, alta }].sort((a, b) => a.mes.localeCompare(b.mes));
-  return copia;
+  return { ...copia, deAlta: alta, mesBaja: mesBajaFamilia(copia, mes) };
 }
-// Captura los datos por mes, sin reescribir los meses anteriores.
+// Captura numero/personas por mes, sin reescribir los meses anteriores.
+// Otra edición del mismo mes sustituye su instantánea; no es un registro por evento.
 export function guardarVersiones(anteriores, siguientes, mes) {
   return siguientes.map(f => {
     const anterior = anteriores.find(a => a.id === f.id);
@@ -80,9 +100,15 @@ export function filasAltas(familias, mes) {
     return { familia: version, incluida: !motivo && version.personas.some(tieneDatosBeneficiario), motivo: motivo || (version.personas.some(tieneDatosBeneficiario) ? '' : 'Sin miembros completos') };
   });
 }
+export function altasNoIncluidas(familias, mes) {
+  return filasAltas(familias, mes).filter(f => !f.desconocida && f.familia.deAlta === true
+    && !f.incluida && f.familia.personas.some(tieneDatosBeneficiario));
+}
+
 export function historialIncompleto(familias, mes) {
   return familias.some(f => f.seguimiento && f.seguimiento.inicio > mes && f.seguimiento.origen !== 'alta');
 }
+/** Recalcula solo el modo desde altas, con vigencia y edades al cierre del mes. */
 export function actualizarAltas(datosMes, familias) {
   if (!datosMes.recuentoDesdeAltas) return datosMes;
   const fecha = finMes(datosMes.mes);
@@ -105,25 +131,38 @@ export function familiasRecuentoTrimestral(familias, mes) {
   const meses = mesesTrimestre(mes), resultado = [];
   for (const f of familias.filter(f => visibleEnTrimestre(f, mes))) {
     let elegida;
+    const situacion = familiaEnMes(f, mes);
+    const deBaja = situacion?.deAlta === false;
     for (const m of meses) {
       const v = familiaEnMes(f, m);
       if (!v?.deAlta) continue;
       const titular = v.personas.find(p => p.titular) ?? v.personas[0];
       const vence = diaFecha(vigenciaAplicada(titular));
-      if (Number.isFinite(vence) && diaFecha(`${m}-01`) <= vence + 90) elegida = { ...v, mes: m };
+      if (deBaja || (Number.isFinite(vence) && diaFecha(`${m}-01`) <= vence + 90)) elegida = { ...v, mes: m };
     }
     for (const v of f.seguimiento?.participaciones ?? []) {
       if (v.mes < meses[0] || v.mes > meses[2]) continue;
       const titular = v.personas.find(p => p.titular) ?? v.personas[0];
       const vence = diaFecha(vigenciaAplicada(titular));
-      if (Number.isFinite(vence) && diaFecha(`${v.mes}-01`) <= vence + 90 && (!elegida || v.mes >= (elegida.mes ?? meses[0]))) elegida = { ...f, ...v };
+      if ((deBaja || (Number.isFinite(vence) && diaFecha(`${v.mes}-01`) <= vence + 90)) && (!elegida || v.mes >= (elegida.mes ?? meses[0]))) elegida = { ...f, ...v };
     }
-    if (elegida) resultado.push(elegida);
+    if (elegida) resultado.push({ ...elegida, deAlta: situacion?.deAlta !== false, mesBaja: situacion?.mesBaja ?? '', mesReferencia: mes });
   }
   return resultado;
 }
 export function resumenTrimestral(familias, mes) {
   return resumen(familiasRecuentoTrimestral(familias, mes), new Date(`${finMes(mesesTrimestre(mes)[2])}T12:00:00`), { filtrarVigencia: false });
+}
+
+function incorporarBajaImportada(base, importada, mes) {
+  const estadoActual = { ...base, deAlta: familiaEnMes(base, mes)?.deAlta !== false, mesBaja: mesBajaFamilia(base, mes) };
+  if (importada.deAlta !== false) return estadoActual; // Una importación no reactiva bajas existentes.
+  const baja = importada.mesBaja;
+  if (!mesValido(baja) || baja > mes) throw new Error('El mes de baja del Excel debe ser válido y no posterior al mes de carga. Selecciona el periodo correspondiente.');
+  if (baja < base.seguimiento.inicio) throw new Error(`La baja de la familia ${base.numero} es anterior a su historial en este ordenador. Revisa el mes de carga y el Excel.`);
+  // Un Excel antiguo no sobrescribe una reactivación o una baja posterior conocidas.
+  if (base.seguimiento.estados.some(e => e.mes > baja && e.mes <= mes)) return estadoActual;
+  return cambiarAlta(base, baja, false);
 }
 
 export function incorporarImportacion(anteriores, importadas, mes) {
@@ -138,10 +177,12 @@ export function incorporarImportacion(anteriores, importadas, mes) {
     if (!anterior) {
       // Los números de expediente archivados siguen reservados para no mezclar familias.
       if (anteriores.some(a => a.numero === f.numero)) throw new Error(`El número ${f.numero} pertenece a otro expediente guardado. Revisa la numeración antes de importar.`);
-      return iniciarSeguimiento(f, mes, 'importacion');
+      const inicio = f.deAlta === false && mesValido(f.mesBaja) && f.mesBaja <= mes ? f.mesBaja : mes;
+      return incorporarBajaImportada(iniciarSeguimiento(f, inicio, 'importacion'), f, mes);
     }
     usadas.add(anterior.id);
-    return { ...f, id: anterior.id, seguimiento: structuredClone(iniciarSeguimiento(anterior, mes).seguimiento) };
+    const base = { ...f, id: anterior.id, observaciones: anterior.observaciones ?? '', seguimiento: structuredClone(iniciarSeguimiento(anterior, mes).seguimiento) };
+    return incorporarBajaImportada(base, f, mes);
   });
   for (const anterior of anteriores) {
     if (usadas.has(anterior.id)) continue;

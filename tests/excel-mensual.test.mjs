@@ -20,7 +20,7 @@ function ejemplo() {
   const datos = crearMensual('2026-10', '=Entidad & <prueba>');
   datos.tamanos.fill(0);
   datos.tamanos[1] = 1; datos.tamanos[2] = 1;
-  datos.edades = [1, 1, 1, 2];
+  datos.edades = [0, 1, 2, 2];
   datos.reparto = [{ nombre: '=Leche & <arroz>', cantidad: 10 }];
   return datos;
 }
@@ -36,7 +36,7 @@ test('la propia plantilla mensual tiene fórmulas válidas antes de exportar des
   assert.ok(formula(reparto, 'N15').includes('$C15=""'));
 });
 
-test('escribe entidad, periodo, familias, cuatro edades y alimentos con sus totales calculados', () => {
+test('escribe entidad, periodo, familias, tres edades conocidas y alimentos con sus totales calculados', () => {
   const datos = ejemplo(), snapshot = structuredClone(datos);
   const output = unzipSync(buildMonthlyWorkbook(template, datos));
   const resumen = cells(output['xl/worksheets/sheet1.xml']), reparto = cells(output['xl/worksheets/sheet2.xml']);
@@ -45,7 +45,9 @@ test('escribe entidad, periodo, familias, cuatro edades y alimentos con sus tota
   assert.equal(resumen.get('C2').getAttribute('t'), 'inlineStr');
   assert.equal(valor(resumen, 'G2'), '46296', 'Fecha Excel del primer día del mes');
   assert.deepEqual([4, 5, 6].map(i => valor(resumen, `C${i}`)), ['0', '1', '1']);
-  assert.deepEqual([4, 5, 6, 7].map(i => valor(resumen, `E${i}`)), ['1', '1', '1', '2']);
+  assert.deepEqual([4, 5, 6, 7].map(i => valor(resumen, `E${i}`)), ['1', '2', '2', undefined]);
+  assert.deepEqual([4, 5, 6].map(i => resumen.get(`D${i}`).textContent), ['0–2 años', '3–17 años', '18 años o más']);
+  assert.equal(resumen.get('D7').textContent, '');
   assert.equal(valor(resumen, 'F4'), '2');
   assert.equal(valor(resumen, 'G4'), '5');
   assert.equal(valor(resumen, 'E8'), '5');
@@ -68,7 +70,7 @@ test('repara referencias rotas y fórmulas compartidas en todas las filas del re
   const resumen = cells(output['xl/worksheets/sheet1.xml']), reparto = cells(output['xl/worksheets/sheet2.xml']);
   assert.equal(formula(resumen, 'F4'), 'SUM(C4:C13)');
   assert.equal(formula(resumen, 'G4'), 'SUMPRODUCT(B4:B13,C4:C13)');
-  assert.equal(formula(resumen, 'E8'), 'SUM(E4:E7)');
+  assert.equal(formula(resumen, 'E8'), 'SUM(E4:E6)');
   assert.ok(formula(resumen, 'D9').includes('G4=E8'));
   assert.doesNotMatch(formula(resumen, 'D9'), /COUNT\(/);
   for (const [i, col] of [...'DEFGHIJKLM'].entries()) {
@@ -111,11 +113,11 @@ test('conserva estilos, protecciones y partes del libro y solicita recálculo si
 
 test('impide exportar borradores, totales distintos y entidades vacías; acepta un mes sin usuarios', () => {
   const datos = ejemplo();
-  datos.edades[0] = '';
+  datos.edades[1] = '';
   assert.throws(() => buildMonthlyWorkbook(template, datos), /coincidir/);
-  datos.edades[0] = 0;
+  datos.edades[1] = 0;
   assert.throws(() => buildMonthlyWorkbook(template, datos), /coincidir/);
-  datos.edades[0] = 1; datos.entidad = '   ';
+  datos.edades[1] = 1; datos.entidad = '   ';
   assert.throws(() => buildMonthlyWorkbook(template, datos), /entidad/);
   datos.entidad = 'Entidad'; datos.tamanos.fill(0); datos.edades.fill(0);
   const output = unzipSync(buildMonthlyWorkbook(template, datos));
@@ -139,7 +141,7 @@ test('exporta el recuento de las familias atendidas, sin duplicarlas en el mes',
     { titular: true, nombre: 'Titular', nacimiento: '1980-01-01' },
     { nombre: 'Bebé', nacimiento: '2025-01-01' },
     { nombre: 'Menor', nacimiento: '2015-01-01' },
-    { menor: true, nombre: '', nacimiento: '' },
+    { menor: true, nombre: '', nacimiento: '2016-01-01' },
   ] };
   let datos = registrarAtencion(cambiarOrigenRecuento(crearMensual('2026-10', 'Entidad'), true), familia, '2026-10-05');
   datos = registrarAtencion(datos, familia, '2026-10-20');
@@ -148,5 +150,5 @@ test('exporta el recuento de las familias atendidas, sin duplicarlas en el mes',
   assert.equal(valor(resumen, 'C7'), '1');
   assert.equal(valor(resumen, 'F4'), '1');
   assert.equal(valor(resumen, 'G4'), '4');
-  assert.deepEqual([4, 5, 6, 7].map(i => valor(resumen, `E${i}`)), ['1', '1', '1', '1']);
+  assert.deepEqual([4, 5, 6, 7].map(i => valor(resumen, `E${i}`)), ['1', '2', '1', undefined]);
 });

@@ -1,19 +1,30 @@
 import "./styles.css";
 import "./interface.css";
+import "./presentation.css";
+import "./mensual-ui.css";
+import "./fichas-familia.css";
+import "./listado-ux.css";
+import { herramientasListado } from './listado-herramientas.js';
+import { etiquetasListado as listLabels, listCell, celdaOrigen, diasVigencia } from './listado-campos.js';
+import { directorioPersonas, fichaFamilia, actualizarEstadoDerivacion, botonFichaFamilia, observacionesFamilia } from './fichas-familia.js';
+import { entradasObservaciones, agregarObservacion, editarObservacion, quitarObservacion, textoObservaciones } from './observaciones-familia.mjs';
 import { loadImportReport, saveImportReport } from "./import-report.js";
 import { erroresFamilia, datosPendientesFamilia } from "./validacion.mjs";
-import { numeroLibre, numeroParaRestaurar } from "./numeracion.mjs";
+import { tareasListado, idsFamiliasPorRevisar, tieneCitaProxima } from "./tareas-listado.mjs";
+import { bajasTrimestreAnterior, prepararLimpiezaTrimestral } from "./limpieza-trimestral.mjs";
+import { numeroLibre } from "./numeracion.mjs";
 import { incorporarAlta } from "./alta-listado.mjs";
-import { editarPersona, eliminarMiembro, restaurarMiembro } from "./edicion-listado.mjs";
+import { editarPersona, eliminarMiembro } from "./edicion-listado.mjs";
 import { HistorialCeldas, mismaEstructura } from './historial-celdas.mjs';
-import { vigenciaAplicada, motivoExclusion } from "./vigencia.mjs";
-import { coincideNumeroFamilia } from "./busqueda.mjs";
+import { vigenciaAplicada, vigenciaProxima, vigenciaFueraDePlazo, citaVencida } from "./vigencia.mjs";
+import { coincideNumeroFamilia, analizarBusquedaListado } from "./busqueda.mjs";
 import { loadDB, saveDB as guardarListadoDB, resetDB } from "./database.js";
 import { persona, familia, estado } from "./familias.js";
 import { edad, caducada, esc, fmt } from "./utils.js";
 import { exportExcel, exportMonthlyExcel } from "./excel.js";
 import { descripcionEstado } from './estado-familia.mjs';
 import { detalleErrorExcel } from './excel-errors.mjs';
+import { guardarConSincronizacion, mensajeErrorGuardado } from './guardado.mjs';
 import { version as appVersion } from "../package.json";
 import { readExcel } from "./excel-import.js";
 import { icon } from "./icons.js";
@@ -21,17 +32,21 @@ import { isTauri } from "@tauri-apps/api/core";
 
 import { prepararReparto, MAX_REPARTO_FILAS, resumen, envases, miembrosContabilizados, familiasParaExportar, tieneDatosBeneficiario } from "./reparto.mjs";
 import { loadReparto, resetReparto } from "./reparto-storage.js";
-import { crearMensual, mesValido, recuentoValido, resumenMensual, erroresExportacionMensual, nombreMes } from './mensual.mjs';
+import { crearMensual, mesValido, recuentoValido, resumenMensual, erroresRecuentoMensual, erroresExportacionMensual, nombreMes, familiasRevisionMensual } from './mensual.mjs';
 import { loadMensuales, saveMensuales, resetMensuales } from './mensual-storage.js';
 import { barraMensual, paginaMensual, totalesMensuales } from './mensual-view.js';
 import { resumenParaEnviar } from './mensual-envio.js';
 import { generarImagenMensual, copiarImagenMensual } from './imagen-mensual.js';
-import { confirmarCopiado } from './copy-feedback.js';
+import { confirmarCopiado, confirmarExcelGenerado } from './copy-feedback.js';
 import { prepararCorreoMensual } from './correo-mensual.js';
 import { marcarAtencionRapida, sincronizarAtenciones, cambiarFechaAtencion, fechaParaAtenciones, registrarAtencion, quitarAtencion, cambiarOrigenRecuento, filasAtenciones } from './atenciones.mjs';
 import { paginaAtenciones, resumenAtenciones, tablaAtenciones } from './atenciones-view.js';
-import { historialIncompleto, incorporarImportacion, iniciarSeguimiento, validarSeguimiento, guardarVersiones, cambiarAlta, familiaEnMes, visibleEnTrimestre, mesesTrimestre, finMes, activarAltas, actualizarAltas, familiasRecuentoTrimestral, resumenTrimestral } from './actividad.mjs';
+import { historialIncompleto, incorporarImportacion, iniciarSeguimiento, validarSeguimiento, cambiarAlta, familiaEnMes, visibleEnTrimestre, mesesTrimestre, finMes, activarAltas, actualizarAltas, familiasRecuentoTrimestral, resumenTrimestral, altasNoIncluidas } from './actividad.mjs';
 import { paginaAltas } from './altas-view.js';
+import { paginaInicio } from './inicio-view.js';
+import { selectorTrimestre } from './selector-mes.js';
+import { periodosIniciales, mismoTrimestre, mesReferenciaTrimestre, familiasDelPeriodo, guardarCambiosPeriodo, desplazarMes } from './periodos-trabajo.mjs';
+import { cargarPeriodos, guardarPeriodos } from './periodos-storage.js';
 import companyLogo from "../bancoteide_logo.png?url";
 import { toPng } from "html-to-image";
 import { pngBytes } from "./png.mjs";
@@ -41,18 +56,36 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { readFile, writeFile } from "@tauri-apps/plugin-fs";
 
 let importandoExcel = false;
-let familiasEliminadas = [], stickyToolsObserver = null;
+let stickyToolsObserver = null;
 let reparto = [], modoListado = "personas", busqueda = "", numeroFamilia = "", filtroEstado = "";
+let presentacionListado = 'tabla', familiaFichaId = null;
+let fichaAbierta = false, personaFichaId = null;
+try { if (localStorage.getItem('gestor-beneficiarios-vista-listado') === 'ficha') presentacionListado = 'ficha'; } catch { /* La preferencia es opcional. */ }
 let mensuales = {}, mensual = crearMensual(todayISO().slice(0, 7));
 let mensualPendiente = false, guardadosMensuales = 0, versionMensual = 0;
+let avisoGuardado = null, familiasConMensualPendiente = false;
 let busquedaAtenciones = '', filtroAtenciones = '', fechaAtenciones = '';
 let marcandoRapido = false;
-let mesListado = todayISO().slice(0, 7), busquedaAltas = '', filtroAltas = '', verArchivadas = false;
-let modoAltas = 'tabla', paginaAltasNumero = 1;
+let mesListado = todayISO().slice(0, 7), busquedaAltas = '', filtroAltas = '', verArchivadas = false, ocultarBajas = false;
+try { ocultarBajas = localStorage.getItem('gestor-beneficiarios-ocultar-bajas') === 'true'; } catch { /* La preferencia es opcional. */ }
+let mesTrabajo = mesListado;
+let modoAltas = 'tabla';
 try { if (localStorage.getItem('gestor-beneficiarios-vista-altas') === 'cuadricula') modoAltas = 'cuadricula'; } catch { /* La preferencia es opcional. */ }
 function familiasEnListado() { return familias.filter(f => visibleEnTrimestre(f, mesListado) || (verArchivadas && (f.seguimiento?.inicio ?? mesListado) <= mesListado)).map(f => familiaEnMes(f, mesListado) ?? f); }
 function resumenDelTrimestre() { return resumenTrimestral(familias, mesListado); }
-function historialListado() { return mesListado !== todayISO().slice(0, 7); }
+function historialListado() { return !mismoTrimestre(mesListado, mesTrabajo); }
+function mesEdicion() { return ['mensual', 'atenciones', 'reparto'].includes(vista) ? mensual.mes : mesTrabajo; }
+function guardarSeleccionPeriodos(cambios = {}) { return guardarPeriodos({ mesTrabajo, mesListado, mesMensual: mensual.mes, ...cambios }); }
+async function seleccionarMesListado(mes, activar = false) {
+  const editable = activar || mismoTrimestre(mes, mesTrabajo);
+  await guardarSeleccionPeriodos({ mesListado: mes, ...(editable ? { mesTrabajo: mes } : {}) });
+  mesListado = mes;
+  if (editable) {
+    mesTrabajo = mes;
+    familias = familiasDelPeriodo(familias, mesTrabajo);
+    historialCeldas.limpiar();
+  }
+}
 let ultimaTrimestral = 'listado';
 let ultimaMensual = 'atenciones';
 const camposMensualesInvalidos = '[data-month-count][aria-invalid="true"], [data-food-amount][aria-invalid="true"], [data-food-name][aria-invalid="true"], [data-month-entity][aria-invalid="true"]';
@@ -63,10 +96,11 @@ function encabezadosListado(columnas) {
   const orden = ordenListado[modoListado];
   const flecha = columna => orden.columna === columna ? (orden.direccion === 1 ? '↑' : '↓') : '↕';
   return '<tr>' + columnas.map(([columna, texto]) => {
+    if (columna === 'acciones') return '<th class="list-actions-column" scope="col"><span class="visually-hidden">Acciones</span></th>';
     const activa = orden.columna === columna;
     const clase = columna === 'serviciosSociales' ? 'services-column' : columna === 'numero' ? 'family-number-column' : columna === 'miembros' ? 'family-members-column' : columna === 'alta' ? 'family-active-column' : '';
     return `<th class="${clase}" aria-sort="${activa ? (orden.direccion === 1 ? 'ascending' : 'descending') : 'none'}"><div class="column-heading"><button type="button" class="column-sort" data-action="sortColumn" data-column="${columna}" aria-pressed="${activa}" title="${activa ? `Orden actual por ${texto}: ${orden.direccion === 1 ? 'ascendente' : 'descendente'}. Pulsa para invertirlo.` : `Ordenar por ${texto}`}">${texto} <span aria-hidden="true">${flecha(columna)}</span></button></div></th>`;
-  }).join('') + '<th class="list-actions-column"><span class="visually-hidden">Acciones</span></th>' + '</tr>';
+  }).join('') + '</tr>';
 }
 function ordenarListado(list, valor) {
   const { columna, direccion } = ordenListado[modoListado];
@@ -77,7 +111,7 @@ function ordenarListado(list, valor) {
     return direccion * (typeof x === 'number' && typeof y === 'number' ? x - y : comparadorListado.compare(String(x), String(y)));
   });
 }
-let familias = [], vista = "mensual", editando = null;
+let familias = [], vista = "inicio", editando = null;
 const dateDrafts = new Map();
 let posicionListado = null;
 let familiasCoincidencia = null;
@@ -92,15 +126,31 @@ function aplicarZoomListado(valor) {
   app.querySelector('[data-zoom-step="-10"]')?.toggleAttribute('disabled', zoomListado === 70);
   app.querySelector('[data-zoom-step="10"]')?.toggleAttribute('disabled', zoomListado === 150);
 }
-const filtrosRapidos = [['overdue', 'Caducadas'], ['pastAppointment', 'Citas vencidas']];
+const filtrosRapidos = [['altas-no-incluidas', 'Altas no incluidas'], ['overdue', 'Caducadas'], ['pastAppointment', 'Citas vencidas'], ['upcomingAppointment', 'Citas próximas'], ['upcoming', 'Vencen en 30 días']];
+function nombreFiltroListado(valor) {
+  if (valor === 'altas-no-incluidas') return `Altas no incluidas · ${nombreMes(mesListado)}`;
+  return { pending: 'Familias por revisar', duplicates: 'Posibles duplicados', incomplete: 'Datos por completar', upcoming: 'Vigencias que vencen en los próximos 30 días', upcomingAppointment: 'Citas de hoy y los próximos 7 días' }[valor]
+    ?? filtrosRapidos.find(([id]) => id === valor)?.[1] ?? valor;
+}
 function coincideFiltro(f, value) {
-  if (value === 'incomplete') return datosPendientesFamilia(f).length > 0;
-  if (value === 'overdue') { const titular = f.personas.find(p => p.titular) ?? f.personas[0]; return caducada(vigenciaAplicada(titular)); }
-  if (value === 'pastAppointment') { const t = f.personas.find(p => p.titular) ?? f.personas[0]; return Boolean(t?.proximaCita && t.proximaCita < todayISO()); }
+  if (value === 'altas-no-incluidas') return altasNoIncluidas([f], mesListado).length > 0;
+  if (value === 'upcoming') {
+    const titular = f.personas.find(p => p.titular) ?? f.personas[0];
+    return f.deAlta !== false && miembrosContabilizados(f) > 0 && vigenciaProxima(titular);
+  }
+  if (value === 'upcomingAppointment') return tieneCitaProxima(f);
+  if (value === 'incomplete') return getPendingActions([f]).some(tarea => tarea.tipo === 'datos');
+  if (value === 'overdue') { if (f.deAlta === false) return false; const titular = f.personas.find(p => p.titular) ?? f.personas[0]; return caducada(vigenciaAplicada(titular)); }
+  if (value === 'pastAppointment') { if (f.deAlta === false) return false; const t = f.personas.find(p => p.titular) ?? f.personas[0]; return citaVencida(t); }
   return !value || estadoListado(f)[0] === value;
 }
 function cuentaFiltro(value) {
   return familiasEnListado().filter(f => coincideFiltro(f, value)).length;
+}
+function actualizarSeleccionPendientes() {
+  const boton = app.querySelector('.pending-show-families');
+  if (!boton) return;
+  boton.setAttribute('aria-pressed', String(filtroEstado === 'pending'));
 }
 function actualizarFiltrosRapidos() {
   app.querySelectorAll('[data-quick-filter]').forEach(button => {
@@ -108,19 +158,38 @@ function actualizarFiltrosRapidos() {
     const nombre = filtrosRapidos.find(([id]) => id === value)[1];
     const cantidad = cuentaFiltro(value);
     button.innerHTML = `${nombre} <strong>${cantidad}</strong>`;
+    if (value === 'altas-no-incluidas') button.title = `Familias de alta fuera del recuento al cierre de ${nombreMes(mesListado)}, aunque no aparezcan en Por revisar`;
     button.setAttribute('aria-pressed', String(filtroEstado === value));
     button.setAttribute('aria-label', `${nombre}: ${cantidad} familias${filtroEstado === value ? ', quitar filtro' : ''}`);
   });
+  actualizarSeleccionPendientes();
 }
 
 function setSaveState(message, status = "saved") {
+  if (avisoGuardado && status === 'saved') { message = avisoGuardado.mensaje; status = 'error'; }
   const indicator = document.getElementById("saveState");
   if (indicator) {
     const texto = status === 'saved' ? 'Guardado' : status === 'saving' ? 'Guardando…' : status === 'error' ? 'No se pudo guardar' : /fecha de derivación no puede ser futura/i.test(message) ? message : /fecha|nacimiento/i.test(message) ? 'Corrige esta fecha' : /casilla|salir/i.test(message) ? 'Sal de la casilla para guardar' : 'Revisa los datos pendientes';
     indicator.innerHTML = `<span class="save-symbol">${icon("save")}</span><span>${texto}</span>`;
     indicator.title = message;
     indicator.dataset.status = status;
+    const estadoFicha = document.querySelector('[data-record-save-state]');
+    if (estadoFicha) { estadoFicha.textContent = texto; estadoFicha.title = message; estadoFicha.dataset.status = status; }
   }
+}
+function mostrarErrorGuardado(error, destino) {
+  const mensaje = mensajeErrorGuardado(error, { destino, familiasGuardadas: familiasConMensualPendiente });
+  avisoGuardado = { destino, mensaje };
+  const aviso = document.getElementById('storageSaveNotice');
+  aviso.querySelector('p').textContent = mensaje;
+  aviso.hidden = false;
+  document.getElementById('retryMonthlySave').hidden = destino !== 'mensuales';
+  setSaveState(mensaje, 'error');
+}
+function limpiarErrorGuardado(destino) {
+  if (avisoGuardado?.destino !== destino) return;
+  avisoGuardado = null;
+  document.getElementById('storageSaveNotice').hidden = true;
 }
 function erroresFormulario() {
   if (!editando) return [];
@@ -165,20 +234,31 @@ function validarFormulario() {
   }
   return false;
 }
-async function saveDB(next) {
+// Coordinador de guardado de la interfaz (distinto del adaptador database.saveDB).
+// Confirma familias antes de actualizar memoria y persistir mensuales derivados.
+// Si falla ese segundo guardado, las familias ya están guardadas y queda reintento.
+async function saveDB(next, { conservarHistorial = false } = {}) {
   const cambiaEstructura = !mismaEstructura(familias, next);
-  const preparadas = guardarVersiones(familias, next, todayISO().slice(0, 7));
-  await guardarListadoDB(preparadas);
-  if (cambiaEstructura) historialCeldas.limpiar();
-  next.splice(0, next.length, ...preparadas);
-  familias = next;
-  for (const [mes, dato] of Object.entries(mensuales)) {
-    if (dato.recuentoDesdeAltas) mensuales[mes] = actualizarAltas(dato, next);
-  }
-  if (mensual.recuentoDesdeAltas) {
-    mensual = actualizarAltas(mensual, next);
+  const preparadas = guardarCambiosPeriodo(familias, next, mesEdicion(), { compararPeriodo: !['mensual', 'atenciones', 'reparto'].includes(vista) });
+  // Preparar primero los cálculos: un error de datos no debe producirse después
+  // de confirmar la escritura de las familias.
+  const nuevosMensuales = Object.fromEntries(Object.entries(mensuales).map(([mes, dato]) =>
+    [mes, dato.recuentoDesdeAltas ? actualizarAltas(dato, preparadas) : dato]));
+  const nuevoMensual = mensual.recuentoDesdeAltas ? actualizarAltas(mensual, preparadas) : mensual;
+  const sincronizar = mensual.recuentoDesdeAltas || Object.values(mensuales).some(m => m.recuentoDesdeAltas);
+  await guardarConSincronizacion(async () => {
+    try { await guardarListadoDB(preparadas); }
+    catch (error) { mostrarErrorGuardado(error, 'familias'); throw error; }
+    if (cambiaEstructura && !conservarHistorial) historialCeldas.limpiar();
+    next.splice(0, next.length, ...preparadas);
+    familias = next;
+    mensuales = nuevosMensuales;
+    mensual = nuevoMensual;
+    limpiarErrorGuardado('familias');
+  }, sincronizar ? async () => {
+    familiasConMensualPendiente = true;
     await guardarMensual();
-  } else if (Object.values(mensuales).some(m => m.recuentoDesdeAltas)) await saveMensuales(mensuales);
+  } : null);
 }
 async function changed() {
   const error = errorFormulario();
@@ -201,12 +281,29 @@ async function changed() {
   }
 }
 function navegacion() {
+  const esInicio = vista === 'inicio';
   const esMensual = ['mensual', 'atenciones', 'reparto'].includes(vista);
   const boton = (id, texto, activo, descripcion = '') => `<button data-action="section" data-view="${id}" class="${activo ? 'primary' : 'secondary'}" aria-current="${activo ? 'page' : 'false'}" ${descripcion ? `title="${descripcion}"` : ''}>${texto}</button>`;
-  const subpaginas = esMensual ? [['atenciones', 'Familias de alta'], ['mensual', 'Resumen mensual'], ['reparto', 'Reparto']] : [['listado', 'Listado'], ['resumen', 'Resumen del listado'], ['importar', 'Cargar Excel']];
-  const periodo = esMensual ? barraMensual(mensual, mensuales) : ['listado', 'resumen'].includes(vista)
-    ? `<div class="quarter-period"><label>Mes de referencia<input type="month" data-list-month value="${mesListado}" min="1900-01" max="9999-12"></label><span>${etiquetaTrimestre()}</span></div>` : '';
-  return `<div class="navigation-top"><nav class="app-sections section-groups" aria-label="Periodos">${boton(ultimaMensual, 'Mensual', esMensual, 'Prever alimentos: familias de alta al cierre del mes, resumen y reparto')}${boton(ultimaTrimestral, 'Trimestral', !esMensual, 'Mantener las familias, sus altas y bajas y el listado del trimestre')}</nav>${periodo}</div><div class="navigation-bottom"><nav class="section-pages" aria-label="${esMensual ? 'Mensual' : 'Trimestral'}">${subpaginas.map(([id, texto]) => boton(id, texto, vista === id)).join('')}</nav><details class="workflow-help"><summary>Cómo trabajar</summary><div class="help-panel"><h3>Del listado al envío</h3><ol><li><strong>Registra y actualiza las familias</strong> en Trimestral → Listado, o carga un Excel. Los cambios de las casillas se guardan al salir.</li><li><strong>Revisa el cierre del mes</strong> en Mensual → Familias de alta. Verás qué familias entran en el recuento y el motivo de las exclusiones.</li><li><strong>Genera el Excel mensual</strong> desde Resumen mensual. Incluye el resumen y el reparto de alimentos de ese mes.</li></ol><p>El Excel trimestral se genera desde Listado y contiene Listado y Resumen. Conserva las familias que participaron durante el trimestre, aunque después se den de baja.</p><p class="help-storage">Los datos se guardan automáticamente en ${isTauri() ? 'este ordenador' : 'este navegador'}. Conserva también los Excel que generes.</p></div></details></div>`;
+  const subpaginas = esInicio ? [] : esMensual ? [['atenciones', 'Altas y bajas'], ['mensual', 'Resumen mensual'], ['reparto', 'Reparto']] : [['listado', 'Listado'], ['resumen', 'Resumen del listado'], ['importar', 'Cargar Excel']];
+  const periodo = esMensual ? barraMensual(mensual, mensuales) : ['listado', 'resumen', 'importar'].includes(vista)
+    ? `<div class="quarter-period"><div class="monthly-period">${selectorTrimestre(mesListado)}</div><span>${historialListado() ? 'Consulta' : 'Trimestre de trabajo'}: ${etiquetaTrimestre()}</span>${historialListado() ? '<button type="button" class="secondary" data-action="activateWorkingQuarter">Trabajar en este trimestre</button>' : ''}</div>` : '';
+  return `<div class="navigation-top"><nav class="app-sections section-groups" aria-label="Secciones principales">${boton('inicio', 'Inicio', esInicio)}${boton(ultimaMensual, 'Mensual', esMensual, 'Altas y bajas, previsión del mes y reparto de alimentos')}${boton(ultimaTrimestral, 'Trimestral', !esInicio && !esMensual, 'Familias registradas, listado del trimestre y carga de Excel')}</nav>${periodo}</div><div class="navigation-bottom">${esInicio ? '<span class="navigation-description">Tu trimestre de trabajo y el mes de cierre, de un vistazo.</span>' : `<nav class="section-pages" aria-label="${esMensual ? 'Mensual' : 'Trimestral'}">${subpaginas.map(([id, texto]) => boton(id, texto, vista === id)).join('')}</nav>`}<details class="workflow-help"><summary>Ayuda</summary><div class="help-panel"><h3>Del listado al envío</h3><ol><li><strong>Registra y actualiza las familias</strong> en Trimestral → Listado, o carga un Excel. Los cambios se guardan al salir de cada casilla.</li><li><strong>Revisa las altas y bajas</strong> en Mensual → Altas y bajas. Comprueba qué familias entran en el recuento al cierre del mes.</li><li><strong>Prepara el envío</strong> en Resumen mensual. El Excel incluye el resumen y el reparto de alimentos.</li></ol><p>El Excel trimestral se genera desde Listado. Conserva las familias que participaron durante el trimestre, aunque después se den de baja.</p><p class="help-storage">Guardado automático en ${isTauri() ? 'este ordenador' : 'este navegador'}. Conserva también los Excel que generes.</p></div></details></div>`;
+}
+function mensualDeInicio() {
+  return mensual.recuentoDesdeAltas ? actualizarAltas(mensual, familias) : mensual;
+}
+function listadoDeInicio() {
+  const mes = mesTrabajo;
+  return familias.filter(f => visibleEnTrimestre(f, mes)).map(f => familiaEnMes(f, mes) ?? f);
+}
+function renderInicio() {
+  const listado = listadoDeInicio();
+  app.innerHTML = paginaInicio(familias, mensualDeInicio(), getPendingActions(listado), findDuplicateGroups(listado), {
+    mesTrabajo,
+    caducadas: listado.filter(f => coincideFiltro(f, 'overdue')).length,
+    citas: listado.filter(f => coincideFiltro(f, 'pastAppointment')).length,
+    citasProximas: listado.filter(f => coincideFiltro(f, 'upcomingAppointment')).length,
+  });
 }
 function etiquetaTrimestre() {
   const meses = mesesTrimestre(mesListado);
@@ -217,11 +314,12 @@ function render() {
   listNotice('');
   document.getElementById("app").dataset.view = vista;
   document.getElementById("sectionNavigation").innerHTML = navegacion();
-  if (vista === 'formulario') renderFormulario();
+  if (vista === 'inicio') renderInicio();
+  else if (vista === 'formulario') renderFormulario();
   else if (vista === 'resumen') renderResumen();
   else if (vista === 'reparto') renderReparto();
   else if (vista === 'atenciones') renderAltas();
-  else if (vista === 'mensual') app.innerHTML = paginaMensual(mensual, mensuales);
+  else if (vista === 'mensual') app.innerHTML = paginaMensual(mensual, mensuales, familias);
   else if (vista === 'importar') renderImportar();
   else renderListado();
   renderExcelNotice();
@@ -250,12 +348,14 @@ async function guardarMensual() {
     await saveMensuales(mensuales);
     if (version === versionMensual) {
       mensualPendiente = false;
+      familiasConMensualPendiente = false;
+      limpiarErrorGuardado('mensuales');
       if (app.querySelector(camposMensualesInvalidos)) setSaveState('Hay casillas pendientes de corregir en este mes.', 'pending');
       else setSaveState('Recuento, resumen y reparto mensual guardados.');
       actualizarHistorialMensual();
     }
   } catch (error) {
-    setSaveState('No se pudieron guardar los últimos cambios del mensual.', 'error');
+    mostrarErrorGuardado(error, 'mensuales');
     throw error;
   } finally { guardadosMensuales--; }
 }
@@ -266,10 +366,10 @@ function actualizarHistorialMensual() {
     .map(mes => `<option value="${mes}" ${mes === mensual.mes ? 'selected' : ''}>${esc(nombreMes(mes))}</option>`).join('');
 }
 async function cambiarMes(mes) {
-  if (!mesValido(mes) || !validarCamposMensuales()) return false;
+  if (guardandoAlta || !mesValido(mes) || !validarCamposMensuales()) return false;
   if (mensualPendiente) await guardarMensual();
   if (mes === mensual.mes) return true;
-  paginaAltasNumero = 1;
+  await guardarSeleccionPeriodos({ mesMensual: mes });
   const nuevo = crearMensual(mes, mensual.entidad, reparto);
   mensual = mensuales[mes] ?? activarAltas(nuevo, familias);
   if (mensual.recuentoDesdeAltas) mensual = actualizarAltas(mensual, familias);
@@ -278,20 +378,46 @@ async function cambiarMes(mes) {
   render();
   return true;
 }
+
+async function pasarMesResumen(paso) {
+  if (guardandoAlta) return;
+  guardandoAlta = true;
+  const botones = [...app.querySelectorAll('.monthly-period-actions button')];
+  const deshabilitados = botones.map(boton => boton.disabled);
+  botones.forEach(boton => { boton.disabled = true; });
+  try {
+    const mes = desplazarMes(mensual.mes, paso);
+    // Conservar el resumen y reparto actuales incluso si no se habían editado.
+    await guardarMensual();
+    let siguiente = mensuales[mes] ?? activarAltas(crearMensual(mes, mensual.entidad, reparto), familias);
+    if (siguiente.recuentoDesdeAltas) siguiente = actualizarAltas(siguiente, familias);
+    // Persistir la selección completa antes de cambiar las pantallas en memoria.
+    await guardarPeriodos({ mesTrabajo: mes, mesListado: mes, mesMensual: mes });
+    mesTrabajo = mesListado = mes;
+    familias = familiasDelPeriodo(familias, mes);
+    mensual = siguiente;
+    reparto = mensual.reparto;
+    historialCeldas.limpiar();
+    familiasCoincidencia = null;
+    filtroEstado = ''; busqueda = ''; numeroFamilia = '';
+    fichaAbierta = false;
+    avisoExcel = '';
+    render();
+    setSaveState(`Resumen y mes de trabajo: ${nombreMes(mes)}.`, 'saved');
+    app.querySelector('[data-action="nextMonthlyPeriod"]')?.focus({ preventScroll: true });
+  } finally {
+    guardandoAlta = false;
+    botones.forEach((boton, i) => { if (boton.isConnected) boton.disabled = deshabilitados[i]; });
+  }
+}
+
 function actualizarTotalesMensuales() {
   app.querySelectorAll('[data-month-totals]').forEach(totals => {
     totals.innerHTML = totalesMensuales(mensual, totals.dataset.monthTotals);
   });
 }
 function renderAltas() {
-  app.innerHTML = paginaAltas(mensual, familias, busquedaAltas, filtroAltas, { modo: modoAltas, pagina: paginaAltasNumero });
-  paginaAltasNumero = Number(app.querySelector('[data-active-page-current]').dataset.activePageCurrent);
-}
-function cambiarPaginaAltas(pagina) {
-  if (!Number.isSafeInteger(pagina) || pagina < 1) return;
-  paginaAltasNumero = pagina;
-  renderAltas();
-  app.querySelector('[data-active-page]')?.focus({ preventScroll: true });
+  app.innerHTML = paginaAltas(mensual, familias, busquedaAltas, filtroAltas, { modo: modoAltas });
 }
 function renderAtenciones() {
   if (fechaAtenciones.slice(0, 7) !== mensual.mes) fechaAtenciones = fechaParaAtenciones(mensual.mes, todayISO());
@@ -317,7 +443,7 @@ async function cambiarSituacionDesdeAltas(target) {
     setSaveState(`Guardando la ${operacion} de la familia ${version.numero}…`, 'saving');
     await saveDB(next);
     setSaveState(`Familia ${version.numero} de ${operacion} desde ${nombreMes(mes)}.`, 'saved');
-    avisoExcel = `Familia ${version.numero} dada de ${operacion} desde ${nombreMes(mes)}. ${mensual.recuentoDesdeAltas ? 'Recuento mensual actualizado.' : 'Se conservan las cifras de este mes con su criterio anterior.'}`;
+    avisoExcel = `Familia ${version.numero} dada de ${operacion} desde ${nombreMes(mes)}. ${mensual.recuentoDesdeAltas ? 'Recuento mensual actualizado.' : mensual.recuentoDesdeAtenciones ? 'Este mes cuenta las atenciones guardadas; las altas y bajas no actualizan esas cifras.' : 'Este mes utiliza cifras manuales; las altas y bajas no actualizan esas cifras.'}`;
     render();
     const nuevaTabla = app.querySelector('.attendance-table-wrap');
     if (nuevaTabla) {
@@ -351,28 +477,10 @@ function actualizarAtenciones() {
   table.scrollTop = top; table.scrollLeft = left;
 }
 function getPendingActions(familiasRevisar = familiasEnListado()) {
-  const today = todayISO();
-  const actions = [];
-  for (const family of familiasRevisar) {
-    const titular = family.personas.find(p => p.titular) ?? family.personas[0];
-    const name = `${titular?.nombre ?? ''} ${titular?.apellidos ?? ''}`.trim();
-    for (const pendiente of datosPendientesFamilia(family)) {
-      const etiqueta = pendiente.persona.titular ? 'Titular' : `${pendiente.persona.nombre || 'Miembro'} ${pendiente.persona.apellidos || ''}`.trim();
-      actions.push({ tipo: 'datos', family, name, personId: pendiente.persona.id, campo: pendiente.campos[0], message: `${etiqueta}: completar o revisar ${pendiente.campos.map(campo => listLabels[campo]).join(', ')}.` });
-    }
-    const vencida = caducada(vigenciaAplicada(titular));
-    const exclusion = motivoExclusion(family);
-    if (exclusion) actions.push({ tipo: 'vigencia', family, name, message: exclusion });
-    const citaPasada = titular?.proximaCita && titular.proximaCita < today ? titular.proximaCita : '';
-    if (vencida && !titular?.proximaCita) {
-      actions.push({ tipo: 'cita', family, name, message: 'Vigencia caducada: anota la próxima cita cuando esté concertada.' });
-    }
-    if (citaPasada) {
-      actions.push({ tipo: 'vigencia', family, name, message: `La cita del ${fmt(citaPasada)} ya pasó: revisa y actualiza la vigencia.` });
-    }
-  }
-  const prioridad = { vigencia: 0, cita: 1, datos: 2 };
-  return actions.sort((a, b) => prioridad[a.tipo] - prioridad[b.tipo] || a.family.numero - b.family.numero);
+  return tareasListado(familiasRevisar, listLabels);
+}
+function familiasPorRevisarListado(tipo = 'pending', listado = familiasEnListado()) {
+  return idsFamiliasPorRevisar(tipo === 'pending' ? getPendingActions(listado) : [], findDuplicateGroups(listado));
 }
 function renderPendingActions() {
   const details = app.querySelector('#pendingActions');
@@ -381,8 +489,8 @@ function renderPendingActions() {
   const summary = details.querySelector('summary');
   summary.innerHTML = `Tareas <span class="pending-count">${actions.length}</span>`;
   const list = details.querySelector('[data-pending-list]');
-  const familiasId = [...new Set(actions.map(item => item.family.id))];
-  const botonVer = familiasId.length ? `<button type="button" class="primary pending-show-families" data-pending-families="${esc(familiasId.join(','))}">Familias pendientes (${familiasId.length})</button>` : '';
+  const familiasId = [...idsFamiliasPorRevisar(actions, findDuplicateGroups())];
+  const botonVer = `<button type="button" class="secondary pending-show-families" data-pending-families="${esc(familiasId.join(','))}">Por revisar (${familiasId.length})</button>`;
   const grupos = [
     ['vigencia', 'Revisar vigencias'],
     ['cita', 'Anotar próximas citas'],
@@ -392,37 +500,30 @@ function renderPendingActions() {
     if (!grupo.length) return '';
     return `<section class="pending-group pending-${tipo}"><h3>${titulo} <span>${grupo.length}</span></h3><ul>${grupo.map(item => `<li><span><button type="button" class="pending-family-jump" data-pending-families="${esc(item.family.id)}" aria-label="Ver familia ${item.family.numero}">Familia ${item.family.numero}${item.name ? ` · ${esc(item.name)}` : ''}</button>: ${esc(item.message)}</span></li>`).join('')}</ul></section>`;
   }).join('');
-  details.hidden = !familiasId.length;
-  if (!familiasId.length) details.open = false;
+  details.hidden = !actions.length;
+  if (!actions.length) details.open = false;
   const overview = details.closest('.pending-workspace').querySelector('[data-pending-overview]');
   const botonExistente = overview.querySelector('[data-pending-families]');
-  if (familiasId.length && botonExistente) {
+  if (botonExistente) {
     // Conservar el botón cuando guardar la casilla con foco actualiza los pendientes.
     // Sustituirlo entre pointerdown y click impediría que el filtro se activase.
     botonExistente.dataset.pendingFamilies = familiasId.join(',');
-    botonExistente.textContent = `Familias pendientes (${familiasId.length})`;
+    botonExistente.innerHTML = `Por revisar <strong>${familiasId.length}</strong>`;
+    botonExistente.classList.toggle('has-pending-items', familiasId.length > 0);
+    botonExistente.setAttribute('aria-label', familiasId.length > 0
+      ? `Por revisar: ${familiasId.length} familias con pendientes`
+      : 'Por revisar: no hay familias pendientes');
   } else {
-    overview.innerHTML = botonVer || '<span class="pending-clear"><span class="pending-clear-check" aria-hidden="true">✓</span>Sin tareas pendientes</span>';
+    overview.innerHTML = botonVer;
+    const boton = overview.querySelector('[data-pending-families]');
+    if (boton) boton.innerHTML = `Por revisar <strong>${familiasId.length}</strong>`;
+    boton?.classList.toggle('has-pending-items', familiasId.length > 0);
+    boton?.setAttribute('aria-label', familiasId.length > 0
+      ? `Por revisar: ${familiasId.length} familias con pendientes`
+      : 'Por revisar: no hay familias pendientes');
   }
+  actualizarSeleccionPendientes();
   list.innerHTML = grupos || '<p>No hay acciones pendientes.</p>';
-}
-function avisarExportacionBloqueada(familiasRevisar = familias) {
-  const acciones = getPendingActions(familiasRevisar);
-  const duplicados = findDuplicateGroups();
-  if (!acciones.length && !duplicados.length) return false;
-  const partes = [];
-  if (duplicados.length) partes.push(`${duplicados.length} incidencia${duplicados.length === 1 ? '' : 's'} de duplicados, que tienen prioridad`);
-  if (acciones.length) partes.push(`${acciones.length} acción${acciones.length === 1 ? '' : 'es'} pendiente${acciones.length === 1 ? '' : 's'}`);
-  avisoExcel = `No se puede generar el Excel hasta resolver ${partes.join(' y ')}.`;
-  familiasCoincidencia = null;
-  vista = 'listado'; modoListado = 'personas'; filtroEstado = '';
-  busqueda = ''; numeroFamilia = '';
-  render();
-  const panel = app.querySelector('#pendingActions');
-  if (panel) panel.open = true;
-  setSaveState(avisoExcel, 'pending');
-  requestAnimationFrame(() => panel?.scrollIntoView({ block: 'center' }));
-  return true;
 }
 function normalizeDuplicateKey(value) {
   return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es").replace(/[^\p{L}\p{N}]/gu, "");
@@ -472,6 +573,10 @@ function findDuplicateGroups(fuente = familiasEnListado()) {
 function renderDuplicateAlert() {
   const alertBox = document.getElementById("duplicateAlert");
   if (!alertBox) return;
+  if (!['listado', 'formulario'].includes(vista)) {
+    alertBox.hidden = true;
+    return;
+  }
   const desplegadas = alertBox.querySelector('details')?.open ?? false;
   const groups = findDuplicateGroups();
   actualizarMarcasDuplicadas(groups);
@@ -516,9 +621,9 @@ function updatePageNav() {
 }
 function renderResumen() {
   const r = resumenDelTrimestre();
-  app.innerHTML = `<div id="summaryImage" class="summary-image"><div class="summary-heading"><div><p class="section-eyebrow">Trimestral</p><h2>Resumen del listado</h2><p class="summary-date">${etiquetaTrimestre()} · Familias que participaron durante el trimestre.</p></div><button class="primary summary-download" data-action="exportSummary">${icon("download")} Descargar imagen</button></div><div class="card"><div class="summary"><div class="stat"><strong>${r.familias}</strong>Familias</div><div class="stat"><strong>${r.personas}</strong>Beneficiarios</div></div></div>
-  <div class="report-grid"><div class="card"><h2>Familias por número de miembros</h2><table><thead><tr><th>Miembros</th><th>Familias</th></tr></thead><tbody>${r.tamanos.map((n, i) => `<tr><td>${i + 1}</td><td>${n}</td></tr>`).join('')}${r.fuera ? `<tr><td>Más de 10</td><td>${r.fuera}</td></tr>` : ''}</tbody></table></div>
-  <div class="card"><h2>Personas por rango de edad</h2><table><thead><tr><th>Rango de la plantilla</th><th>Personas</th></tr></thead><tbody>${['0–2 años', '3–18 años', '19–100 años'].map((label, i) => `<tr><td>${label}</td><td>${r.edades[i]}</td></tr>`).join('')}<tr><td>Menores sin fecha de nacimiento</td><td>${r.menoresSinNacimiento}</td></tr><tr><td>Otras personas sin fecha o fuera de los rangos</td><td>${r.sinRango - r.menoresSinNacimiento}</td></tr></tbody></table><p class="report-note">Se agrupa por años cumplidos, con ambos extremos incluidos. Las personas sin nacimiento cuentan en el total, pero quedan fuera de los rangos de edad.</p></div></div></div>`;
+  app.innerHTML = `<div id="summaryImage" class="summary-image"><div class="summary-heading"><div><p class="section-eyebrow">Trimestral</p><h2>Resumen del listado</h2><p class="summary-date">${etiquetaTrimestre()} · Familias participantes en el trimestre.</p></div><button class="primary summary-download" data-action="exportSummary">${icon("download")} Descargar imagen</button></div><div class="card"><div class="summary"><div class="stat"><strong>${r.familias}</strong>Familias</div><div class="stat"><strong>${r.personas}</strong>Beneficiarios</div></div></div>
+  <div class="report-grid"><div class="card"><h2>Familias por miembros</h2><table><thead><tr><th>Miembros</th><th>Familias</th></tr></thead><tbody>${r.tamanos.map((n, i) => `<tr><td>${i + 1}</td><td>${n}</td></tr>`).join('')}${r.fuera ? `<tr><td>Más de 10</td><td>${r.fuera}</td></tr>` : ''}</tbody></table></div>
+  <div class="card"><h2>Beneficiarios por edad</h2><table><thead><tr><th>Rango de la plantilla</th><th>Personas</th></tr></thead><tbody>${['0–2 años', '3–18 años', '19–100 años'].map((label, i) => `<tr><td>${label}</td><td>${r.edades[i]}</td></tr>`).join('')}<tr><td>Menores sin fecha de nacimiento</td><td>${r.menoresSinNacimiento}</td></tr><tr><td>Otras personas sin fecha o fuera de los rangos</td><td>${r.sinRango - r.menoresSinNacimiento}</td></tr></tbody></table><details class="report-help"><summary>Cómo se agrupan las edades</summary><p class="report-note">Se agrupa por años cumplidos, con ambos extremos incluidos. Las personas sin nacimiento cuentan en el total, pero quedan fuera de los rangos de edad.</p></details></div></div></div>`;
 }
 
 async function exportSummary() {
@@ -558,35 +663,6 @@ function resumenMensualParaCompartir() {
     return null;
   }
 }
-async function exportMonthlyImage(target) {
-  const resumen = resumenMensualParaCompartir();
-  if (!resumen) return;
-  const original = target.innerHTML;
-  target.disabled = true;
-  target.textContent = 'Creando imagen…';
-  try {
-    const { dataUrl, bytes } = await generarImagenMensual(resumen, companyLogo);
-    if (isTauri()) {
-      const path = await save({ title: 'Guardar imagen del resumen mensual', defaultPath: resumen.archivo, filters: [{ name: 'Imagen PNG', extensions: ['png'] }] });
-      if (!path) return;
-      await writeFile(path, bytes);
-      avisoExcel = `Imagen del resumen mensual guardada en ${path}. Ya puedes adjuntarla a un correo.`;
-    } else {
-      const link = document.createElement('a');
-      link.download = resumen.archivo;
-      link.href = dataUrl;
-      link.click();
-      avisoExcel = 'Imagen del resumen mensual generada. Se ha solicitado su descarga al navegador.';
-    }
-    renderExcelNotice();
-  } catch (error) {
-    avisoExcel = `No se pudo crear la imagen del resumen mensual. ${error.message}`;
-    renderExcelNotice();
-  } finally {
-    target.disabled = false;
-    target.innerHTML = original;
-  }
-}
 async function copyMonthlyImage(target) {
   const resumen = resumenMensualParaCompartir();
   if (!resumen) return;
@@ -601,7 +677,7 @@ async function copyMonthlyImage(target) {
     avisoExcel = 'Imagen copiada. Abre tu correo en el navegador, pulsa dentro del mensaje y pega con Ctrl+V (⌘V en Mac).';
   } catch (error) {
     avisoExcel = error.name === 'NotAllowedError'
-      ? 'No se pudo copiar la imagen. Permite el acceso al portapapeles e inténtalo de nuevo, o utiliza «Descargar imagen».'
+      ? 'No se pudo copiar la imagen. Permite el acceso al portapapeles e inténtalo de nuevo.'
       : `No se pudo copiar la imagen. ${error.message}`;
   } finally {
     if (!copiado) {
@@ -613,12 +689,14 @@ async function copyMonthlyImage(target) {
 }
 function renderReparto() {
   const r = { ...resumenMensual(mensual), tamanos: mensual.tamanos }, total = r.puedeRepartir ? r.personas : 0;
+  const errores = erroresRecuentoMensual(mensual);
+  const motivoBloqueo = errores.length ? errores.join(' ') : 'No hay familias en el resumen mensual para repartir.';
   const tamanosActivos = r.tamanos.flatMap((cantidad, i) => Number(cantidad) ? [i + 1] : []);
   const anchoColumnaFamilia = tamanosActivos.length ? (62 / tamanosActivos.length).toFixed(3) : "0";
   app.innerHTML = `<div class="reparto-workspace" style="--reparto-width:${Math.max(390, 350 + tamanosActivos.length * 84)}px;--reparto-columns:${tamanosActivos.length}">
-    <div class="reparto-heading"><div><div class="reparto-print-brand"><img src="${companyLogo}" alt="Banco de Alimentos de Tenerife"></div><p class="section-eyebrow">Mensual · ${esc(nombreMes(mensual.mes))}${mensual.entidad ? ` · ${esc(mensual.entidad)}` : ''}</p><h2>Reparto de alimentos</h2><p class="reparto-screen-description">Introduce las cantidades disponibles para calcular cuánto corresponde a cada familia.</p></div></div>
-    <section class="card reparto-page ${r.coincide && r.personas === 0 ? 'reparto-empty' : ''}"><div class="reparto-toolbar"><div class="reparto-summary" aria-label="Totales del mes"><div><strong>${r.familias}</strong><span>Familias</span></div><div><strong>${r.personas}</strong><span>Beneficiarios</span></div></div>${r.puedeRepartir ? '<div class="reparto-actions"><div class="reparto-help"><button type="button" class="reparto-help-button" aria-label="Cómo se calcula el reparto" aria-describedby="repartoCalculation">i</button><span id="repartoCalculation" class="reparto-help-text" role="tooltip">Se divide cada cantidad entre los beneficiarios de esta tabla, se multiplica por los miembros de la familia y se redondea al entero más próximo. El redondeo puede producir un total distinto de la cantidad asignada.</span></div><button class="secondary" data-action="printReparto">Imprimir reparto</button></div>' : ''}</div>
-    ${!r.puedeRepartir ? `<div class="notice reparto-screen-note"><p>${r.coincide ? (r.personas ? 'Revisa las edades y los tamaños de las familias del resumen antes de calcular el reparto.' : 'No hay familias en el resumen mensual para repartir.') : 'Los beneficiarios por familias y por edades deben coincidir para calcular el reparto.'}</p><button class="secondary" data-action="section" data-view="mensual">${r.personas || !r.coincide ? 'Revisar resumen mensual' : 'Ir al resumen mensual'}</button></div>` : `<div class="table-wrap"><table class="reparto-table"><colgroup><col class="reparto-food-col"><col class="reparto-amount-col">${tamanosActivos.map(() => '<col class="reparto-family-col">').join('')}<col class="reparto-action-col"></colgroup><thead><tr class="reparto-families-row"><th scope="row" colspan="2" class="reparto-count-label">Familias</th>${tamanosActivos.map(size => `<th class="reparto-size-column" style="--print-width:${anchoColumnaFamilia}%">${r.tamanos[size - 1]}</th>`).join('')}<th></th></tr><tr class="reparto-beneficiaries-row"><th scope="row" colspan="2" class="reparto-count-label">Beneficiarios</th>${tamanosActivos.map(size => `<th class="reparto-size-column" style="--print-width:${anchoColumnaFamilia}%">${r.tamanos[size - 1] * size}</th>`).join('')}<th></th></tr><tr><th scope="col">Alimento</th><th scope="col">Cantidad</th>${tamanosActivos.map(size => `<th scope="col" class="reparto-size-column" style="--print-width:${anchoColumnaFamilia}%">${size} ${size === 1 ? 'miembro' : 'miembros'}</th>`).join('')}<th scope="col" class="reparto-row-action-heading"><span class="visually-hidden">Quitar alimento</span></th></tr></thead><tbody>${reparto.map((a, i) => `<tr><td><input aria-label="Nombre del alimento ${i + 1}" maxlength="100" data-food-name="${i}" value="${esc(a.nombre)}"></td><td><input aria-label="Cantidad de ${esc(a.nombre)}" type="number" min="0" step="any" data-food-amount="${i}" value="${a.cantidad}"></td>${tamanosActivos.map(size => `<td class="reparto-size-column" style="--print-width:${anchoColumnaFamilia}%" data-result="${i}:${size - 1}">${envases(a.cantidad, size, r.tamanos[size - 1], total) ?? '—'}</td>`).join('')}<td class="reparto-row-action"><button type="button" class="danger" data-action="removeRepartoRow" data-index="${i}" aria-label="Quitar ${esc(a.nombre || `fila ${i + 1}`)}" title="Quitar fila">${icon("trash")}</button></td></tr>`).join('')}</tbody></table></div><div class="reparto-row-actions"><button class="secondary" data-action="addRepartoRow" ${reparto.length >= MAX_REPARTO_FILAS ? "disabled" : ""}>${icon("add")} Añadir alimento</button><span>${reparto.length} / ${MAX_REPARTO_FILAS} alimentos</span></div>`}
+    <div class="reparto-heading monthly-section-heading"><div><div class="reparto-print-brand"><img src="${companyLogo}" alt="Banco de Alimentos de Tenerife"></div><p class="section-eyebrow">Mensual</p><h2>Reparto de alimentos <span class="monthly-section-period">· ${esc(nombreMes(mensual.mes))}</span></h2><p class="reparto-screen-description">Introduce cantidades para calcular el reparto por familia.</p>${mensual.entidad ? `<p class="reparto-entity">${esc(mensual.entidad)}</p>` : ''}</div><div class="monthly-section-actions"><button class="secondary" data-action="section" data-view="mensual">Resumen mensual</button></div></div>
+    <section class="card reparto-page ${r.coincide && r.personas === 0 ? 'reparto-empty' : ''}"><div class="reparto-toolbar"><div class="reparto-summary" aria-label="Totales del mes"><div><strong>${r.familias}</strong><span>Familias</span></div><div><strong>${r.personas}</strong><span>Beneficiarios</span></div></div>${r.puedeRepartir ? '<div class="reparto-actions"><details class="monthly-section-help"><summary>Cómo se calcula</summary><div class="help-panel"><p>Se divide cada cantidad entre los beneficiarios de esta tabla, se multiplica por los miembros de la familia y se redondea al entero más próximo. El redondeo puede producir un total distinto de la cantidad asignada.</p></div></details><button class="secondary" data-action="printReparto">Imprimir reparto</button></div>' : ''}</div>
+    ${!r.puedeRepartir ? `<div class="notice reparto-screen-note monthly-section-notice" data-tone="${errores.length ? 'error' : 'info'}"><p>${esc(motivoBloqueo)}</p><button class="secondary" data-action="section" data-view="mensual">${errores.length ? 'Revisar resumen mensual' : 'Ir al resumen mensual'}</button></div>` : `<div class="table-wrap"><table class="reparto-table"><colgroup><col class="reparto-food-col"><col class="reparto-amount-col">${tamanosActivos.map(() => '<col class="reparto-family-col">').join('')}<col class="reparto-action-col"></colgroup><thead><tr class="reparto-families-row"><th scope="row" colspan="2" class="reparto-count-label">Familias</th>${tamanosActivos.map(size => `<th class="reparto-size-column" style="--print-width:${anchoColumnaFamilia}%">${r.tamanos[size - 1]}</th>`).join('')}<th></th></tr><tr class="reparto-beneficiaries-row"><th scope="row" colspan="2" class="reparto-count-label">Beneficiarios</th>${tamanosActivos.map(size => `<th class="reparto-size-column" style="--print-width:${anchoColumnaFamilia}%">${r.tamanos[size - 1] * size}</th>`).join('')}<th></th></tr><tr><th scope="col">Alimento</th><th scope="col">Cantidad</th>${tamanosActivos.map(size => `<th scope="col" class="reparto-size-column" style="--print-width:${anchoColumnaFamilia}%">${size} ${size === 1 ? 'miembro' : 'miembros'}</th>`).join('')}<th scope="col" class="reparto-row-action-heading"><span class="visually-hidden">Quitar alimento</span></th></tr></thead><tbody>${reparto.map((a, i) => `<tr><td><input aria-label="Nombre del alimento ${i + 1}" maxlength="100" data-food-name="${i}" value="${esc(a.nombre)}"></td><td><input aria-label="Cantidad de ${esc(a.nombre)}" type="number" min="0" step="any" data-food-amount="${i}" value="${a.cantidad}"></td>${tamanosActivos.map(size => `<td class="reparto-size-column" style="--print-width:${anchoColumnaFamilia}%" data-result="${i}:${size - 1}">${envases(a.cantidad, size, r.tamanos[size - 1], total) ?? '—'}</td>`).join('')}<td class="reparto-row-action"><button type="button" class="danger" data-action="removeRepartoRow" data-index="${i}" aria-label="Quitar ${esc(a.nombre || `fila ${i + 1}`)}" title="Quitar fila">${icon("trash")}</button></td></tr>`).join('')}</tbody></table></div><div class="reparto-row-actions"><button class="secondary" data-action="addRepartoRow" ${reparto.length >= MAX_REPARTO_FILAS ? "disabled" : ""}>${icon("add")} Añadir alimento</button><span>${reparto.length} / ${MAX_REPARTO_FILAS} alimentos</span></div>`}
   </section></div>`;
 }
 
@@ -712,10 +790,66 @@ function informeImportacion() {
   return `<section class="card import-report" aria-label="Resultado de la última importación"><h2>Última importación de Excel</h2><p><strong>${esc(ultimoInforme.archivo)}</strong> · ${esc(new Date(ultimoInforme.fecha).toLocaleString('es-ES'))}</p><p>${ultimoInforme.familias} familias y ${ultimoInforme.personas} beneficiarios cargados. <strong>${ultimoInforme.issues.length} filas omitidas.</strong></p>${ultimoInforme.issues.length ? `<details open><summary>Filas omitidas y motivos</summary><p>Revisa estas filas en el Excel original para corregirlas o añadir sus beneficiarios manualmente.</p><div class="table-wrap"><table><thead><tr><th>Fila del Excel</th><th>Familia</th><th>Persona</th><th>Motivo</th></tr></thead><tbody>${ultimoInforme.issues.map(issue => `<tr><td>${esc(issue.row)}</td><td>${esc(issue.familia || '—')}</td><td>${esc([issue.nombre, issue.apellidos].filter(Boolean).join(' ') || 'Sin nombre en el archivo')}</td><td>${esc(issue.reason)}</td></tr>`).join('')}</tbody></table></div></details>` : '<p>Se cargaron todos los registros válidos encontrados.</p>'}${ultimoInforme.warnings?.length ? `<details><summary>Datos informativos importados con ajustes (${ultimoInforme.warnings.length})</summary><ul>${ultimoInforme.warnings.map(item => `<li>Fila ${esc(item.row)}, familia ${esc(item.familia)}: ${esc(item.reason)}</li>`).join('')}</ul></details>` : ''}${ultimoInforme.sinPersistir ? '<p class="notice">Este informe no pudo guardarse para la próxima apertura. Consérvalo antes de cerrar la aplicación.</p>' : ''}</section>`;
 }
 const listDrafts = new Map();
+const notasPendientes = new Map();
 const historialCeldas = new HistorialCeldas();
 let listSaving = Promise.resolve(), guardandoAlta = false;
-const listLabels = { nombre: 'Nombre', apellidos: 'Apellidos', documento: 'Documento', nacimiento: 'Nacimiento', derivacion: 'Derivación', vigencia: 'Vigencia', proximaCita: 'Próxima cita' };
 const listDates = new Set(['nacimiento', 'derivacion', 'vigencia', 'proximaCita']);
+function claveNota(input) { return `${input.dataset.familyId}:${input.dataset.noteId}:${input.dataset.noteField}`; }
+async function guardarObservaciones(input) {
+  if (!notasPendientes.has(claveNota(input))) return;
+  const original = familias.find(f => f.id === input.dataset.familyId);
+  input.setCustomValidity('');
+  const valido = input.validity.valid;
+  input.disabled = true;
+  try {
+    if (!original) throw new Error('No se encontró la familia.');
+    if (!valido) throw new Error('Revisa el valor de este campo.');
+    const copia = editarObservacion(original, input.dataset.noteId, input.dataset.noteField, input.value);
+    setSaveState('Guardando observaciones…', 'saving');
+    await saveDB(familias.map(f => f.id === copia.id ? copia : f));
+    historialCeldas.registrar(original, copia, { mes: mesTrabajo, campo: 'observaciones', notaId: input.dataset.noteId, campoNota: input.dataset.noteField });
+    notasPendientes.delete(claveNota(input));
+    input.removeAttribute('aria-invalid');
+    input.setCustomValidity('');
+    app.querySelector('[data-family-notes-print]').textContent = textoObservaciones(copia);
+    listNotice('');
+    const pendientes = notasPendientes.size || listDrafts.size;
+    setSaveState(pendientes ? 'Hay otras casillas pendientes de guardar.' : 'Observaciones guardadas en este ordenador.', pendientes ? 'pending' : 'saved');
+    actualizarBotonesHistorial();
+  } catch (error) {
+    input.setAttribute('aria-invalid', 'true');
+    const mensaje = `No se pudieron guardar las observaciones. ${error.message}`;
+    input.setCustomValidity(mensaje);
+    listNotice(mensaje);
+    setSaveState('No se pudieron guardar las observaciones.', 'error');
+  } finally { input.disabled = historialListado(); }
+}
+async function modificarCamposObservaciones(target, quitar = false) {
+  if (!fichaAbierta || historialListado() || guardandoAlta) return;
+  const original = familias.find(f => f.id === target.dataset.id);
+  if (!original || !familiaEnMes(original, mesListado)) return;
+  const copia = quitar ? quitarObservacion(original, target.dataset.noteId) : agregarObservacion(original, target.dataset.noteType);
+  const notaId = quitar ? target.dataset.noteId : copia.observaciones.at(-1).id;
+  const seccion = app.querySelector('.record-notes-section');
+  const bloqueados = [...app.querySelectorAll('input, select, textarea'), ...seccion.querySelectorAll('button')].filter(el => !el.disabled);
+  guardandoAlta = true;
+  bloqueados.forEach(el => el.disabled = true);
+  actualizarBotonesHistorial();
+  try {
+    setSaveState('Guardando campos de observaciones…', 'saving');
+    await saveDB(familias.map(f => f.id === copia.id ? copia : f));
+    historialCeldas.registrar(original, copia, { mes: mesTrabajo, campo: 'observaciones', notaId, campoNota: 'valor' });
+    seccion.outerHTML = observacionesFamilia(copia);
+    const foco = quitar ? app.querySelector('[data-action="addFamilyNote"]') : app.querySelector(`[data-family-notes][data-note-id="${CSS.escape(notaId)}"]`);
+    foco?.focus({ preventScroll: true });
+    foco?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    setSaveState(quitar ? 'Campo eliminado. Puedes recuperarlo con Deshacer.' : 'Campo añadido y guardado.', 'saved');
+  } finally {
+    bloqueados.forEach(el => { if (el.isConnected) el.disabled = false; });
+    guardandoAlta = false;
+    actualizarBotonesHistorial();
+  }
+}
 function listKey(input) { return `${input.dataset.familyId}:${input.dataset.personId}:${input.dataset.listField}`; }
 function actualizarAvisoCampo(input) {
   const cell = input.closest('td');
@@ -724,21 +858,31 @@ function actualizarAvisoCampo(input) {
   const person = family?.personas.find(p => p.id === input.dataset.personId);
   const campo = input.dataset.listField;
   let mensajes = [];
+  let personaEditada = person;
   if (family && person) {
     const copia = structuredClone(family);
     const editada = copia.personas.find(p => p.id === person.id);
+    personaEditada = editada;
     const valor = input.value.trim();
     editada[campo] = listDates.has(campo) ? (valor ? parseTypedDate(valor) || valor : '') : valor;
     mensajes = erroresFamilia(copia)
       .filter(error => copia.personas[error.indice]?.id === person.id && error.campo === campo)
       .map(error => error.mensaje);
-    if (campo === 'proximaCita' && editada.proximaCita && editada.proximaCita < todayISO() && !mensajes.length) {
+    if (copia.deAlta !== false && campo === 'proximaCita' && !vigenciaFueraDePlazo(copia.personas.find(p => p.titular)) && editada.proximaCita && editada.proximaCita < todayISO() && !mensajes.length) {
       mensajes.push('La cita ya pasó. Revisa y actualiza la vigencia o anota una nueva cita.');
     }
   }
   if (input.dataset.fieldError) mensajes = [input.dataset.fieldError];
   if (input.dataset.duplicateWarning) mensajes.push(input.dataset.duplicateWarning);
+  const proximaAVencer = campo === 'vigencia' && cell.closest('.family-record') && family?.deAlta !== false && personaEditada && vigenciaProxima(personaEditada, new Date());
+  cell.classList.toggle('cell-upcoming', Boolean(proximaAVencer));
+  if (proximaAVencer && !mensajes.length) mensajes.push('La vigencia vence en los próximos 30 días. Prepara y actualiza la renovación.');
   const mensaje = [...new Set(mensajes)].join(' ');
+  const avisoFicha = cell.querySelector('[data-field-message]');
+  if (avisoFicha) {
+    avisoFicha.textContent = mensaje;
+    avisoFicha.hidden = !mensaje;
+  }
   if (mensaje) {
     input.title = mensaje;
     cell.title = mensaje;
@@ -782,37 +926,8 @@ function validarFechaLista(input, avisar = true) {
   actualizarAvisoCampo(input);
   return true;
 }
-function diasVigencia(fecha) {
-  const fin = fecha ? Date.parse(`${fecha}T00:00:00Z`) : NaN;
-  const dias = Math.round((fin - Date.parse(`${todayISO()}T00:00:00Z`)) / 86400000);
-  if (!Number.isFinite(dias)) return '<span class="validity-days" hidden></span>';
-  const texto = dias < 0 ? `Hace ${Math.abs(dias)} ${dias === -1 ? 'día' : 'días'}` : dias === 0 ? 'Vence hoy' : `${dias} ${dias === 1 ? 'día' : 'días'}`;
-  const titulo = dias < 0 ? `Caducada desde hace ${Math.abs(dias)} días` : dias === 0 ? 'La vigencia vence hoy' : `Quedan ${dias} días de vigencia`;
-  const clase = dias < 0 ? 'expired' : dias <= 60 ? 'warn' : 'ok';
-  return `<span class="validity-days ${clase}" title="${titulo}" aria-label="${titulo}">${texto}</span>`;
-}
-function celdaOrigen(f, p) {
-  if (!p.titular) return '<td class="shared-date-empty" aria-hidden="true"></td>';
-  return `<td class="services-origin-cell"><label class="list-minor-toggle"><input type="checkbox" data-list-origin data-family-id="${esc(f.id)}" data-person-id="${esc(p.id)}" ${p.serviciosSociales === false ? 'checked' : ''} aria-label="No procede de Servicios Sociales, familia ${f.numero}" title="Marca si no procede de Servicios Sociales">No</label></td>`;
-}
 function campoConBorrado(input, valor, etiqueta) {
   return `<span class="clearable-field">${input}<button type="button" class="field-clear" data-clear-field aria-label="Limpiar ${esc(etiqueta)}" title="Limpiar campo" ${valor ? '' : 'hidden'}>×</button></span>`;
-}
-
-function listCell(f, p, campo, pendientes = []) {
-  if (!p.titular && ['derivacion', 'vigencia', 'proximaCita'].includes(campo)) {
-    return '<td class="shared-date-empty" aria-hidden="true"></td>';
-  }
-  const fechaVigencia = vigenciaAplicada(p);
-  const dato = campo === 'vigencia' ? fechaVigencia : p[campo];
-  const valor = listDates.has(campo) ? displayDate(dato) : dato ?? '';
-  const pendiente = pendientes.includes(campo)
-    || (p.titular && campo === 'vigencia' && !String(fechaVigencia).trim())
-    || (p.titular && campo === 'proximaCita' && ((!p.proximaCita && caducada(fechaVigencia)) || (p.proximaCita && p.proximaCita < todayISO())))
-    || (campo === 'documento' && !p.titular && !p.menor && !String(p.documento ?? '').trim());
-  const mensaje = erroresFamilia(f).find(error => f.personas[error.indice]?.id === p.id && error.campo === campo)?.mensaje || '';
-  const aviso = mensaje || (pendiente ? 'Dato pendiente de completar' : '');
-  return `<td ${aviso ? `title="${esc(aviso)}"` : ''} class="editable-cell ${campo === 'vigencia' ? `cell-validity ${dato && !caducada(dato) ? 'cell-current' : ''}` : ''} ${pendiente ? 'cell-missing' : ''} ${campo === 'vigencia' && caducada(dato) ? 'cell-expired' : campo === 'proximaCita' && p[campo] && p[campo] < todayISO() ? 'cell-expired' : ''}"><span class="cell-print">${esc(valor || (campo === 'nombre' && p.menor ? 'MENOR' : '—'))}</span><input type="text" ${campo === 'vigencia' && p.serviciosSociales === false ? 'readonly' : ''} value="${esc(valor)}" data-list-field="${campo}" data-family-id="${esc(f.id)}" data-person-id="${esc(p.id)}" aria-label="${listLabels[campo]}, familia ${f.numero}, ${esc(p.nombre || 'persona')}${p.titular ? ', titular' : ''}${pendiente ? ', dato pendiente' : ''}" ${aviso ? `title="${esc(aviso)}"` : ''} ${campo === 'nombre' && p.menor ? 'placeholder="MENOR"' : ''} ${listDates.has(campo) ? 'placeholder="dd/mm/aaaa" inputmode="numeric"' : ''}>${campo === 'vigencia' ? diasVigencia(fechaVigencia) : ''}${campo === 'nacimiento' && !p.titular ? `<label class="list-minor-toggle"><input type="checkbox" data-list-minor data-family-id="${esc(f.id)}" data-person-id="${esc(p.id)}" ${p.menor ? 'checked' : ''} aria-label="Menor de edad, familia ${f.numero}">Menor</label>` : ''}</td>`;
 }
 
 function listNotice(message) {
@@ -850,6 +965,10 @@ function actualizarEdadListado(input, person) {
     nombre.placeholder = person.menor ? 'MENOR' : '';
     nombre.previousElementSibling.textContent = nombre.value || (person.menor ? 'MENOR' : '—');
   }
+  const etiquetaDocumento = row.querySelector('[data-field-label="documento"]');
+  if (etiquetaDocumento) etiquetaDocumento.textContent = person.menor && !person.titular ? 'Documento (opcional)' : 'Documento (obligatorio)';
+  const nota = row.querySelector('[data-record-person-note]');
+  if (nota && !person.titular) nota.textContent = person.menor ? 'Menor: fecha de nacimiento obligatoria para calcular su grupo de edad. Nombre, apellidos y documento opcionales.' : 'Adulto: nombre, apellidos, documento y nacimiento obligatorios.';
 }
 
 function previsualizarEdadListado(input) {
@@ -884,10 +1003,13 @@ async function guardarCelda(input) {
     setSaveState('Guardando el dato…', 'saving');
     await saveDB(next);
     familias = next;
-    historialCeldas.registrar(f, copia, { mes: todayISO().slice(0, 7), personaId: input.dataset.personId, campo });
+    historialCeldas.registrar(f, copia, { mes: mesTrabajo, personaId: input.dataset.personId, campo });
     actualizarBotonesHistorial();
     listDrafts.delete(listKey(input));
     delete input.dataset.fieldError;
+    input.removeAttribute('aria-invalid');
+    input.setCustomValidity('');
+    input.closest('td').classList.remove('cell-invalid');
     input.value = listDates.has(campo) ? displayDate(valor) : valor;
     input.closest('td').querySelector('.cell-print').textContent = input.value || '—';
     // Actualizar las fechas comunes sin reconstruir la tabla ni mover el foco.
@@ -904,10 +1026,12 @@ async function guardarCelda(input) {
     app.querySelectorAll('[data-row-family]').forEach(row => {
       if (row.dataset.rowFamily !== copia.id) return;
       const rowPerson = copia.personas.find(person => person.id === row.dataset.rowPerson);
-      const errorMiembro = pendientesDatos.some(item => item.persona.id === rowPerson?.id);
-      const [cl, tx] = rowPerson?.titular ? estadoListado(copia) : errorMiembro ? ['incomplete', 'Sin completar'] : ['', ''];
+      const [cl, tx] = rowPerson?.titular ? estadoListado(copia) : ['', ''];
       const statusCell = row.querySelector('[data-person-status]');
-      if (statusCell) statusCell.innerHTML = tx ? `<span class="badge ${cl}" title="${esc(descripcionEstado(copia))}">${tx}</span>` : '';
+      if (statusCell) {
+        statusCell.innerHTML = tx ? `<span class="badge ${cl}" title="${esc(descripcionEstado(copia))}">${tx}</span>` : '';
+        if (statusCell.classList.contains('record-person-status')) statusCell.hidden = !tx;
+      }
       row.querySelectorAll('[data-list-field]').forEach(field => {
         const person = copia.personas.find(p => p.id === field.dataset.personId);
         const value = field.dataset.listField === 'vigencia' ? vigenciaAplicada(person) : person?.[field.dataset.listField];
@@ -915,29 +1039,37 @@ async function guardarCelda(input) {
           field.value = displayDate(value);
           field.previousElementSibling.textContent = displayDate(value) || '—';
         }
-        if (field.dataset.listField === 'vigencia') field.closest('td').querySelector('.validity-days').outerHTML = diasVigencia(value);
-        if (field.dataset.listField === 'vigencia') field.closest('td').classList.toggle('cell-current', Boolean(value && !caducada(value)));
+        if (field.dataset.listField === 'vigencia') field.closest('td').querySelector('.validity-days').outerHTML = diasVigencia(value, new Date(), copia.deAlta === false);
+        if (field.dataset.listField === 'vigencia') field.closest('td').classList.toggle('cell-current', Boolean(copia.deAlta !== false && value && !caducada(value)));
         const pendiente = pendientesDatos.some(item => item.persona.id === person?.id && item.campos.includes(field.dataset.listField))
-          || (person?.titular && field.dataset.listField === 'proximaCita' && ((!person.proximaCita && caducada(vigenciaAplicada(person))) || (person.proximaCita && person.proximaCita < todayISO())))
+          || (copia.deAlta !== false && person?.titular && field.dataset.listField === 'proximaCita' && !vigenciaFueraDePlazo(person) && ((!person.proximaCita && caducada(vigenciaAplicada(person))) || (person.proximaCita && person.proximaCita < todayISO())))
           || (field.dataset.listField === 'documento' && !person?.titular && !person?.menor && !String(value ?? '').trim());
         field.closest('td').classList.toggle('cell-missing', pendiente);
         field.setAttribute('aria-label', `${listLabels[field.dataset.listField]}, familia ${copia.numero}, ${person?.nombre || 'persona'}${pendiente ? ', dato pendiente' : ''}`);
         const mensaje = erroresFamilia(copia).find(error => copia.personas[error.indice]?.id === person?.id && error.campo === field.dataset.listField)?.mensaje || '';
-        const aviso = mensaje || (pendiente ? 'Dato pendiente de completar' : '');
+        const proximaAVencer = field.dataset.listField === 'vigencia' && field.closest('.family-record') && copia.deAlta !== false && vigenciaProxima(person, new Date());
+        field.closest('td').classList.toggle('cell-upcoming', Boolean(proximaAVencer));
+        const aviso = mensaje || (pendiente ? 'Dato pendiente de completar' : proximaAVencer ? 'La vigencia vence en los próximos 30 días. Prepara y actualiza la renovación.' : '');
+        const avisoFicha = field.closest('td').querySelector('[data-field-message]');
+        if (avisoFicha && !listDrafts.has(listKey(field))) { avisoFicha.textContent = aviso; avisoFicha.hidden = !aviso; }
         if (aviso) { field.title = aviso; field.closest('td').title = aviso; }
         else { field.removeAttribute('title'); field.closest('td').removeAttribute('title'); }
-        field.closest('td').classList.toggle('cell-expired', Boolean(field.dataset.listField === 'vigencia' ? caducada(value) : field.dataset.listField === 'proximaCita' && value && value < todayISO()));
+        field.closest('td').classList.toggle('cell-expired', Boolean(copia.deAlta !== false && (field.dataset.listField === 'vigencia' ? caducada(value) : field.dataset.listField === 'proximaCita' && citaVencida(person))));
       });
     });
     actualizarFiltrosRapidos();
-    const recuento = resumenDelTrimestre();
-    app.querySelector('[data-total-beneficiarios]').textContent = recuento.personas;
-    app.querySelector('[data-total-familias]').textContent = recuento.familias;
     const contadorFamilia = app.querySelector(`[data-family-member-count="${CSS.escape(copia.id)}"]`);
     const miembros = miembrosContabilizados(copia);
     if (contadorFamilia) {
       contadorFamilia.textContent = miembros;
       contadorFamilia.setAttribute('aria-label', `${miembros} miembros en la familia ${copia.numero}`);
+    }
+    const cabeceraFicha = app.querySelector(`[data-record-family="${CSS.escape(copia.id)}"]`);
+    if (cabeceraFicha) {
+      const titular = copia.personas.find(p => p.titular) ?? copia.personas[0];
+      cabeceraFicha.querySelector('[data-record-holder]').textContent = [titular?.nombre, titular?.apellidos].filter(Boolean).join(' ') || 'Titular sin nombre';
+      actualizarEstadoDerivacion(cabeceraFicha, copia);
+      cabeceraFicha.querySelector('[data-record-members]').textContent = `${miembros} ${miembros === 1 ? 'miembro' : 'miembros'}`;
     }
     listNotice(listDrafts.size ? 'Hay otras casillas pendientes de corregir o guardar.' : '');
     setSaveState(listDrafts.size ? 'Hay datos pendientes en el listado.' : 'Dato guardado en este ordenador.', listDrafts.size ? 'pending' : 'saved');
@@ -968,6 +1100,7 @@ function recuperarCelda(input) {
   input.closest('td')?.classList.remove('cell-invalid');
   input.closest('td')?.removeAttribute('title');
   input.removeAttribute('title');
+  actualizarAvisoCampo(input);
   listNotice(listDrafts.size ? 'Hay otras casillas pendientes de corregir o guardar.' : '');
   setSaveState(listDrafts.size ? 'Hay datos pendientes en el listado.' : 'Dato anterior recuperado.', listDrafts.size ? 'pending' : 'saved');
   renderDuplicateAlert();
@@ -975,7 +1108,7 @@ function recuperarCelda(input) {
 function actualizarBotonesHistorial() {
   for (const [accion, pila] of [['undoListEdit', historialCeldas.atras], ['redoListEdit', historialCeldas.adelante]]) {
     const boton = app.querySelector(`[data-action="${accion}"]`);
-    if (boton) boton.disabled = guardandoAlta || historialListado() || pila.at(-1)?.mes !== todayISO().slice(0, 7);
+    if (boton) boton.disabled = guardandoAlta || historialListado() || pila.at(-1)?.mes !== mesTrabajo;
   }
 }
 async function recuperarEdicionListado(rehacer = false) {
@@ -985,11 +1118,11 @@ async function recuperarEdicionListado(rehacer = false) {
   actualizarBotonesHistorial();
   try {
     await listSaving;
-    if (listDrafts.size) {
+    if (listDrafts.size || notasPendientes.size) {
       listNotice('Termina de corregir la casilla o pulsa Escape antes de deshacer otros cambios.');
       return;
     }
-    const operacion = historialCeldas.preparar(familias, todayISO().slice(0, 7), rehacer);
+    const operacion = historialCeldas.preparar(familias, mesTrabajo, rehacer);
     if (!operacion) return;
     document.querySelectorAll('#app input, #app select, #app textarea, [data-list-month]').forEach(campo => {
       if (!campo.disabled) { bloqueados.push(campo); campo.disabled = true; }
@@ -997,17 +1130,25 @@ async function recuperarEdicionListado(rehacer = false) {
     const tabla = document.getElementById('beneficiaryTable');
     const posicion = { top: tabla.scrollTop, left: tabla.scrollLeft };
     setSaveState(rehacer ? 'Rehaciendo el cambio…' : 'Deshaciendo el cambio…', 'saving');
-    await saveDB(operacion.familias);
+    await saveDB(operacion.familias, { conservarHistorial: true });
     historialCeldas.confirmar(operacion);
+    familiaFichaId = operacion.cambio.familiaId;
+    personaFichaId = operacion.cambio.personaId ?? null;
+    if (!familias.some(f => f.id === familiaFichaId)) fichaAbierta = false;
+    // La recuperación debe ser visible aunque la búsqueda o los filtros la ocultasen.
+    if (!fichaAbierta && (operacion.cambio.familia || operacion.cambio.miembros.length)) { familiasCoincidencia = null; busqueda = ''; numeroFamilia = ''; filtroEstado = ''; ocultarBajas = false; }
     renderListado();
     const nuevaTabla = document.getElementById('beneficiaryTable');
     nuevaTabla.scrollTop = posicion.top;
     nuevaTabla.scrollLeft = posicion.left;
     const { familiaId, personaId, campo } = operacion.cambio;
-    const campoRestaurado = app.querySelector(`[data-family-id="${CSS.escape(familiaId)}"][data-person-id="${CSS.escape(personaId)}"][data-list-field="${campo}"]`)
-      ?? app.querySelector(`[data-family-id="${CSS.escape(familiaId)}"][data-person-id="${CSS.escape(personaId)}"]`);
+    const campoRestaurado = (campo === 'observaciones' ? app.querySelector(`[data-family-notes][data-note-id="${CSS.escape(operacion.cambio.notaId ?? '')}"][data-note-field="${operacion.cambio.campoNota ?? 'valor'}"]`) ?? app.querySelector('[data-action="addFamilyNote"]') : app.querySelector(`[data-family-id="${CSS.escape(familiaId)}"][data-person-id="${CSS.escape(personaId ?? '')}"][data-list-field="${campo}"]`))
+      ?? app.querySelector(`[data-family-id="${CSS.escape(familiaId)}"][data-person-id="${CSS.escape(personaId ?? '')}"]`)
+      ?? app.querySelector(`[data-row-family="${CSS.escape(familiaId)}"] [data-action="openFamilyRecord"], [data-directory-family="${CSS.escape(familiaId)}"] .directory-open`);
     (campoRestaurado ?? nuevaTabla).focus({ preventScroll: true });
+    if (operacion.cambio.familia || operacion.cambio.miembros.length) campoRestaurado?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     setSaveState('Cambios guardados.', 'saved');
+    if (operacion.numeroRestaurado !== undefined && operacion.numeroRestaurado !== operacion.cambio.numero) listNotice(`Familia recuperada con el número ${operacion.numeroRestaurado}, porque el ${operacion.cambio.numero} ya está ocupado.`);
   } catch (error) {
     listNotice(`No se pudo ${rehacer ? 'rehacer' : 'deshacer'}: ${error.message}`);
     setSaveState('No se pudo recuperar el cambio.', 'error');
@@ -1021,10 +1162,11 @@ async function listoParaSalirListado() {
   await listSaving;
   // También guardar el campo con foco si la acción llega desde el teclado.
   for (const input of listDrafts.values()) await guardarCelda(input);
-  if (!listDrafts.size) {
+  for (const input of notasPendientes.values()) await guardarObservaciones(input);
+  if (!listDrafts.size && !notasPendientes.size) {
     return true;
   }
-  const input = listDrafts.values().next().value;
+  const input = listDrafts.values().next().value ?? notasPendientes.values().next().value;
   input.focus();
   input.reportValidity();
   return false;
@@ -1032,7 +1174,7 @@ async function listoParaSalirListado() {
 
 async function limpiarFilasVacias() {
   const next = familias.map(f => ({ ...f, personas: f.personas.filter(p => p.titular || tieneDatosBeneficiario(p) || String(p.proximaCita ?? '').trim()) }))
-    .filter(f => f.personas.some(p => tieneDatosBeneficiario(p) || ['nombre', 'apellidos', 'documento', 'nacimiento', 'derivacion', 'vigencia', 'proximaCita'].some(campo => String(p[campo] ?? '').trim())) || f.seguimiento?.versiones.some(v => v.personas.some(tieneDatosBeneficiario)));
+    .filter(f => entradasObservaciones(f).length || f.personas.some(p => tieneDatosBeneficiario(p) || ['nombre', 'apellidos', 'documento', 'nacimiento', 'derivacion', 'vigencia', 'proximaCita'].some(campo => String(p[campo] ?? '').trim())) || f.seguimiento?.versiones.some(v => v.personas.some(tieneDatosBeneficiario)));
   const eliminadas = familias.reduce((n, f) => n + f.personas.length, 0) - next.reduce((n, f) => n + f.personas.length, 0);
   if (!eliminadas) return false;
   setSaveState('Retirando filas vacías…', 'saving');
@@ -1057,44 +1199,87 @@ function sincronizarEncabezadoTabla() {
 }
 
 function renderImportar() {
-  app.innerHTML = `<section class="card import-page"><div class="page-heading"><div><p class="section-eyebrow">Trimestral</p><h2>Cargar listado desde Excel</h2><p>Actualiza las familias con un archivo .xlsx de la plantilla oficial.</p></div><button class="secondary" data-action="section" data-view="listado">Volver al listado</button></div><div class="notice import-warning"><strong>Comprueba que sea el archivo más reciente.</strong> Las familias que no aparezcan se darán de baja desde el mes actual y conservarán su histórico. Podrás confirmar antes de cargar los datos.</div><div class="excel-drop-zone" data-excel-drop><span class="drop-icon">${icon("excel")}</span><strong>Arrastra aquí tu archivo Excel</strong><span>O selecciónalo desde tu equipo.</span><button class="primary" data-action="importExcel">${icon("excel")} Seleccionar archivo Excel</button><input id="importExcel" class="hidden" type="file" accept=".xlsx" data-import-excel></div><details class="backup-help"><summary>Qué cambia al cargar y qué contiene cada Excel</summary><div class="import-help-content"><p>El archivo original se conserva. Las bajas anteriores no se reactivan al importar y los números de familias archivadas siguen reservados.</p><dl><div><dt>Excel trimestral · Listado y Resumen</dt><dd>Se genera desde Listado, admite hasta 995 beneficiarios y puede cargarse aquí para recuperar o trasladar el listado.</dd></div><div><dt>Excel mensual · Resumen mensual y Reparto</dt><dd>Se genera desde Resumen mensual para enviar las cifras del mes al almacén. No se importa como histórico de meses.</dd></div></dl></div></details>${informeImportacion()}${isTauri() ? `<details class="owner-tools"><summary>Mantenimiento de datos</summary><p>Borra de este ordenador las familias, todos los resúmenes y repartos mensuales, el historial de importación y las copias de recuperación.</p><button type="button" class="danger" data-action="resetAllData">Eliminar todos los datos de este ordenador</button></details>` : ''}</section>`;
+  app.innerHTML = `<section class="card import-page"><div class="page-heading"><div><p class="section-eyebrow">Trimestral</p><h2>Cargar Excel</h2><p>Actualiza las familias con tu listado trimestral.</p></div><button class="secondary" data-action="section" data-view="listado">Volver al listado</button></div>
+  <div class="excel-drop-zone" data-excel-drop><span class="drop-icon" aria-hidden="true">${icon("excel")}</span><strong>Elige tu listado trimestral</strong><span id="importFileHelp">Archivo .xlsx de la plantilla del listado.</span><button class="primary" data-action="importExcel" aria-describedby="importFileHelp">Seleccionar Excel</button><span>También puedes arrastrarlo aquí.</span><input id="importExcel" class="hidden" type="file" accept=".xlsx" data-import-excel></div>
+  <p class="import-reassurance">Revisarás los cambios antes de confirmar.</p>
+  <div class="notice import-warning"><strong>Usa el listado más reciente.</strong> Las familias que falten se darán de baja desde ${esc(nombreMes(mesTrabajo))}. Su historial se conserva.</div>
+  <details class="backup-help"><summary>Qué archivo usar y cómo se actualiza</summary><div class="import-help-content"><p>Usa el Excel trimestral que se descarga desde Listado. El Excel de Resumen mensual no sirve para cargar familias.</p><p>Tu archivo original no se modifica. Las bajas anteriores no se reactivan y los números de familias archivadas siguen reservados.</p></div></details>
+  ${informeImportacion()}${isTauri() ? `<details class="owner-tools"><summary>Mantenimiento de datos</summary><p>Borra de este ordenador las familias, todos los resúmenes y repartos mensuales, el historial de importación y las copias de recuperación.</p><button type="button" class="danger" data-action="resetAllData">Eliminar todos los datos de este ordenador</button></details>` : ''}</section>`;
 }
 
 function avisoCambioTrimestre() {
-  const meses = mesesTrimestre(mesListado);
-  const cierre = mesListado === meses[2];
-  const referencia = new Date(`${meses[0]}-01T12:00:00Z`);
-  referencia.setUTCMonth(referencia.getUTCMonth() + (cierre ? 3 : -3));
-  const otroMes = referencia.toISOString().slice(0, 7);
-  const anterior = cierre ? mesListado : otroMes;
-  const siguiente = cierre ? otroMes : mesListado;
-  const bajas = familias.filter(f => visibleEnTrimestre(f, anterior) && !visibleEnTrimestre(f, siguiente) && familiaEnMes(f, siguiente)?.deAlta === false);
+  const bajas = bajasTrimestreAnterior(familias, mesListado);
   if (!bajas.length) return '';
-  return `<details class="notice quarter-departures"><summary><strong>${bajas.length} familias de baja ${cierre ? 'quedarán fuera del próximo listado trimestral' : 'han quedado fuera de este listado trimestral'}</strong> · Ver familias</summary><p>Se conservan en el histórico. Puedes consultarlas con «Ver familias archivadas».</p><ul>${bajas.map(f => {
-    const version = familiaEnMes(f, anterior) ?? f;
+  return `<details class="notice quarter-departures"><summary><strong>${bajas.length} familias de baja han quedado fuera de este listado trimestral</strong> · Ver familias</summary><p>Se conservan en el histórico. Puedes consultarlas con «Ver familias archivadas».</p><ul>${bajas.map(f => {
+    const version = familiaEnMes(f, mesListado) ?? f;
     const t = version.personas.find(p => p.titular) ?? version.personas[0];
     return `<li><strong>Familia ${esc(version.numero)}</strong> · ${esc([t?.nombre, t?.apellidos].filter(Boolean).join(' ') || 'Titular sin nombre')}${t?.documento ? ` · ${esc(t.documento)}` : ''}</li>`;
   }).join('')}</ul></details>`;
 }
 
+function memorizarPosicionListado(persona = null) {
+  if (fichaAbierta) return;
+  const tabla = document.getElementById('beneficiaryTable');
+  posicionListado = { top: tabla?.scrollTop ?? 0, left: tabla?.scrollLeft ?? 0, page: window.scrollY, pendientes: app.querySelector('#pendingActions')?.open ?? false, leyenda: app.querySelector('.status-legend')?.open ?? false, persona };
+}
+function restaurarPosicionListado() {
+  if (!posicionListado) return;
+  const posicion = posicionListado;
+  const pendientes = app.querySelector('#pendingActions');
+  const leyenda = app.querySelector('.status-legend');
+  if (pendientes) pendientes.open = posicion.pendientes;
+  if (leyenda) leyenda.open = posicion.leyenda;
+  requestAnimationFrame(() => {
+    const tabla = document.getElementById('beneficiaryTable');
+    if (!tabla || vista !== 'listado' || fichaAbierta) return;
+    if (posicion.persona) (app.querySelector(`[data-directory-person="${CSS.escape(posicion.persona)}"] .directory-open`) ?? app.querySelector(`[data-row-person="${CSS.escape(posicion.persona)}"] [data-action="openFamilyRecord"]`) ?? tabla).focus({ preventScroll: true });
+    tabla.scrollTop = posicion.top;
+    tabla.scrollLeft = posicion.left;
+    window.scrollTo({ top: posicion.page, behavior: 'instant' });
+  });
+}
+async function volverAlDirectorio() {
+  await limpiarFilasVacias();
+  fichaAbierta = false;
+  render();
+  restaurarPosicionListado();
+}
+function renderFicha() {
+  const original = familias.find(f => f.id === familiaFichaId);
+  if (!original) {
+    fichaAbierta = false;
+    renderListado();
+    restaurarPosicionListado();
+    return;
+  }
+  const version = familiaEnMes(original, mesListado);
+  app.innerHTML = fichaFamilia(version ?? original, mesListado, { soloLectura: historialListado() || !version, sinHistorial: !version, personaSeleccionada: personaFichaId, logo: companyLogo, trimestre: etiquetaTrimestre() });
+  const guardado = document.getElementById('saveState');
+  const indicadorFicha = app.querySelector('[data-record-save-state]');
+  if (guardado && indicadorFicha) { indicadorFicha.textContent = guardado.textContent; indicadorFicha.title = guardado.title; indicadorFicha.dataset.status = guardado.dataset.status; }
+  aplicarZoomListado(zoomListado);
+  actualizarBotonesHistorial();
+  renderExcelNotice();
+  renderDuplicateAlert();
+}
 function renderListado() {
   listNotice('');
-  app.innerHTML = `<section class="card list-print-card" aria-label="Listado de beneficiarios"><div class="list-controls" role="region" aria-label="Herramientas del listado">
-    <div class="list-workspace-heading"><div><h2>Beneficiarios</h2><p class="list-intro">Edita las casillas; los cambios se guardan al salir.</p></div><div class="list-workspace-actions"><div class="list-workspace-action-buttons"><button class="primary" data-action="exportExcel">${icon("excel")} Generar Excel trimestral</button><button class="secondary" data-action="printListado">Imprimir</button></div><details class="status-legend"><summary>Ayuda del listado</summary><div class="help-panel"><h3>Edición y recuentos</h3><p>La derivación, el origen y la vigencia se comparten con toda la familia y se editan en la fila del titular. Busca por nombre, documento o número para ver juntos a sus miembros.</p><p>La situación De alta / De baja aparece junto al botón de dos flechas, que la cambia desde el mes de referencia. Al pasar el ratón sobre el botón puedes ver la acción y el mes. Las bajas se conservan durante su trimestre; después puedes consultarlas con «Ver familias archivadas». Las familias cargadas sin historial se registran de alta desde el mes de carga.</p><h3>Significado de los estados</h3><ul><li><span class="badge incomplete">Sin completar</span><span>Faltan datos importantes. La fila ya está guardada.</span></li><li><span class="badge ok">Correcta</span><span>Datos completos. La vigencia no vence en los próximos 60 días.</span></li><li><span class="badge warn">Próxima</span><span>La vigencia vence en los próximos 60 días.</span></li><li><span class="badge expired">Caducada</span><span>La vigencia ha vencido. El mensual mantiene un margen de 90 días, incluido el día 90. Revisa la renovación y anota la próxima cita.</span></li><li><span class="badge expired">Fuera de plazo</span><span>La cita es pasada, inválida o posterior a vigencia + 90 días. Revisa la cita; el recuento depende de la vigencia.</span></li><li><span class="badge expired">Fuera de recuento</span><span>Han pasado más de 90 días desde el vencimiento. Una cita no amplía ese plazo. La participación anterior en el trimestre se conserva.</span></li></ul><p>Si no procede de Servicios Sociales, se aplica un máximo de tres meses desde la derivación, sin ampliar una vigencia manual anterior.</p></div></details></div></div>
-    <div class="summary list-summary"><div class="stat"><strong data-total-familias>${resumenDelTrimestre().familias}</strong>Familias</div><div class="stat"><strong data-total-beneficiarios>${resumenDelTrimestre().personas}</strong>Beneficiarios</div><div class="stat"><strong>${familiasEnListado().filter(f => (f.personas.find(p => p.titular) ?? f.personas[0])?.proximaCita).length}</strong>Con próxima cita</div></div>
-    ${avisoCambioTrimestre()}<div class="list-lifecycle-tools"><span>Altas y bajas desde <strong>${esc(nombreMes(mesListado))}</strong></span><label class="list-archive-toggle"><input type="checkbox" data-show-archived ${verArchivadas ? 'checked' : ''}>Ver familias archivadas</label>${historialListado() ? '<span class="history-hint">Consulta de otro mes: los datos personales están en modo lectura.</span>' : ''}</div>
-    <div class="toolbar list-filters"><label class="family-search" for="familyNumber">N.º de familia${campoConBorrado(`<input id="familyNumber" value="${esc(numeroFamilia)}" inputmode="numeric" placeholder="Todos" data-family-search>`, numeroFamilia, "número de familia")}</label><label class="text-search" for="search">Nombre o documento${campoConBorrado(`<input value="${esc(busqueda)}" id="search" class="search" placeholder="Nombre, documento o menores" data-search>`, busqueda, "búsqueda")}</label><button class="primary list-add-family" data-action="newFamily" title="Se asignará el primer número libre: ${numeroLibre(familias)}">${icon("add")} Añadir familia</button>${familiasEliminadas.length ? `<button class="secondary list-undo-family" data-action="undoDeleteFamily" title="Deshacer el último borrado en la familia ${familiasEliminadas.at(-1).familia.numero}">${icon("restore")} Deshacer borrado</button>` : ''}</div>
-    <section class="pending-workspace" aria-label="Filtros y detalles"><div class="pending-toolbar"><div class="quick-filters" role="group" aria-label="Filtrar familias pendientes">${filtrosRapidos.map(([id]) => `<button type="button" class="secondary" data-action="quickFilter" data-quick-filter="${id}"></button>`).join('')}</div><div data-pending-overview></div><details class="pending-actions" id="pendingActions"><summary>Ver detalles <span class="pending-count">0</span></summary><div data-pending-list></div></details></div></section>
-    <div id="activeListFilters" class="active-list-filters" role="status" hidden></div>
-  </div>
+  app.dataset.listView = presentacionListado;
+  app.dataset.listScreen = fichaAbierta ? 'ficha' : 'listado';
+  if (fichaAbierta) { renderFicha(); return; }
+  const bajasAnteriores = historialListado() ? [] : bajasTrimestreAnterior(familias, mesListado);
+  app.innerHTML = `<section class="card list-print-card" aria-label="Listado de beneficiarios">${herramientasListado({ trimestre: etiquetaTrimestre(), mes: mesListado, numero: numeroLibre(familias), consulta: busqueda || (numeroFamilia ? `#${numeroFamilia.replace(/^#/, '')}` : ''), vista: presentacionListado, ocultarBajas, verArchivadas, soloLectura: historialListado(), bajasAnteriores: bajasAnteriores.length, avisoArchivadas: avisoCambioTrimestre() })}
   <div class="list-print-heading"><img src="${companyLogo}" alt="Banco de Alimentos de Tenerife"><h2 id="listPrintTitle">Listado de beneficiarios · ${etiquetaTrimestre()}</h2><p id="listPrintFilters"></p></div>
-  <div class="table-wrap" id="beneficiaryTable" tabindex="0" aria-label="Tabla de beneficiarios"><table><thead id="listHead"><tr><th>N.º</th><th>Nombre</th><th>Apellidos</th><th>Documento</th><th>Nacimiento</th><th>Edad</th><th>Derivación</th><th>Vigencia</th><th>Próxima cita</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="rows"></tbody></table></div>
-  <div class="list-bottom-bar"><p id="counter" class="list-counter" role="status"></p><div class="list-edit-history" role="group" aria-label="Historial de edición"><button type="button" class="secondary" data-action="undoListEdit" title="Deshacer edición (Ctrl+Z)" disabled>↶ Deshacer</button><button type="button" class="secondary" data-action="redoListEdit" title="Rehacer edición (Ctrl+Mayús+Z o Ctrl+Y)" disabled>↷ Rehacer</button></div><div class="list-table-navigation"><button class="secondary table-nav-button" data-action="tableStart" title="Ir al inicio de la tabla">↑ Inicio</button><button class="secondary table-nav-button" data-action="tableEnd" title="Ir al final de la tabla">↓ Final</button></div><div class="list-zoom-controls" role="group" aria-label="Zoom del listado"><button type="button" class="secondary" data-action="resetListZoom" title="Restablecer tamaño al 100 %" aria-label="Restablecer zoom al 100 %"><output id="listZoomValue">${zoomListado}%</output></button><button type="button" class="secondary" data-action="changeListZoom" data-zoom-step="-10" aria-label="Reducir zoom">−</button><input type="range" min="70" max="150" step="10" value="${zoomListado}" data-list-zoom aria-label="Zoom del listado" aria-describedby="listZoomValue"><button type="button" class="secondary" data-action="changeListZoom" data-zoom-step="10" aria-label="Aumentar zoom">+</button></div></div></section>`;
+  <div class="table-wrap" id="beneficiaryTable" tabindex="0" aria-label="Tabla de beneficiarios"><table class="list-table-design"><thead id="listHead"><tr><th class="list-actions-column">Acciones</th><th>N.º</th><th>Nombre</th><th>Apellidos</th><th>Documento</th><th>Nacimiento</th><th>Edad</th><th>Derivación</th><th>Vigencia</th><th>Próxima cita</th><th>Estado</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="list-bottom-bar"><p id="counter" class="list-counter" role="status"></p><div class="list-edit-history" role="group" aria-label="Historial de edición"><button type="button" class="secondary" data-action="undoListEdit" title="Deshacer último cambio (Ctrl+Z)" disabled>↶ Deshacer</button><button type="button" class="secondary" data-action="redoListEdit" title="Rehacer último cambio (Ctrl+Mayús+Z o Ctrl+Y)" disabled>↷ Rehacer</button></div><div class="list-table-navigation"><button class="secondary table-nav-button" data-action="tableStart" title="Ir al inicio de la tabla">↑ Inicio</button><button class="secondary table-nav-button" data-action="tableEnd" title="Ir al final de la tabla">↓ Final</button></div><div class="list-zoom-controls" role="group" aria-label="Zoom del listado"><button type="button" class="secondary" data-action="resetListZoom" title="Restablecer tamaño al 100 %" aria-label="Restablecer zoom al 100 %"><output id="listZoomValue">${zoomListado}%</output></button><button type="button" class="secondary" data-action="changeListZoom" data-zoom-step="-10" aria-label="Reducir zoom">−</button><input type="range" min="70" max="150" step="10" value="${zoomListado}" data-list-zoom aria-label="Zoom del listado" aria-describedby="listZoomValue"><button type="button" class="secondary" data-action="changeListZoom" data-zoom-step="10" aria-label="Aumentar zoom">+</button></div></div></section>`;
   aplicarZoomListado(zoomListado);
+  app.querySelector('.list-intro').textContent = presentacionListado === 'ficha'
+    ? 'Cada fila muestra al titular de una familia. Puedes buscar por cualquier miembro y abrir su ficha.'
+    : 'Edita las casillas; los cambios se guardan al salir.';
   actualizarBotonesHistorial();
   filterTable();
   renderPendingActions();
-  if (historialListado()) app.querySelectorAll('[data-list-field], [data-list-origin], [data-list-minor], [data-action="newFamily"], [data-action="addFamilyPerson"], [data-action="deleteFamily"], [data-action="deleteMember"]').forEach(el => el.disabled = true);
+  if (historialListado()) app.querySelectorAll('[data-list-field], [data-list-origin], [data-list-minor], [data-action="newFamily"], [data-action="addFamilyPerson"], [data-action="deleteFamily"], [data-action="deleteMember"], [data-action="changeListedFamily"]').forEach(el => el.disabled = true);
   renderExcelNotice();
   sincronizarEncabezadoTabla();
   renderDuplicateAlert();
@@ -1105,6 +1290,7 @@ function estadoListado(f) {
 }
 function coincideBusquedaPersona(persona, consulta) {
   if (!consulta) return true;
+  consulta = consulta.trim().toLowerCase();
   const texto = `${persona.nombre ?? ''} ${persona.apellidos ?? ''} ${persona.documento ?? ''}`.toLowerCase();
   if (texto.includes(consulta)) return true;
   if (consulta !== 'menor' && consulta !== 'menores') return false;
@@ -1112,28 +1298,42 @@ function coincideBusquedaPersona(persona, consulta) {
   return anos !== '' ? anos < 18 : Boolean(persona.menor);
 }
 
-function coincideEstado(f) {
+function coincideEstado(f, idsRevision = null) {
+  if (['pending', 'duplicates'].includes(filtroEstado)) return (idsRevision ?? familiasPorRevisarListado(filtroEstado)).has(f.id);
   return coincideFiltro(f, filtroEstado);
 }
+function actualizarModoBajas() {
+  const boton = app.querySelector('.list-visibility-mode');
+  if (!boton) return;
+  boton.setAttribute('aria-pressed', String(ocultarBajas));
+  boton.innerHTML = `${icon(ocultarBajas ? 'eyeOff' : 'eye')}<span>${ocultarBajas ? 'Bajas ocultas' : 'Ocultar familias de baja'}</span>${ocultarBajas ? '<span class="visibility-mode-state">Activo</span>' : ''}`;
+  boton.title = `${ocultarBajas ? 'Mostrar de nuevo las familias de baja.' : 'Ocultar las familias de baja mientras este modo esté activo.'} El Excel trimestral conserva las bajas.`;
+}
+function listadoVacio(hayFiltros) {
+  const titulo = !familias.length ? 'Empieza por tu primera familia' : hayFiltros ? 'No hay coincidencias' : 'No hay familias visibles';
+  const mensaje = !familias.length ? 'Añade una familia o carga tu listado desde un Excel de la plantilla.'
+    : hayFiltros ? `Prueba otra búsqueda o quita los filtros.${ocultarBajas ? ' El modo de ocultar bajas sigue activo.' : ''}`
+    : ocultarBajas ? 'El modo de ocultar bajas está activo. Puedes desactivarlo para consultar las familias de baja.'
+    : 'Selecciona otro periodo o consulta las familias archivadas.';
+  return `<div class="empty-state"><strong>${titulo}</strong><p>${mensaje}</p><div class="actions">${!familias.length ? `<button type="button" class="primary" data-action="newFamily" ${historialListado() ? 'disabled' : ''}>Añadir familia</button><button type="button" class="secondary" data-action="section" data-view="importar">Cargar Excel</button>` : `${hayFiltros ? '<button type="button" class="secondary" data-action="clearListFilters">Quitar filtros</button>' : ''}${ocultarBajas ? '<button type="button" class="secondary" data-action="toggleInactiveMode">Mostrar familias de baja</button>' : ''}`}</div></div>`;
+}
 function filterTable() {
+  actualizarModoBajas();
   actualizarFiltrosRapidos();
-  const q = (document.getElementById("search")?.value || "").toLowerCase().trim();
-  busqueda = q;
-  numeroFamilia = document.getElementById("familyNumber")?.value.trim() || "";
-  const filtrosActivos = app.querySelector('#activeListFilters');
-  const estadoElegido = filtrosRapidos.find(([id]) => id === filtroEstado)?.[1] ?? filtroEstado;
-  const etiquetas = [familiasCoincidencia && 'Familias seleccionadas', numeroFamilia && `Familia n.º ${numeroFamilia}`, busqueda && `Búsqueda: ${busqueda}`, filtroEstado && `Estado: ${estadoElegido}`].filter(Boolean);
+  busqueda = (document.getElementById("search")?.value || "").trim();
+  const consulta = analizarBusquedaListado(busqueda);
+  const q = consulta.texto.toLowerCase();
+  numeroFamilia = consulta.numero;
+  const hayFiltros = Boolean(ocultarBajas || verArchivadas || familiasCoincidencia || numeroFamilia || busqueda || filtroEstado);
   app.querySelector('.family-search')?.classList.toggle('filter-active', Boolean(numeroFamilia));
   app.querySelector('.text-search')?.classList.toggle('filter-active', Boolean(busqueda));
-  if (filtrosActivos) {
-    filtrosActivos.hidden = etiquetas.length === 0;
-    filtrosActivos.innerHTML = `<span><strong>Listado filtrado:</strong> ${etiquetas.map(esc).join(' · ')}</span><button type="button" class="primary show-all-families" data-action="clearListFilters" title="Quitar todos los filtros y búsquedas">Ver todas las familias</button>`;
-  }
+  app.querySelector('.list-show-all')?.setAttribute('aria-pressed', String(!hayFiltros));
 
   if (modoListado === 'personas') {
     const listado = familiasEnListado();
+    const idsRevision = ['pending', 'duplicates'].includes(filtroEstado) ? familiasPorRevisarListado(filtroEstado, listado) : null;
     const all = listado.flatMap(f => f.personas.map(p => ({ f, p })));
-    const grupos = ordenarListado(listado.filter(f => (!familiasCoincidencia || familiasCoincidencia.has(f.id)) && coincideEstado(f) && coincideNumeroFamilia(f.numero, numeroFamilia) && (!q || f.personas.some(p => coincideBusquedaPersona(p, q)))), (f, col) => {
+    const grupos = ordenarListado(listado.filter(f => (!ocultarBajas || f.deAlta !== false) && (!familiasCoincidencia || familiasCoincidencia.has(f.id)) && coincideEstado(f, idsRevision) && coincideNumeroFamilia(f.numero, numeroFamilia) && (!q || f.personas.some(p => coincideBusquedaPersona(p, q)))), (f, col) => {
       const titular = f.personas.find(p => p.titular) ?? f.personas[0];
       if (col === 'numero') return f.numero;
       if (col === 'miembros') return miembrosContabilizados(f);
@@ -1144,19 +1344,42 @@ function filterTable() {
       if (col === 'estado') return estadoListado(f)[1];
       return titular?.[col];
     });
+    if (presentacionListado === 'ficha') {
+      const contenedor = document.getElementById('beneficiaryTable');
+      contenedor.classList.add('person-directory-wrap');
+      contenedor.setAttribute('aria-label', 'Listado de familias por titular de la derivación. Abre una familia para consultar sus miembros.');
+      contenedor.innerHTML = grupos.length ? directorioPersonas(grupos, mesListado, { coincide: p => Boolean(q && coincideBusquedaPersona(p, q)), orden: ordenListado[modoListado] })
+        : listadoVacio(hayFiltros);
+      document.getElementById('counter').textContent = `Mostrando ${grupos.length} de ${listado.length} familias visibles · ${grupos.reduce((n, f) => n + f.personas.length, 0)} personas en los resultados`;
+      actualizarMarcasDuplicadas();
+      return;
+    }
     const list = grupos.flatMap((f, grupo) => [...f.personas].sort((a, b) => Number(Boolean(b.titular)) - Number(Boolean(a.titular))).map(p => ({ f, p, grupo })));
-    document.getElementById('listHead').innerHTML = encabezadosListado([['numero', 'Familia'], ['miembros', 'Miembros'], ['alta', 'Situación'], ['nombre', 'Nombre'], ['apellidos', 'Apellidos'], ['documento', 'Documento'], ['nacimiento', 'Nacimiento'], ['edad', 'Edad'], ['derivacion', 'Derivación'], ['serviciosSociales', 'Servicios sociales'], ['vigencia', 'Vigencia'], ['proximaCita', 'Próxima cita'], ['estado', 'Estado de vigencia']]);
+    document.getElementById('listHead').innerHTML = encabezadosListado([['numero', 'Familia'], ['miembros', 'Miembros'], ['acciones', 'Acciones'], ['nombre', 'Nombre'], ['apellidos', 'Apellidos'], ['documento', 'Documento'], ['nacimiento', 'Nacimiento'], ['edad', 'Edad'], ['derivacion', 'Derivación'], ['serviciosSociales', 'Servicios sociales'], ['vigencia', 'Vigencia'], ['proximaCita', 'Próxima cita'], ['estado', 'Estado']]);
     document.getElementById('rows').innerHTML = list.map(({ f, p, grupo }, index) => {
       const primero = index === 0 || list[index - 1].f.id !== f.id;
       const ultimo = index === list.length - 1 || list[index + 1].f.id !== f.id;
       const pendientes = datosPendientesFamilia(f).find(item => item.persona.id === p.id)?.campos ?? [];
-      const celda = campo => listCell(f, p, campo, pendientes);
-      const errorMiembro = !p.titular && pendientes.length > 0;
-      const [cl, tx] = p.titular ? estadoListado(f) : errorMiembro ? ['incomplete', 'Sin completar'] : ['', ''];
+      const sinHistorial = mesListado < (f.seguimiento?.inicio ?? mesListado);
+      const situacion = sinHistorial ? 'desconocida' : f.deAlta === false ? 'baja' : 'alta';
+      const cambiarSituacion = sinHistorial
+        ? '<span class="table-validity-unknown">Sin historial</span>'
+        : `<button type="button" class="secondary family-active-button" data-action="changeListedFamily" data-id="${esc(f.id)}" data-next-active="${f.deAlta === false}" aria-label="${f.deAlta === false ? 'Dar de alta' : 'Dar de baja'} a la familia ${f.numero} desde ${esc(nombreMes(mesListado))}" title="${f.deAlta === false ? 'Dar de alta' : 'Dar de baja'} desde ${esc(nombreMes(mesListado))}">${icon('switch')}</button>`;
+      const celda = campo => listCell(f, p, campo, pendientes, {
+        accionesVigencia: campo === 'vigencia' && p.titular
+          ? `<div class="table-validity-actions" data-family-status="${situacion}">${cambiarSituacion}</div>` : '',
+      });
+      const [cl, tx] = p.titular ? estadoListado(f) : ['', ''];
       const match = q && coincideBusquedaPersona(p, q);
-      return `<tr data-row-family="${esc(f.id)}" data-row-person="${esc(p.id)}" class="family-group ${grupo % 2 ? 'group-tinted' : ''} ${primero ? 'family-start' : ''} ${ultimo ? 'family-end' : ''} ${p.titular ? 'titular-row' : ''} ${match ? 'search-match' : ''}">${primero ? `<td class="family-group-number ${f.personas.length === 1 ? 'family-single' : ''}" rowspan="${f.personas.length}"><div class="family-cell-layout"><div class="family-cell-info"><span class="family-number">#${f.numero}</span></div><div class="family-cell-actions" role="group" aria-label="Acciones de la familia ${f.numero}"><button type="button" class="secondary family-add-member" data-action="addFamilyPerson" data-id="${esc(f.id)}" aria-label="Añadir miembro a la familia ${f.numero}" title="Añadir miembro a la familia ${f.numero}">${icon('personAdd')}</button><button type="button" class="secondary family-delete-cross" data-action="deleteFamily" data-id="${esc(f.id)}" title="Borrar familia ${f.numero}" aria-label="Borrar familia ${f.numero}">${icon('trash')}</button></div></div></td><td class="family-group-members" rowspan="${f.personas.length}"><span data-family-member-count="${esc(f.id)}" aria-label="${miembrosContabilizados(f)} miembros en la familia ${f.numero}">${miembrosContabilizados(f)}</span></td><td class="family-active-cell" data-family-status="${mesListado < (f.seguimiento?.inicio ?? mesListado) ? 'desconocida' : f.deAlta === false ? 'baja' : 'alta'}" rowspan="${f.personas.length}"><div class="family-active-layout"><span class="family-active-label">${mesListado < (f.seguimiento?.inicio ?? mesListado) ? 'Sin historial' : f.deAlta === false ? 'De baja' : 'De alta'}</span>${mesListado < (f.seguimiento?.inicio ?? mesListado) ? '' : `<button type="button" class="secondary family-active-button" data-action="changeListedFamily" data-id="${esc(f.id)}" data-next-active="${f.deAlta === false}" aria-label="${f.deAlta === false ? 'Dar de alta' : 'Dar de baja'} a la familia ${f.numero} desde ${esc(nombreMes(mesListado))}" title="${f.deAlta === false ? 'Dar de alta' : 'Dar de baja'} desde ${esc(nombreMes(mesListado))}">${icon('switch')}</button>`}</div></td>` : ''}${celda('nombre')}${celda('apellidos')}${celda('documento')}${celda('nacimiento')}<td class="age-cell">${edad(p.nacimiento) === '' ? '—' : edad(p.nacimiento)}</td>${celda('derivacion')}${celdaOrigen(f, p)}${celda('vigencia')}${celda('proximaCita')}<td data-person-status>${tx ? `<span class="badge ${cl}" title="${esc(p.titular ? descripcionEstado(f) : 'Completa los datos resaltados de esta persona.')}">${tx}</span>` : ''}</td><td class="list-actions-column">${!p.titular ? `<button class="danger" data-action="deleteMember" data-id="${esc(f.id)}" data-person-id="${esc(p.id)}" aria-label="Borrar miembro de la familia ${f.numero}" title="Borrar esta persona">${icon("trash")}</button>` : ''}</td></tr>`;
-    }).join('') || `<tr><td colspan="14" class="empty"><div class="empty-state"><strong>${!familias.length ? 'Empieza por tu primera familia' : etiquetas.length ? 'No hay coincidencias' : 'No hay familias en este periodo'}</strong><p>${!familias.length ? 'Añade una familia o carga tu listado desde un Excel de la plantilla.' : etiquetas.length ? 'Prueba otra búsqueda o quita los filtros para recuperar el listado.' : 'Selecciona otro mes de referencia o consulta las familias archivadas.'}</p><div class="actions">${!familias.length ? '<button class="primary" data-action="newFamily">Añadir familia</button><button class="secondary" data-action="section" data-view="importar">Cargar Excel</button>' : etiquetas.length ? '<button class="secondary" data-action="clearListFilters">Quitar filtros</button>' : ''}</div></div></td></tr>`;
-    if (historialListado()) app.querySelectorAll('[data-list-field], [data-list-origin], [data-list-minor], [data-action="addFamilyPerson"], [data-action="deleteFamily"], [data-action="deleteMember"]').forEach(el => el.disabled = true);
+      const acciones = primero
+        ? `<button type="button" class="secondary family-more-actions" data-action="openFamilyActions" data-id="${esc(f.id)}" title="Más acciones de la familia ${f.numero}" aria-label="Más acciones de la familia ${f.numero}">${icon('more')}</button>`
+        : '';
+      const eliminar = !p.titular
+        ? `<button type="button" class="danger" data-action="deleteMember" data-id="${esc(f.id)}" data-person-id="${esc(p.id)}" aria-label="Borrar miembro de la familia ${f.numero}" title="Borrar esta persona">${icon('trash')}</button>`
+        : '';
+      return `<tr data-row-family="${esc(f.id)}" data-row-person="${esc(p.id)}" class="family-group ${grupo % 2 ? 'group-tinted' : ''} ${primero ? 'family-start' : ''} ${ultimo ? 'family-end' : ''} ${p.titular ? 'titular-row' : ''} ${match ? 'search-match' : ''}">${primero ? `<td class="family-group-number ${f.personas.length === 1 ? 'family-single' : ''}" rowspan="${f.personas.length}"><div class="family-cell-layout"><div class="family-cell-info"><span class="family-number">#${f.numero}</span>${botonFichaFamilia(f, p)}</div></div></td><td class="family-group-members" rowspan="${f.personas.length}"><span data-family-member-count="${esc(f.id)}" aria-label="${miembrosContabilizados(f)} miembros en la familia ${f.numero}">${miembrosContabilizados(f)}</span></td>` : ''}<td class="list-actions-column"><div class="list-row-actions" role="group" aria-label="Acciones de ${p.titular ? 'la persona titular' : 'este miembro'} de la familia ${f.numero}">${acciones}${eliminar}</div></td>${celda('nombre')}${celda('apellidos')}${celda('documento')}${celda('nacimiento')}<td class="age-cell">${edad(p.nacimiento) === '' ? '—' : edad(p.nacimiento)}</td>${celda('derivacion')}${celdaOrigen(f, p)}${celda('vigencia')}${celda('proximaCita')}<td data-person-status>${tx ? `<span class="badge ${cl}" title="${esc(p.titular || f.deAlta === false ? descripcionEstado(f) : 'Completa los datos resaltados de esta persona.')}">${tx}</span>` : ''}</td></tr>`;
+    }).join('') || `<tr><td colspan="13" class="empty">${listadoVacio(hayFiltros)}</td></tr>`;
+    if (historialListado()) app.querySelectorAll('[data-list-field], [data-list-origin], [data-list-minor], [data-action="addFamilyPerson"], [data-action="deleteFamily"], [data-action="deleteMember"], [data-action="changeListedFamily"]').forEach(el => el.disabled = true);
     actualizarMarcasDuplicadas();
     document.getElementById('counter').textContent = `Mostrando ${grupos.length} de ${listado.length} familias visibles · ${list.length} de ${all.length} personas`;
     return;
@@ -1165,6 +1388,7 @@ function filterTable() {
 }
 async function iniciarAlta(familiaId = null, cantidadMiembros = 1) {
   if (guardandoAlta) return;
+  if (!fichaAbierta && presentacionListado === 'ficha') memorizarPosicionListado();
   const tablaAnterior = document.getElementById('beneficiaryTable');
   const botonAnterior = familiaId ? [...app.querySelectorAll('[data-action="addFamilyPerson"]')].find(button => button.dataset.id === familiaId) : null;
   const filaAnterior = botonAnterior?.closest('[data-row-family]');
@@ -1175,6 +1399,7 @@ async function iniciarAlta(familiaId = null, cantidadMiembros = 1) {
   try {
     const f = familiaId ? familias.find(f => f.id === familiaId) : familia(numeroLibre(familias));
     if (!f) throw new Error('No se encontró la familia.');
+    const anterior = familiaId ? structuredClone(f) : null;
     const nueva = familiaId ? persona() : f.personas[0];
     let next = incorporarAlta(familias, { id: f.id, familiaId, persona: nueva }, new Date(), { permitirIncompletos: true });
     if (!familiaId) {
@@ -1183,14 +1408,18 @@ async function iniciarAlta(familiaId = null, cantidadMiembros = 1) {
       }
     }
     setSaveState('Creando la fila…', 'saving');
-    await saveDB(next);
+    await saveDB(next, { conservarHistorial: true });
     familias = next;
+    historialCeldas.registrar(anterior, next.find(family => family.id === f.id), { mes: mesTrabajo, personaId: nueva.id });
+    familiaFichaId = f.id;
+    personaFichaId = nueva.id;
+    if (presentacionListado === 'ficha') fichaAbierta = true;
     if (!familiaId) { familiasCoincidencia = null; busqueda = ''; numeroFamilia = ''; filtroEstado = ''; }
     else if (!coincideEstado(next.find(family => family.id === familiaId))) filtroEstado = '';
     modoListado = 'personas'; vista = 'listado';
-    setSaveState('Fila creada y guardada. Completa sus datos directamente en la tabla.', 'saved');
+    setSaveState(presentacionListado === 'ficha' ? 'Persona creada y guardada. Completa sus datos en la ficha.' : 'Fila creada y guardada. Completa sus datos directamente en la tabla.', 'saved');
     render();
-    if (posicion) {
+    if (posicion && !fichaAbierta) {
       app.querySelector('#pendingActions').open = posicion.pendientes;
       app.querySelector('.status-legend').open = posicion.leyenda;
     }
@@ -1209,7 +1438,7 @@ async function iniciarAlta(familiaId = null, cantidadMiembros = 1) {
     requestAnimationFrame(() => {
       mantenerPosicion();
       const input = [...app.querySelectorAll('[data-list-field="nombre"]')].find(field => field.dataset.personId === nueva.id);
-      if (posicion) {
+      if (posicion && !fichaAbierta) {
         return;
       }
       input?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -1222,6 +1451,7 @@ async function iniciarAlta(familiaId = null, cantidadMiembros = 1) {
     guardandoAlta = false;
     app.querySelectorAll('[data-action="newFamily"], [data-action="addFamilyPerson"]').forEach(button => button.disabled = false);
     app.querySelectorAll('[data-list-field]').forEach(input => input.disabled = false);
+    actualizarBotonesHistorial();
   }
 }
 async function newFamily() {
@@ -1253,12 +1483,81 @@ async function back(target) {
   vista = "listado";
   render();
 }
+function revisarLimpiezaTrimestral() {
+  if (historialListado()) return;
+  const mes = mesListado;
+  const originales = { ...mensuales, [mensual.mes]: structuredClone(mensual) };
+  const plan = prepararLimpiezaTrimestral(familias, originales, mes);
+  if (!plan.bajas.length) return;
+  const focoAnterior = document.activeElement;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'quarter-cleanup-dialog';
+  dialog.setAttribute('aria-labelledby', 'quarterCleanupTitle');
+  dialog.innerHTML = `<h2 id="quarterCleanupTitle">Eliminar bajas del trimestre anterior</h2><p>Revisa las <strong>${plan.bajas.length} familias</strong> que se eliminarán. Siguen de baja y ya no pertenecen al trimestre actual.</p><ul class="quarter-cleanup-families">${plan.bajas.map(f => {
+    const version = familiaEnMes(f, mes) ?? f;
+    const t = version.personas.find(p => p.titular) ?? version.personas[0];
+    return `<li><strong>Familia ${f.numero}</strong> · ${esc([t?.nombre, t?.apellidos].filter(Boolean).join(' ') || 'Titular sin nombre')}</li>`;
+  }).join('')}</ul><p class="notice">Se borrarán sus fichas y su histórico familiar, incluida su participación en los resúmenes trimestrales. Sus números quedarán libres. Esta acción no se puede deshacer desde el listado.</p>${plan.mesesConservados.length ? `<p>Las cifras de ${plan.mesesConservados.length} resúmenes mensuales se conservarán como <strong>recuento manual</strong>: ${plan.mesesConservados.map(m => esc(nombreMes(m))).join(', ')}.</p>` : ''}<p role="status" class="quarter-cleanup-status"></p><div class="actions"><button type="button" class="secondary" data-cleanup-cancel>Cancelar</button><button type="button" class="danger" data-cleanup-confirm>Eliminar ${plan.bajas.length} familias</button></div>`;
+  const cancelar = dialog.querySelector('[data-cleanup-cancel]');
+  const confirmar = dialog.querySelector('[data-cleanup-confirm]');
+  const status = dialog.querySelector('[role="status"]');
+  let eliminando = false;
+  cancelar.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', event => { if (eliminando) event.preventDefault(); });
+  confirmar.addEventListener('click', async () => {
+    if (eliminando || guardandoAlta) return;
+    // No aplicar una revisión que haya quedado desactualizada.
+    const ids = new Set(plan.bajas.map(f => f.id));
+    const vigentes = bajasTrimestreAnterior(familias, mes);
+    if (mesListado !== mes || historialListado() || vigentes.length !== ids.size || vigentes.some(f => !ids.has(f.id))) {
+      status.textContent = 'El listado ha cambiado. Cierra esta revisión y vuelve a abrirla.';
+      confirmar.disabled = true;
+      return;
+    }
+    eliminando = guardandoAlta = true;
+    cancelar.disabled = confirmar.disabled = true;
+    status.textContent = 'Eliminando familias…';
+    try {
+      // Guardar primero los resúmenes conservados; si falla, no borrar fichas.
+      if (plan.mesesConservados.length) await saveMensuales(plan.mensuales);
+      try { await guardarListadoDB(plan.familias); }
+      catch (error) {
+        if (plan.mesesConservados.length) {
+          try { await saveMensuales(originales); }
+          catch { throw new Error(`No se eliminaron las familias, pero algunos resúmenes pueden haber quedado en recuento manual. ${error.message}`); }
+        }
+        throw error;
+      }
+      familias = plan.familias;
+      mensuales = plan.mensuales;
+      mensual = mensuales[mensual.mes] ?? mensual;
+      reparto = mensual.reparto;
+      historialCeldas.limpiar();
+      familiasCoincidencia = null;
+      busqueda = ''; numeroFamilia = ''; filtroEstado = '';
+      dialog.close();
+      renderListado();
+      setSaveState(`${plan.bajas.length} familias de baja eliminadas.`, 'saved');
+    } catch (error) {
+      status.textContent = `No se pudo completar la eliminación. ${error.message}`;
+      cancelar.disabled = confirmar.disabled = false;
+    } finally { eliminando = guardandoAlta = false; }
+  });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (focoAnterior?.isConnected) focoAnterior.focus({ preventScroll: true });
+  }, { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+  cancelar.focus();
+}
+
 async function borrarFamiliaListado(id) {
   const eliminada = familias.find(f => f.id === id);
   if (!eliminada) return;
   const titular = eliminada.personas.find(p => p.titular) ?? eliminada.personas[0];
   const nombreTitular = [titular?.nombre, titular?.apellidos].filter(Boolean).join(' ').trim() || 'Titular sin nombre';
-  const mensaje = `¿Quieres borrar la familia nº ${eliminada.numero}, cuyo titular es ${nombreTitular}?\n\nSe eliminarán todos sus miembros. Podrás recuperarla con «Deshacer borrado».`;
+  const mensaje = `¿Quieres borrar la familia nº ${eliminada.numero}, cuyo titular es ${nombreTitular}?\n\nSe eliminarán todos sus miembros. Podrás recuperarla con «Deshacer».`;
   const confirmado = isTauri()
     ? await ask(mensaje, { title: 'Borrar familia', kind: 'warning', okLabel: 'Borrar familia', cancelLabel: 'Cancelar' })
     : window.confirm(mensaje);
@@ -1268,12 +1567,16 @@ async function borrarFamiliaListado(id) {
   const pageTop = window.scrollY;
   const next = familias.filter(f => f.id !== id);
   setSaveState('Guardando el listado…', 'saving');
-  await saveDB(next);
+  const indiceFamilia = familias.findIndex(f => f.id === id);
+  await saveDB(next, { conservarHistorial: true });
   familias = next;
-  familiasEliminadas.push({ tipo: 'familia', familia: structuredClone(eliminada) });
+  historialCeldas.registrar(eliminada, null, { mes: mesTrabajo, indiceFamilia });
   if (filtroEstado === 'incomplete' && cuentaFiltro('incomplete') === 0) filtroEstado = '';
-  setSaveState(`Familia ${eliminada.numero} borrada. Puedes recuperarla desde la barra del listado.`, 'saved');
+  setSaveState(`Familia ${eliminada.numero} borrada. Puedes recuperarla con Deshacer.`, 'saved');
+  const desdeFicha = fichaAbierta;
+  if (desdeFicha) fichaAbierta = false;
   renderListado();
+  if (desdeFicha) { restaurarPosicionListado(); return; }
   requestAnimationFrame(() => {
     const nuevaTabla = document.getElementById('beneficiaryTable');
     if (nuevaTabla) nuevaTabla.scrollTop = Math.min(tableTop, nuevaTabla.scrollHeight - nuevaTabla.clientHeight);
@@ -1289,36 +1592,17 @@ async function borrarMiembroListado(familiaId, personaId) {
   const copia = eliminarMiembro(f, personaId);
   const next = familias.map(item => item.id === copia.id ? copia : item);
   setSaveState('Guardando el listado…', 'saving');
-  await saveDB(next);
+  await saveDB(next, { conservarHistorial: true });
   familias = next;
-  familiasEliminadas.push({ tipo: 'persona', familia: structuredClone(f), persona: structuredClone(p), indice: f.personas.findIndex(item => item.id === personaId) });
+  historialCeldas.registrar(f, copia, { mes: mesTrabajo, personaId });
   // No ocultar la familia si el único resultado de la búsqueda era la persona borrada.
-  if (busqueda && !copia.personas.some(item => coincideBusquedaPersona(item, busqueda))) busqueda = '';
+  if (!fichaAbierta && busqueda && !copia.personas.some(item => coincideBusquedaPersona(item, busqueda))) busqueda = '';
   // Mantener el filtro mientras haya familias que todavía necesiten revisión.
-  if (filtroEstado && !familias.some(family => coincideEstado(family))) filtroEstado = '';
-  setSaveState('Persona borrada. Puedes recuperarla con Deshacer borrado.', 'saved');
+  if (!fichaAbierta && filtroEstado && !familias.some(family => coincideEstado(family))) filtroEstado = '';
+  setSaveState('Persona borrada. Puedes recuperarla con Deshacer.', 'saved');
   render();
   const nuevaTabla = document.getElementById('beneficiaryTable');
   if (nuevaTabla) { nuevaTabla.scrollTop = top; nuevaTabla.scrollLeft = left; }
-}
-async function recuperarFamilia() {
-  const ultima = familiasEliminadas.at(-1);
-  if (!ultima) return;
-  const recuperada = structuredClone(ultima.familia);
-  if (ultima.tipo !== 'persona') recuperada.numero = numeroParaRestaurar(familias, recuperada.numero);
-  const next = ultima.tipo === 'persona'
-    ? familias.map(f => f.id === ultima.familia.id ? restaurarMiembro(f, ultima.persona, ultima.indice) : f)
-    : [...familias, recuperada].sort((a, b) => a.numero - b.numero);
-  setSaveState('Recuperando la familia…', 'saving');
-  await saveDB(next);
-  familias = next;
-  familiasEliminadas.pop();
-  const renumerada = ultima.tipo !== 'persona' && Number(recuperada.numero) !== Number(ultima.familia.numero);
-  const mensaje = renumerada ? `Familia recuperada con el número ${recuperada.numero}, porque el ${ultima.familia.numero} ya está ocupado.` : `Familia ${recuperada.numero} recuperada.`;
-  setSaveState(ultima.tipo === 'persona' ? `Persona recuperada en la familia ${ultima.familia.numero}.` : mensaje, 'saved');
-  renderListado();
-  if (renumerada) listNotice(mensaje);
-  requestAnimationFrame(() => app.querySelector(`[data-row-family="${CSS.escape(ultima.familia.id)}"]`)?.scrollIntoView({ block: 'nearest' }));
 }
 
 async function addPerson() {
@@ -1336,6 +1620,13 @@ async function removePerson(i) { if (editando.personas.length === 1) { alert("Un
 async function updateTitular(index, checked) {
   if (!checked) {
     app.querySelector(`[data-titular][data-index="${index}"]`).checked = true;
+    return;
+  }
+  const candidata = editando.personas[index];
+  const anos = edad(candidata.nacimiento);
+  if (candidata.menor || (typeof anos === 'number' && anos < 18)) {
+    renderFormulario();
+    alert('La persona titular debe tener 18 años o más. Elige una persona adulta de la familia.');
     return;
   }
   editando.personas.forEach((person, personIndex) => person.titular = personIndex === index);
@@ -1397,7 +1688,7 @@ function renderFormulario() {
  <div class="notice" id="formValidation" role="status" hidden></div>
  <div class="card">${f.personas.map((p, i) => `
  <div class="person" data-person="${i}"><div class="person-head"><div><h3>${p.titular ? "Titular" : `Miembro ${i + 1}`}</h3><label class="titular-toggle"><input type="checkbox" data-titular data-index="${i}" ${p.titular ? "checked" : ""}> Es titular</label></div><button class="danger" data-action="removePerson" data-index="${i}">${icon("trash")} Eliminar persona</button></div>
- ${!p.titular ? `<label class="titular-toggle"><input type="checkbox" data-menor data-index="${i}" ${p.menor ? "checked" : ""}> Menor de edad (nombre, documento y nacimiento opcionales)</label><p data-adult-note ${p.menor ? 'hidden' : ''}>Nombre, apellidos, documento y fecha de nacimiento del adulto son obligatorios.</p>` : '<p>Nombre, apellidos, documento y fecha de nacimiento del titular son obligatorios.</p>'}
+ ${!p.titular ? `<label class="titular-toggle"><input type="checkbox" data-menor data-index="${i}" ${p.menor ? "checked" : ""}> Menor de edad (nombre y documento opcionales; nacimiento obligatorio)</label><p data-adult-note ${p.menor ? 'hidden' : ''}>Nombre, apellidos, documento y fecha de nacimiento del adulto son obligatorios.</p>` : '<p>La persona titular debe tener 18 años o más. Su nombre, apellidos, documento y fecha de nacimiento son obligatorios.</p>'}
  <div class="grid">
  <div><label>Nombre</label><input value="${esc(p.nombre)}" data-field="nombre" data-index="${i}" ${(p.titular || !p.menor) ? 'required pattern=".*\\S.*"' : ""}></div>
  <div><label>Apellidos</label><input value="${esc(p.apellidos)}" data-field="apellidos" data-index="${i}" ${(p.titular || !p.menor) ? 'required pattern=".*\\S.*"' : ""}></div>
@@ -1420,6 +1711,7 @@ async function importExcelFile(event) {
   finally { event.target.value = ""; }
 }
 async function importarArchivoExcel(file) {
+  if (historialListado()) { alert('Activa «Trabajar en este trimestre» antes de cargar un Excel.'); return; }
   if (!file || importandoExcel) return;
   importandoExcel = true;
   try {
@@ -1429,15 +1721,14 @@ async function importarArchivoExcel(file) {
     const detail = issues.length
       ? `\n\nSe omitirán ${issues.length} fila${issues.length === 1 ? "" : "s"}:\n${issues.slice(0, 12).map(issue => `• Fila ${issue.row}: ${issue.reason}`).join("\n")}${issues.length > 12 ? `\n• Y ${issues.length - 12} más.` : ""}`
       : "";
-    if (!await confirm(`Se han encontrado ${imported.length} familias y ${count} beneficiarios válidos.${detail}\n\nSe actualizará el listado. Las familias ausentes quedarán de baja desde el mes actual, conservando el histórico; las bajas anteriores no se reactivarán. ¿Continuar?`)) return;
+    if (!await confirm(`Se han encontrado ${imported.length} familias y ${count} beneficiarios válidos.${detail}\n\nSe actualizará el listado. Las familias ausentes quedarán de baja desde ${nombreMes(mesTrabajo)}, conservando el histórico; las bajas anteriores no se reactivarán. ¿Continuar?`)) return;
     normalizeTitulares(imported);
     setSaveState("Importando Excel y guardando…", "saving");
-    const incorporadas = incorporarImportacion(familias, imported, todayISO().slice(0, 7));
+    const incorporadas = incorporarImportacion(familias, imported, mesTrabajo);
     await saveDB(incorporadas);
     familias = incorporadas;
     historialCeldas.limpiar();
     familiasCoincidencia = null;
-    familiasEliminadas = [];
     ultimoInforme = { archivo: file.name, fecha: new Date().toISOString(), familias: imported.length, personas: count, issues, warnings: imported.warnings ?? [] };
     try { await saveImportReport(ultimoInforme); }
     catch (error) { console.error(error); ultimoInforme.sinPersistir = true; }
@@ -1455,18 +1746,26 @@ async function importarArchivoExcel(file) {
 
 function reportError(error) {
   console.error(error);
-  setSaveState("Error: no se pudieron guardar los cambios.", "error");
-  alert("No se pudieron guardar los cambios. Realice una copia de seguridad antes de cerrar.");
+  setSaveState("No se pudo completar la operación.", "error");
+  alert(`No se pudo completar la operación. ${detalleErrorExcel(error)}`);
 }
 
 const app = document.getElementById("app");
+document.getElementById('retryMonthlySave').addEventListener('click', async event => {
+  const boton = event.currentTarget;
+  if (guardadosMensuales) return;
+  boton.disabled = true;
+  try { await guardarMensual(); }
+  catch (error) { console.error('El guardado mensual sigue pendiente.', error); }
+  finally { boton.disabled = false; }
+});
 document.addEventListener('keydown', event => {
   const tecla = event.key.toLowerCase();
   if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)
     || !['z', 'y'].includes(tecla) || vista !== 'listado' || document.querySelector('dialog[open]')) return;
   const editable = event.target.closest('input, textarea, [contenteditable="true"]');
   // Mientras se escribe, el navegador deshace el texto de la propia casilla.
-  if (editable && (!editable.hasAttribute('data-list-field') || listDrafts.has(listKey(editable)))) return;
+  if (editable && (editable.hasAttribute('data-family-notes') ? notasPendientes.has(claveNota(editable)) : !editable.hasAttribute('data-list-field') || listDrafts.has(listKey(editable)))) return;
   event.preventDefault();
   if (event.repeat) return;
   recuperarEdicionListado(tecla === 'y' || event.shiftKey);
@@ -1509,6 +1808,17 @@ app.addEventListener('keydown', event => {
     }
     return;
   }
+  if (input.hasAttribute('data-family-notes') && !input.disabled && !event.isComposing && event.key === 'Escape') {
+    event.preventDefault();
+    const entrada = entradasObservaciones(familias.find(f => f.id === input.dataset.familyId)).find(e => e.id === input.dataset.noteId);
+    input.value = entrada?.[input.dataset.noteField] ?? '';
+    notasPendientes.delete(claveNota(input));
+    input.setCustomValidity('');
+    input.removeAttribute('aria-invalid');
+    listNotice('');
+    setSaveState('Observaciones guardadas recuperadas.', 'saved');
+    return;
+  }
   if (!input.hasAttribute('data-list-field') || input.disabled || event.isComposing) return;
   if (input.readOnly && !['Tab', 'Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
   if (event.key === 'Escape') {
@@ -1522,6 +1832,8 @@ app.addEventListener('keydown', event => {
     return;
   }
   if (event.key === 'Tab') {
+    // En la ficha, Tab también debe alcanzar Menor de edad, ayudas y acciones.
+    if (fichaAbierta) return;
     if (moverCasilla(input, event.shiftKey ? 'previous' : 'next')) event.preventDefault();
     return;
   }
@@ -1584,6 +1896,62 @@ if (versionLabel) versionLabel.textContent = `v${appVersion}`;
 const headerLogo = document.querySelector("header .company-logo");
 if (headerLogo) headerLogo.title = `Gestor de beneficiarios · versión ${appVersion}`;
 const actions = {
+  openFamilyActions: target => {
+    const f = familias.find(f => f.id === target.dataset.id);
+    if (!f) return;
+    const devolverFocoTeclado = target.matches(':focus-visible');
+    const dialog = document.createElement('dialog');
+    dialog.className = 'family-row-actions-dialog';
+    dialog.setAttribute('aria-labelledby', 'familyRowActionsTitle');
+    dialog.innerHTML = `<h3 id="familyRowActionsTitle">Familia #${f.numero}</h3><button type="button" class="secondary" data-action="addFamilyPerson" data-id="${esc(f.id)}" ${historialListado() ? 'disabled' : ''}>${icon('personAdd')} Añadir miembro</button><button type="button" class="danger" data-action="deleteFamily" data-id="${esc(f.id)}" ${historialListado() ? 'disabled' : ''}>${icon('trash')} Borrar familia</button><button type="button" class="secondary" data-close-family-actions>Cerrar</button>`;
+    dialog.addEventListener('click', event => {
+      if (event.target.closest('[data-close-family-actions]') || event.target === dialog) { dialog.close(); return; }
+      if (!event.target.closest('[data-action]')) return;
+      dialog.close();
+      handleActionClick({ target: event.target, currentTarget: dialog });
+    });
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (!target.isConnected) return;
+      if (devolverFocoTeclado) target.focus({ preventScroll: true });
+      else target.blur();
+    }, { once: true });
+    document.body.append(dialog);
+    const rect = target.getBoundingClientRect();
+    dialog.style.margin = '0';
+    dialog.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - 290))}px`;
+    dialog.style.top = `${Math.max(12, Math.min(rect.bottom + 6, window.innerHeight - 220))}px`;
+    dialog.showModal();
+    if (!devolverFocoTeclado) {
+      dialog.setAttribute('tabindex', '-1');
+      dialog.focus({ preventScroll: true });
+    }
+  },
+  listView: target => {
+    if (!['tabla', 'ficha'].includes(target.dataset.mode) || target.dataset.mode === presentacionListado) return;
+    presentacionListado = target.dataset.mode;
+    try { localStorage.setItem('gestor-beneficiarios-vista-listado', presentacionListado); } catch { /* La preferencia es opcional. */ }
+    renderListado();
+    app.querySelector(`[data-action="listView"][data-mode="${presentacionListado}"]`)?.focus({ preventScroll: true });
+  },
+  openFamilyRecord: target => {
+    memorizarPosicionListado(target.dataset.personId);
+    familiaFichaId = target.dataset.id;
+    personaFichaId = target.dataset.personId ?? null;
+    fichaAbierta = true;
+    render();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    requestAnimationFrame(() => {
+      const persona = personaFichaId && app.querySelector(`[data-record-person-card][data-row-person="${CSS.escape(personaFichaId)}"]`);
+      if (persona && !persona.classList.contains('record-holder-person')) {
+        persona.scrollIntoView({ block: 'center' });
+        persona.querySelector('h4')?.focus({ preventScroll: true });
+      } else app.querySelector('#familyDetailTitle')?.focus({ preventScroll: true });
+    });
+  },
+  addFamilyNote: target => modificarCamposObservaciones(target),
+  removeFamilyNote: target => modificarCamposObservaciones(target, true),
+  backToDirectory: volverAlDirectorio,
   changeListZoom: target => aplicarZoomListado(zoomListado + Number(target.dataset.zoomStep)),
   resetListZoom: () => aplicarZoomListado(100),
   undoListEdit: () => recuperarEdicionListado(),
@@ -1597,12 +1965,20 @@ const actions = {
     filterTable();
     document.getElementById('beneficiaryTable').scrollTop = 0;
   },
+  toggleInactiveMode: () => {
+    ocultarBajas = !ocultarBajas;
+    try { localStorage.setItem('gestor-beneficiarios-ocultar-bajas', String(ocultarBajas)); } catch { /* El modo sigue disponible durante la sesión. */ }
+    filterTable();
+  },
   clearListFilters: () => {
     familiasCoincidencia = null;
     busqueda = ''; numeroFamilia = ''; filtroEstado = '';
     app.querySelector('#search').value = '';
-    app.querySelector('#familyNumber').value = '';
+    ocultarBajas = false; verArchivadas = false;
+    app.querySelector('[data-show-archived]').checked = false;
+    try { localStorage.setItem('gestor-beneficiarios-ocultar-bajas', 'false'); } catch { /* Preferencia opcional. */ }
     filterTable();
+    renderPendingActions();
   },
   resetAllData: async () => {
     if (!isTauri()) return;
@@ -1615,17 +1991,23 @@ const actions = {
       await resetMensuales();
       await saveImportReport(null);
       familias = [];
+      fichaAbierta = false;
       familiasCoincidencia = null;
-      familiasEliminadas = [];
       historialCeldas.limpiar();
       mensuales = {};
       mensual = crearMensual(todayISO().slice(0, 7));
+      mesListado = mesTrabajo = mensual.mes;
+      await guardarSeleccionPeriodos();
       reparto = mensual.reparto;
       mensualPendiente = false;
+      familiasConMensualPendiente = false;
+      limpiarErrorGuardado('familias');
+      limpiarErrorGuardado('mensuales');
       ultimoInforme = null;
       editando = null;
       dateDrafts.clear();
       listDrafts.clear();
+      notasPendientes.clear();
       busqueda = ''; numeroFamilia = ''; filtroEstado = '';
       vista = 'listado';
       render();
@@ -1636,14 +2018,50 @@ const actions = {
       alert(`No se pudieron eliminar todos los datos. ${error.message}`);
     }
   },
+  activateWorkingQuarter: async () => {
+    await seleccionarMesListado(mesListado, true);
+    familiasCoincidencia = null;
+    busqueda = ''; numeroFamilia = ''; filtroEstado = ''; verArchivadas = false;
+    render();
+    setSaveState(`Trimestre de trabajo activado: ${etiquetaTrimestre()}.`, 'saved');
+  },
+  nextMonthlyPeriod: () => pasarMesResumen(1),
+  previousMonthlyPeriod: () => pasarMesResumen(-1),
+  openWorkingQuarter: async () => {
+    await seleccionarMesListado(mesTrabajo);
+    vista = ultimaTrimestral = 'listado';
+    render();
+  },
   reload: () => location.reload(),
+  openHomeSection: async target => {
+    const filtro = target.dataset.homeFilter;
+    const mes = mesTrabajo;
+    if (['mensual', 'atenciones', 'reparto'].includes(target.dataset.view)) {
+      if (mensualPendiente) await guardarMensual();
+      mensual = mensualDeInicio();
+      reparto = mensual.reparto;
+      busquedaAltas = ''; filtroAltas = ['altas', 'bajas', 'altas-no-incluidas'].includes(filtro) ? filtro : '';
+    } else if (['listado', 'resumen'].includes(target.dataset.view)) {
+      await seleccionarMesListado(mes);
+      verArchivadas = filtro === 'registradas';
+      busqueda = ''; numeroFamilia = ''; filtroEstado = '';
+      familiasCoincidencia = null;
+      posicionListado = null;
+      if (['pending', 'duplicates', 'overdue', 'pastAppointment', 'upcomingAppointment', 'incomplete', 'upcoming', 'altas-no-incluidas'].includes(filtro)) filtroEstado = filtro;
+    }
+    await actions.section(target);
+    if (filtro === 'nueva') await newFamily();
+  },
   section: async target => {
     const siguiente = target.dataset.view;
-    if (siguiente === vista) return;
+    if (siguiente === vista) {
+      if (siguiente === 'listado' && fichaAbierta) await volverAlDirectorio();
+      return;
+    }
     if (vista === 'listado') {
-      const table = document.getElementById('beneficiaryTable');
-      posicionListado = { top: table?.scrollTop ?? 0, left: table?.scrollLeft ?? 0, page: window.scrollY, pendientes: app.querySelector('#pendingActions')?.open ?? false, leyenda: app.querySelector('.status-legend')?.open ?? false };
+      memorizarPosicionListado();
       await limpiarFilasVacias();
+      fichaAbierta = false;
     }
     vista = siguiente;
     if (['listado', 'resumen', 'importar'].includes(vista)) ultimaTrimestral = vista;
@@ -1651,21 +2069,12 @@ const actions = {
     avisoExcel = '';
     render();
     if (vista === 'listado' && posicionListado) {
-      const posicion = posicionListado;
-      app.querySelector('#pendingActions').open = posicion.pendientes;
-      app.querySelector('.status-legend').open = posicion.leyenda;
-      requestAnimationFrame(() => {
-        const table = document.getElementById('beneficiaryTable');
-        if (!table || vista !== 'listado') return;
-        table.scrollTop = posicion.top;
-        table.scrollLeft = posicion.left;
-        window.scrollTo({ top: posicion.page, behavior: 'instant' });
-      });
+      restaurarPosicionListado();
     } else window.scrollTo({ top: 0, behavior: 'instant' });
   },
   sortColumn: target => { const orden = ordenListado[modoListado]; orden.direccion = orden.columna === target.dataset.column ? -orden.direccion : 1; orden.columna = target.dataset.column; filterTable(); },
   useActiveFamilies: async () => {
-    if (!await confirm('El mensual contará las familias de alta y con vigencia válida al cierre del mes. Se conservará una copia del recuento anterior. ¿Aplicar este criterio a este mes?')) return;
+    if (!await confirm('El mensual contará automáticamente las familias de alta y con vigencia válida al cierre del mes. Se conservará una copia de las cifras actuales. ¿Usar el recuento automático en este mes?')) return;
     mensual = activarAltas(mensual, familias);
     await guardarMensual();
     render();
@@ -1677,13 +2086,60 @@ const actions = {
     delete mensual.recuentoAnterior;
     await guardarMensual(); render();
   },
-  activeFamily: target => {
-    mesListado = mensual.mes;
+  openExcludedActiveListing: async () => {
+    if (filtroAltas !== 'altas-no-incluidas') return;
+    await seleccionarMesListado(mensual.mes);
+    familiasCoincidencia = null;
+    busqueda = ''; numeroFamilia = ''; filtroEstado = 'altas-no-incluidas';
+    ocultarBajas = false; verArchivadas = false;
+    fichaAbierta = false; posicionListado = null;
+    modoListado = 'personas';
+    vista = ultimaTrimestral = 'listado';
+    render();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  },
+  reviewExcludedActiveFamilies: () => {
+    busquedaAltas = '';
+    filtroAltas = 'altas-no-incluidas';
+    vista = ultimaMensual = 'atenciones';
+    render();
+    app.querySelector('[data-active-filter]')?.focus({ preventScroll: true });
+  },
+  reviewMonthlyFamilies: async () => {
+    if (vista === 'inicio') {
+      mensual = mensualDeInicio();
+      reparto = mensual.reparto;
+    }
+    const pendientes = familiasRevisionMensual(mensual);
+    if (!pendientes.length) return;
+    await seleccionarMesListado(mensual.mes);
+    familiasCoincidencia = new Set(familias.filter(f => pendientes.some(a =>
+      a.familiaId ? a.familiaId === f.id : a.numero === (familiaEnMes(f, mensual.mes) ?? f).numero
+    )).map(f => f.id));
+    busqueda = ''; numeroFamilia = ''; filtroEstado = '';
+    ocultarBajas = false; verArchivadas = true;
+    fichaAbierta = false; posicionListado = null;
+    modoListado = 'personas';
+    vista = ultimaTrimestral = 'listado';
+    render();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  },
+  activeFamily: async target => {
+    await seleccionarMesListado(mensual.mes);
     const f = familias.find(f => f.id === target.dataset.id);
     if (!f) return;
+    verArchivadas = !visibleEnTrimestre(f, mesListado);
     familiasCoincidencia = null;
-    numeroFamilia = String(f.numero); busqueda = ''; filtroEstado = '';
-    vista = ultimaTrimestral = 'listado'; render();
+    numeroFamilia = String((familiaEnMes(f, mesListado) ?? f).numero); busqueda = ''; filtroEstado = '';
+    fichaAbierta = false;
+    posicionListado = null;
+    vista = ultimaTrimestral = 'listado';
+    if (presentacionListado === 'ficha') {
+      actions.openFamilyRecord({ dataset: { id: f.id } });
+    } else {
+      render();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   },
   changeActiveFamily: cambiarSituacionDesdeAltas,
   activeView: target => {
@@ -1693,8 +2149,8 @@ const actions = {
     renderAltas();
     app.querySelector(`[data-action="activeView"][data-mode="${modoAltas}"]`)?.focus({ preventScroll: true });
   },
-  activeGridPage: target => cambiarPaginaAltas(Number(target.dataset.page)),
   changeListedFamily: async target => {
+    if (historialListado()) return;
     const id = target.dataset.id, mes = mesListado;
     const alta = target.dataset.nextActive === 'true';
     const actual = familias.find(f => f.id === id);
@@ -1745,10 +2201,28 @@ const actions = {
     window.scrollTo({ top: 0, behavior: 'instant' });
   },
   exportSummary,
-  exportMonthlyImage,
-  prepareMonthlyEmail: () => {
+  prepareMonthlyEmail: async target => {
     const resumen = resumenMensualParaCompartir();
-    if (resumen) prepararCorreoMensual(resumen, () => copiarImagenMensual(resumen, companyLogo));
+    if (!resumen) return;
+    const original = target.innerHTML;
+    target.disabled = true;
+    target.textContent = 'Preparando correo…';
+    try {
+      const abierto = await prepararCorreoMensual(resumen, {
+        copiarImagen: () => copiarImagenMensual(resumen, companyLogo),
+        generarImagen: () => generarImagenMensual(resumen, companyLogo),
+      });
+      if (typeof abierto === 'boolean') {
+        avisoExcel = abierto ? 'Correo preparado. Se ha solicitado abrirlo con la aplicación elegida.' : 'Correo preparado. Se canceló la selección de aplicación.';
+        renderExcelNotice();
+      }
+    } catch (error) {
+      avisoExcel = `No se pudo preparar el correo. ${error.message ?? error}`;
+      renderExcelNotice();
+    } finally {
+      target.disabled = false;
+      target.innerHTML = original;
+    }
   },
   exportMonthly: async target => {
     const errores = erroresExportacionMensual(mensual);
@@ -1759,11 +2233,14 @@ const actions = {
       app.querySelector(!mensual.entidad.trim() ? '[data-month-entity]' : '[data-month-count]')?.focus();
       return;
     }
+    const original = target.innerHTML;
+    let generado = false;
     target.disabled = true;
     target.textContent = 'Generando Excel…';
     try {
       const generated = await exportMonthlyExcel(structuredClone(mensual));
       if (generated) {
+        generado = true;
         avisoExcel = isTauri() ? `Resumen mensual guardado en ${generated.path}.${generated.opened ? '' : ' Puedes abrirlo desde esa ubicación.'}` : 'Resumen mensual generado. Se ha solicitado su descarga al navegador.';
         renderExcelNotice();
       }
@@ -1771,7 +2248,8 @@ const actions = {
       alert(`No se pudo generar el resumen mensual. ${detalleErrorExcel(error)}`);
     } finally {
       target.disabled = false;
-      target.innerHTML = `${icon('excel')} Generar Excel mensual`;
+      target.innerHTML = original;
+      if (generado) confirmarExcelGenerado(target, original);
     }
   },
   printReparto: () => window.print(),
@@ -1799,9 +2277,9 @@ const actions = {
     } catch (error) { reportError(error); }
   },
   addFamilyPerson: target => iniciarAlta(target.dataset.id),
+  reviewQuarterCleanup: revisarLimpiezaTrimestral,
   deleteFamily: target => borrarFamiliaListado(target.dataset.id),
   deleteMember: target => borrarMiembroListado(target.dataset.id, target.dataset.personId),
-  undoDeleteFamily: recuperarFamilia,
   tableStart: () => document.getElementById('beneficiaryTable')?.scrollTo({ top: 0, behavior: 'smooth' }),
   tableEnd: () => { const table = document.getElementById('beneficiaryTable'); table?.scrollTo({ top: table.scrollHeight, behavior: 'smooth' }); },
   removePerson: target => removePerson(Number(target.dataset.index)),
@@ -1819,6 +2297,8 @@ const actions = {
     if (findDuplicateGroups(listadoExportar).length) { avisoExcel = 'Revisa los posibles duplicados antes de generar el Excel trimestral.'; renderExcelNotice(); return; }
     const incompletas = listadoExportar.flatMap(f => erroresFamilia(f).filter(e => !['proximaCita'].includes(e.campo)));
     if (incompletas.length) { avisoExcel = `Revisa los datos antes de generar el Excel: ${incompletas[0].mensaje}`; renderExcelNotice(); return; }
+    const original = target.innerHTML;
+    let generado = false;
     target.disabled = true;
     target.textContent = "Generando Excel…";
     avisoExcel = "";
@@ -1826,6 +2306,7 @@ const actions = {
     try {
       const generated = await exportExcel(listadoExportar, { trimestre: mesListado });
       if (generated) {
+        generado = true;
         avisoExcel = isTauri() ? `Excel generado y guardado correctamente en ${generated.path}.${generated.opened ? '' : ' No se pudo abrir automáticamente; puedes abrirlo desde esa ubicación.'}` : "Excel generado. Se ha solicitado su descarga al navegador.";
         renderExcelNotice();
       }
@@ -1835,7 +2316,8 @@ const actions = {
       alert(`No se pudo generar el Excel. ${detalleErrorExcel(error)}`);
     } finally {
       target.disabled = false;
-      target.innerHTML = `${icon('excel')} Generar Excel trimestral`;
+      target.innerHTML = original;
+      if (generado) confirmarExcelGenerado(target, original);
     }
   },
   importExcel: () => document.getElementById("importExcel").click(),
@@ -1861,7 +2343,12 @@ async function handleActionClick(event) {
     // Permite conservar el documento aunque el almacenamiento local esté lleno.
     if (mensualPendiente && target.dataset.action !== 'exportMonthly') await guardarMensual();
     if (!await listoParaSalirListado()) return;
-    await actions[target.dataset.action]?.(target);
+    const menu = target.closest('.action-menu');
+    if (menu) menu.open = false;
+    const borrando = ['deleteFamily', 'deleteMember'].includes(target.dataset.action);
+    if (borrando) { guardandoAlta = true; actualizarBotonesHistorial(); }
+    try { await actions[target.dataset.action]?.(target); }
+    finally { if (borrando) { guardandoAlta = false; actualizarBotonesHistorial(); } }
   } catch (error) { reportError(error); }
 }
 app.addEventListener('keydown', async event => {
@@ -1898,21 +2385,51 @@ app.addEventListener('mousedown', event => {
   if (event.target.closest('[data-clear-field]')) event.preventDefault();
 });
 document.addEventListener('click', event => {
-  document.querySelectorAll('.month-picker[open]').forEach(picker => {
+  document.querySelectorAll('.month-picker[open], .quarter-picker[open]').forEach(picker => {
     if (!picker.contains(event.target)) picker.open = false;
   });
 });
 document.addEventListener('toggle', event => {
   const picker = event.target;
+  if (picker.matches('.quarter-picker[open]')) {
+    const valor = picker.dataset.quarterValue;
+    picker.querySelector('[data-quarter-year]').value = Number(valor.slice(0, 4));
+    picker.querySelectorAll('[data-pick-quarter]').forEach(button => {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.pickQuarter) === Math.ceil(Number(valor.slice(5)) / 3)));
+    });
+    return;
+  }
   if (!picker.matches('.month-picker[open]')) return;
-  picker.querySelector('[data-picker-year]').value = Number(mensual.mes.slice(0, 4));
+  const valor = picker.closest('.month-entry').querySelector('input[type=month]').value || todayISO().slice(0, 7);
+  picker.querySelector('[data-picker-year]').value = Number(valor.slice(0, 4));
   picker.querySelectorAll('[data-pick-month]').forEach(button => {
-    button.setAttribute('aria-pressed', String(button.dataset.pickMonth === mensual.mes.slice(5)));
+    button.setAttribute('aria-pressed', String(button.dataset.pickMonth === valor.slice(5)));
   });
 }, true);
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-pick-quarter], [data-current-quarter]');
+  if (!button || guardandoAlta) return;
+  const picker = button.closest('.quarter-picker');
+  const ano = picker.querySelector('[data-quarter-year]');
+  const actual = todayISO().slice(0, 7);
+  const elegirActual = button.hasAttribute('data-current-quarter');
+  if (!elegirActual && (!ano.reportValidity() || !ano.value)) return;
+  try {
+    if (!await listoParaSalirListado()) return;
+    const mes = mesReferenciaTrimestre(
+      elegirActual ? Number(actual.slice(0, 4)) : Number(ano.value),
+      elegirActual ? Math.ceil(Number(actual.slice(5)) / 3) : Number(button.dataset.pickQuarter),
+      actual, mesTrabajo,
+    );
+    await seleccionarMesListado(mes);
+    picker.open = false;
+    render();
+    document.querySelector('.quarter-picker>summary')?.focus({ preventScroll: true });
+  } catch (error) { reportError(error); }
+});
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
-  const picker = event.target.closest('.month-picker[open]');
+  const picker = event.target.closest('.month-picker[open], .quarter-picker[open]');
   if (picker) {
     picker.open = false;
     picker.querySelector('summary').focus();
@@ -1926,7 +2443,7 @@ document.addEventListener('click', event => {
     const year = picker.querySelector('[data-picker-year]');
     const currentMonth = month.hasAttribute('data-pick-current-month');
     if (!currentMonth && (!year.reportValidity() || !year.value)) return;
-    const input = document.querySelector('[data-month-period]');
+    const input = picker.closest('.month-entry').querySelector('input[type=month]');
     input.value = currentMonth ? todayISO().slice(0, 7) : `${year.value.padStart(4, '0')}-${month.dataset.pickMonth}`;
     picker.open = false;
     picker.querySelector('summary').focus();
@@ -1956,7 +2473,7 @@ document.addEventListener('click', event => {
 app.addEventListener("click", handleActionClick);
 document.getElementById("sectionNavigation").addEventListener("click", handleActionClick);
 document.addEventListener('click', event => {
-  document.querySelectorAll('.workflow-help[open], .count-settings[open], .month-history[open], .status-legend[open]').forEach(details => {
+  document.querySelectorAll('.action-menu[open], .workflow-help[open], .count-settings[open], .month-history[open], .monthly-status-details[open], .monthly-section-help[open], .status-legend[open]').forEach(details => {
     if (!details.contains(event.target)) details.open = false;
   });
   const details = app.querySelector('#pendingActions');
@@ -1964,7 +2481,7 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
-  const details = document.querySelector('.workflow-help[open], .count-settings[open], .month-history[open], .status-legend[open], #pendingActions[open]');
+  const details = document.querySelector('.action-menu[open], .workflow-help[open], .count-settings[open], .month-history[open], .monthly-status-details[open], .monthly-section-help[open], .status-legend[open], #pendingActions[open]');
   if (!details) return;
   details.open = false;
   details.querySelector('summary').focus({ preventScroll: true });
@@ -1980,6 +2497,7 @@ document.getElementById("duplicateAlert").addEventListener("click", event => {
   listoParaSalirListado().then(listo => {
     if (!listo) return;
     familiasCoincidencia = ids;
+    fichaAbierta = false;
     vista = 'listado'; modoListado = 'personas';
     numeroFamilia = ''; busqueda = ''; filtroEstado = '';
     render();
@@ -1991,11 +2509,13 @@ app.addEventListener('click', event => {
   const target = event.target.closest('[data-pending-families]');
   if (!target || guardandoAlta) return;
   const todosPendientes = target.classList.contains('pending-show-families');
+  const quitarPendientes = todosPendientes && target.getAttribute('aria-pressed') === 'true';
   const ids = new Set(target.dataset.pendingFamilies.split(',').filter(Boolean));
   listoParaSalirListado().then(listo => {
     if (!listo) return;
-    familiasCoincidencia = todosPendientes ? new Set(getPendingActions().map(item => item.family.id)) : ids;
-    filtroEstado = '';
+    familiasCoincidencia = todosPendientes ? null : ids;
+    fichaAbierta = false;
+    filtroEstado = todosPendientes && !quitarPendientes ? 'pending' : '';
     numeroFamilia = '';
     busqueda = '';
     vista = 'listado';
@@ -2010,22 +2530,24 @@ document.getElementById('pageDown').addEventListener('click', () => window.scrol
 window.addEventListener('scroll', updatePageNav, { passive: true });
 window.addEventListener('resize', updatePageNav);
 window.addEventListener('beforeunload', event => {
-  if (!guardandoAlta && !listDrafts.size && !mensualPendiente && !guardadosMensuales && !app.querySelector(camposMensualesInvalidos)) return;
+  if (!guardandoAlta && !listDrafts.size && !notasPendientes.size && !mensualPendiente && !guardadosMensuales && !app.querySelector(camposMensualesInvalidos)) return;
   event.preventDefault();
   event.returnValue = '';
 });
 window.addEventListener("beforeprint", () => {
   if (vista !== "listado") return;
-  document.getElementById("listPrintTitle").textContent = `Listado de beneficiarios · ${etiquetaTrimestre()}`;
-  const estadoSeleccionado = filtrosRapidos.find(([id]) => id === filtroEstado)?.[1] ?? filtroEstado;
-  document.getElementById("listPrintFilters").textContent = [`Generado el ${fmt(todayISO())}`, numeroFamilia && `Familia: ${numeroFamilia}`, busqueda && `Búsqueda: ${busqueda}`, filtroEstado && `Estado: ${estadoSeleccionado}`].filter(Boolean).join(" · ");
+  const numero = familiasEnListado().find(f => f.id === familiaFichaId)?.numero;
+  document.getElementById("listPrintTitle").textContent = `${fichaAbierta ? `Ficha de familia${numero ? ` #${numero}` : ''}` : presentacionListado === 'ficha' ? 'Listado de familias' : 'Listado de beneficiarios'} · ${etiquetaTrimestre()}`;
+  const estadoSeleccionado = nombreFiltroListado(filtroEstado);
+  document.getElementById("listPrintFilters").textContent = (fichaAbierta
+    ? [`Generado el ${fmt(todayISO())}`, `Datos de ${nombreMes(mesListado)}`]
+    : [`Generado el ${fmt(todayISO())}`, numeroFamilia && `Familia: ${numeroFamilia}`, consulta.texto && `Búsqueda: ${busqueda}`, ocultarBajas && 'Familias de baja ocultas', filtroEstado && `Filtro: ${estadoSeleccionado}`]).filter(Boolean).join(" · ");
 });
 document.addEventListener("input", async event => {
   if (!event.target.closest("#app, #sectionNavigation")) return;
   const target = event.target;
   if (target.hasAttribute('data-active-search')) {
     busquedaAltas = target.value;
-    paginaAltasNumero = 1;
     const inicio = target.selectionStart;
     renderAltas();
     const siguiente = app.querySelector('[data-active-search]');
@@ -2041,9 +2563,20 @@ document.addEventListener("input", async event => {
     return;
   }
   if (target.hasAttribute('data-attendance-date')) return;
+  if (target.hasAttribute('data-quarter-year')) {
+    const picker = target.closest('.quarter-picker');
+    const valor = picker.dataset.quarterValue;
+    picker.querySelectorAll('[data-pick-quarter]').forEach(button => {
+      const seleccionado = Number(target.value) === Number(valor.slice(0, 4))
+        && Number(button.dataset.pickQuarter) === Math.ceil(Number(valor.slice(5)) / 3);
+      button.setAttribute('aria-pressed', String(seleccionado));
+    });
+    return;
+  }
   if (target.hasAttribute('data-picker-year')) {
+    const valor = target.closest('.month-entry').querySelector('input[type=month]').value || todayISO().slice(0, 7);
     target.closest('.month-picker').querySelectorAll('[data-pick-month]').forEach(button => {
-      button.setAttribute('aria-pressed', String(Number(target.value) === Number(mensual.mes.slice(0, 4)) && button.dataset.pickMonth === mensual.mes.slice(5)));
+      button.setAttribute('aria-pressed', String(Number(target.value) === Number(valor.slice(0, 4)) && button.dataset.pickMonth === valor.slice(5)));
     });
     return;
   }
@@ -2064,6 +2597,7 @@ document.addEventListener("input", async event => {
       }
       const [grupo, indice] = target.dataset.monthCount.split(':');
       mensual[grupo][Number(indice)] = valor;
+      if (grupo === 'edades') mensual.edades[0] = 0; // El recuento manual ya usa solo edades conocidas.
       app.querySelectorAll(`[data-month-target="${grupo}:${indice}"]`).forEach(button => {
         const delta = Number(button.dataset.monthAdjust);
         button.disabled = delta < 0 ? valor === '' || valor <= 0 : valor !== '' && valor >= 9999;
@@ -2079,6 +2613,13 @@ document.addEventListener("input", async event => {
   }
   if (target.hasAttribute('data-list-zoom')) {
     aplicarZoomListado(target.value);
+    return;
+  }
+  if (target.hasAttribute('data-family-notes')) {
+    target.setCustomValidity('');
+    target.removeAttribute('aria-invalid');
+    notasPendientes.set(claveNota(target), target);
+    setSaveState('Las observaciones se guardarán al salir de la casilla.', 'pending');
     return;
   }
   if (target.hasAttribute("data-list-field")) {
@@ -2151,18 +2692,17 @@ document.addEventListener("change", async event => {
   }
   if (target.hasAttribute('data-list-month')) {
     if (!target.reportValidity() || !mesValido(target.value) || !await listoParaSalirListado()) { target.value = mesListado; return; }
-    mesListado = target.value; render(); return;
+    const elegido = target.value;
+    try {
+      await seleccionarMesListado(elegido);
+      render();
+    } catch (error) { target.value = mesListado; reportError(error); }
+    return;
   }
   if (target.hasAttribute('data-active-filter')) {
     filtroAltas = target.value;
-    paginaAltasNumero = 1;
     renderAltas();
     app.querySelector('[data-active-filter]').focus({ preventScroll: true });
-    return;
-  }
-  if (target.hasAttribute('data-active-page')) {
-    if (guardandoAlta) { target.value = String(paginaAltasNumero); return; }
-    cambiarPaginaAltas(Number(target.value));
     return;
   }
   if (target.hasAttribute('data-attendance-filter')) {
@@ -2200,7 +2740,7 @@ document.addEventListener("change", async event => {
     try { await guardarMensual(); } catch (error) { reportError(error); }
     return;
   }
-  if (target.hasAttribute('data-month-period') || target.hasAttribute('data-month-history')) {
+  if (target.hasAttribute('data-month-period') || target.hasAttribute('data-month-history') || target.hasAttribute('data-home-month')) {
     const mes = target.value;
     if (!mes) {
       target.value = mensual.mes;
@@ -2225,18 +2765,25 @@ document.addEventListener("change", async event => {
       setSaveState('Guardando el cambio…', 'saving');
       await saveDB(next);
       familias = next;
-      historialCeldas.registrar(original, copia, { mes: todayISO().slice(0, 7), personaId: target.dataset.personId, campo });
+      historialCeldas.registrar(original, copia, { mes: mesTrabajo, personaId: target.dataset.personId, campo });
       const tabla = document.getElementById('beneficiaryTable');
       const top = tabla.scrollTop, left = tabla.scrollLeft;
       renderListado();
       document.getElementById('beneficiaryTable').scrollTop = top;
       document.getElementById('beneficiaryTable').scrollLeft = left;
+      const selector = esOrigen ? '[data-list-origin]' : '[data-list-minor]';
+      app.querySelector(`${selector}[data-person-id="${CSS.escape(target.dataset.personId)}"]`)?.focus({ preventScroll: true });
       setSaveState('Cambio guardado.', 'saved');
     } catch (error) {
       target.checked = !checked;
       setSaveState(error.message, 'pending');
       alert(error.message);
     } finally { target.disabled = false; guardandoAlta = false; actualizarBotonesHistorial(); }
+    return;
+  }
+  if (target.hasAttribute('data-family-notes')) {
+    listSaving = listSaving.then(() => guardarObservaciones(target)).catch(reportError);
+    await listSaving;
     return;
   }
   if (target.hasAttribute("data-list-field")) {
@@ -2278,6 +2825,7 @@ document.addEventListener("change", async event => {
 });
 
 app.addEventListener('focusin', event => {
+  if (event.target.dataset.familyId) familiaFichaId = event.target.dataset.familyId;
   if (event.target.matches('[data-select-on-focus]')) event.target.select();
 });
 
@@ -2317,8 +2865,12 @@ async function init() {
     catch (error) { console.error('No se pudo recuperar el informe de importación.', error); }
     mensuales = await loadMensuales();
     const mesActual = todayISO().slice(0, 7);
+    const periodos = periodosIniciales(await cargarPeriodos(), mesActual);
+    mesTrabajo = periodos.mesTrabajo;
+    mesListado = periodos.mesListado;
+    familias = familiasDelPeriodo(familias, mesTrabajo);
     const ultimoMes = Object.keys(mensuales).sort().at(-1);
-    mensual = mensuales[mesActual] ?? activarAltas(crearMensual(mesActual, mensuales[ultimoMes]?.entidad ?? '', mensuales[ultimoMes]?.reparto ?? null), familias);
+    mensual = mensuales[periodos.mesMensual] ?? activarAltas(crearMensual(periodos.mesMensual, mensuales[ultimoMes]?.entidad ?? '', mensuales[ultimoMes]?.reparto ?? null), familias);
     if (mensual.recuentoDesdeAltas) mensual = actualizarAltas(mensual, familias);
     reparto = mensual.reparto;
     // Conserva una sola vez el reparto anterior en el mes de la integración.
@@ -2353,7 +2905,7 @@ async function init() {
     const detail = error instanceof Error ? error.message : String(error);
     app.innerHTML = `<div class="card"><h2>No se pudieron cargar los datos</h2><p>La aplicación se está ejecutando en modo ${mode} y no ha podido abrir el almacenamiento local. Los datos existentes no se han borrado.</p><p class="notice">Detalle: ${esc(detail)}</p><p>${isTauri()
       ? "Cierra y vuelve a abrir la aplicación. Si sigue ocurriendo, copia aquí el detalle anterior para que podamos corregir la causa."
-      : "Si querías abrir la aplicación de escritorio, cierra esta pestaña y ejecuta npm run tauri dev desde la carpeta del proyecto. Si querías usar el navegador, comprueba que lo abriste con npm run dev y que el almacenamiento del sitio está permitido."}</p><button class="secondary" data-action="reload">Reintentar</button></div>`;
+      : "Comprueba que el navegador permite guardar datos de este sitio y vuelve a abrir la aplicación desde su dirección habitual. Si sigue ocurriendo, copia el detalle anterior para solicitar ayuda."}</p><button class="secondary" data-action="reload">Reintentar</button></div>`;
   }
 }
 init();

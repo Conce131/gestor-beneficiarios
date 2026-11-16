@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { coincideNumeroFamilia } from '../src/busqueda.mjs';
+import { coincideNumeroFamilia, analizarBusquedaListado } from '../src/busqueda.mjs';
 
 test('Buscar familia 12 excluye 120 y 112', () => {
   assert.deepEqual([12, 120, 112].filter(n => coincideNumeroFamilia(n, '12')), [12]);
@@ -14,4 +14,15 @@ test('El filtro vacío incluye todas y acepta espacios y ceros iniciales', () =>
   for (const consulta of ['12a', '1.2', '-12', '1e2', '#', '##12']) {
     assert.equal(coincideNumeroFamilia(12, consulta), false);
   }
+});
+
+test('la búsqueda única distingue #familia de nombres y documentos numéricos', () => {
+  assert.deepEqual(analizarBusquedaListado(' #012 '), { numero: '#012', texto: '' });
+  assert.deepEqual(analizarBusquedaListado(' 12345678 '), { numero: '', texto: '12345678' });
+  assert.deepEqual(analizarBusquedaListado('Ana Pérez'), { numero: '', texto: 'Ana Pérez' });
+  assert.deepEqual(analizarBusquedaListado('menores'), { numero: '', texto: 'menores' });
+  assert.deepEqual(analizarBusquedaListado('#'), { numero: '', texto: '#' });
+  assert.deepEqual(analizarBusquedaListado(''), { numero: '', texto: '' });
+  const { numero } = analizarBusquedaListado('#12');
+  assert.deepEqual([12, 120, 112].filter(n => coincideNumeroFamilia(n, numero)), [12]);
 });

@@ -8,6 +8,7 @@ import { importWorkbook } from '../src/excel-import.mjs';
 import { editarPersona } from '../src/edicion-listado.mjs';
 import { vigenciaAplicada } from '../src/vigencia.mjs';
 import { AVISO_RECUENTO_REPARTO, resumen } from '../src/reparto.mjs';
+import { sheetBytes } from './helpers/workbook.mjs';
 
 globalThis.DOMParser = DOMParser;
 globalThis.XMLSerializer = XMLSerializer;
@@ -39,6 +40,30 @@ function formulaFila(celdas, ref) {
   return base.getElementsByTagNameNS(NS, 'f')[0].textContent.replace(/(\$?[A-Z]{1,3})(\$?)(\d+)/g,
     (match, col, fijo, row) => fijo ? match : `${col}${Number(row) + delta}`);
 }
+
+test('exporta por nombre de hoja aunque Excel cambie sus rutas internas', async () => {
+  const plantilla = await readFile(new URL('../Modelo  listado v(2.0).xlsx', import.meta.url));
+  const files = unzipSync(plantilla);
+  const relacionesPath = 'xl/_rels/workbook.xml.rels';
+  const tiposPath = '[Content_Types].xml';
+  for (const [index, path] of Object.keys(files).filter(path => /^xl\/worksheets\/sheet\d+\.xml$/.test(path)).entries()) {
+    const nuevo = `xl/worksheets/renombrada-${index}.xml`;
+    files[nuevo] = files[path];
+    delete files[path];
+    files[relacionesPath] = strToU8(strFromU8(files[relacionesPath]).replaceAll(path.slice(3), nuevo.slice(3)));
+    files[tiposPath] = strToU8(strFromU8(files[tiposPath]).replaceAll(path, nuevo));
+  }
+  const familia = { numero: 12, personas: [{ ...person, titular: true, serviciosSociales: true }] };
+  const opciones = { trimestre: '2026-10' };
+  const normal = unzipSync(buildWorkbook(plantilla, [familia], [], opciones));
+  const renombrado = unzipSync(buildWorkbook(zipSync(files), [familia], [], opciones));
+  for (const hoja of ['Listado', 'Resumen']) {
+    assert.deepEqual(sheetBytes(renombrado, hoja), sheetBytes(normal, hoja));
+  }
+  assert.equal(sheetBytes(renombrado, 'Reparto'), undefined);
+  assert.equal(cells(sheetBytes(renombrado, 'Resumen')).get('Q2').textContent, 'IF(N2="",0,1)');
+  assert.equal(cells(sheetBytes(renombrado, 'Listado')).get('A2').textContent, '12');
+});
 
 test('exporta referencias de familia con huecos sin renumerarlas', () => {
   const familias = [{ numero: 42, personas: [person] }, { numero: 12, personas: [person, person] }];
@@ -154,7 +179,7 @@ test('el Excel nuevo conserva el origen y la fecha manual al exportar, importar 
   assert.equal(vigenciaAplicada(importada.personas[0]), '2026-10-31');
   const marcada = editarPersona(importada, importada.personas[0].id, 'serviciosSociales', true, new Date(2026, 9, 19));
   assert.equal(vigenciaAplicada(marcada.personas[0]), '2027-04-05');
-  assert.equal(output['xl/worksheets/sheet2.xml'], undefined);
+  assert.equal(sheetBytes(output, 'Reparto'), undefined);
   const libroSocial = buildWorkbook(nuevaPlantilla, [{ numero: 1, personas: [{ ...titular, serviciosSociales: true }] }], []);
   const social = cells(unzipSync(libroSocial)['xl/worksheets/sheet1.xml']);
   assert.equal(social.get('M2').textContent, 'Sí');
@@ -179,7 +204,7 @@ test('la plantilla 2.0 conserva menores, citas de miembros y el recuento tras im
   importada.personas[1].proximaCita = '2026-10-19';
   assert.equal(resumen([importada], hoy).personas, 2);
   const output = unzipSync(bytes);
-  assert.equal(output['xl/worksheets/sheet2.xml'], undefined);
+  assert.equal(sheetBytes(output, 'Reparto'), undefined);
   // Cada relación interna conservada debe apuntar a una parte que exista.
   assert.equal(output['xl/calcChain.xml'], undefined);
   for (const path of ['xl/_rels/workbook.xml.rels', '[Content_Types].xml']) {
@@ -209,7 +234,7 @@ test('Resumen de la plantilla y del Excel exportado cuenta los 90 días completo
     ...person, titular: true, vigencia: '2026-07-22', proximaCita: '',
   }] }], []);
   for (const bytes of [plantilla, exportado]) {
-    const resumen = cells(unzipSync(bytes)['xl/worksheets/sheet3.xml']);
+    const resumen = cells(sheetBytes(unzipSync(bytes), 'Resumen'));
     for (let i = 2; i <= 2999; i++) {
       assert.equal(formulaFila(resumen, `Q${i}`),
         `IFERROR(IF(AND(N${i}<>"",ISNUMBER(O${i}),O${i}>0,O${i}>=TODAY()-90),1,0),0)`);
@@ -227,7 +252,7 @@ test('la plantilla permite citas anteriores o iguales al vencimiento y conserva 
   assert.ok(formula.includes('L2>=TODAY()'));
   assert.ok(formula.includes('L2<=INDEX(VigenciasFamilia,ROW())+90'));
   assert.ok(!formula.includes('L2>INDEX('));
-  const resumen = cells(plantilla['xl/worksheets/sheet3.xml']);
+  const resumen = cells(sheetBytes(plantilla, 'Resumen'));
   const aviso = resumen.get('P2').getElementsByTagNameNS(NS, 'f')[0].textContent;
   assert.ok(aviso.includes('W2>=TODAY()'));
   assert.ok(aviso.includes('W2<=O2+90'));
@@ -254,4 +279,35 @@ test('Excel conserva una vigencia corta con origen No y limita las largas a tres
       assert.ok(formula.includes('EDATE(INDEX($H:$H,'));
     }
   }
+});
+
+test('la alerta J del trimestral compara la vigencia con hoy y no adelanta el vencimiento al cierre', async () => {
+  const plantilla = await readFile(new URL('../Modelo  listado v(2.0).xlsx', import.meta.url));
+  const files = unzipSync(buildWorkbook(plantilla, [{ numero: 1, personas: [
+    { ...person, titular: true, vigencia: '2026-11-30', proximaCita: '2026-11-15' },
+    { ...person, titular: false, vigencia: '2026-11-30' },
+  ] }], undefined, { trimestre: '2026-10' }));
+  const listado = cells(files['xl/worksheets/sheet1.xml']);
+  // Incluye filas que comparten fórmula y filas fuera de los primeros bloques.
+  for (const fila of [2, 3, 65, 66, 996, 2999]) {
+    assert.equal(formulaFila(listado, `J${fila}`), `IF($Q${fila}="De baja","No aplica",IFERROR(IF(ISNUMBER(INDEX(VigenciasFamilia,ROW())),INDEX(VigenciasFamilia,ROW())-TODAY(),""),""))`);
+  }
+  const serial = fecha => (Date.parse(`${fecha}T00:00:00Z`) - Date.UTC(1899, 11, 30)) / 86400000;
+  const vence = Number(listado.get('I2').getElementsByTagNameNS(NS, 'v')[0].textContent);
+  // Caso informado: vigente en octubre, aunque haya vencido al llegar a diciembre.
+  assert.equal(vence - serial('2026-10-29'), 32);
+  assert.equal(vence - serial('2026-11-30'), 0);
+  assert.equal(vence - serial('2026-12-01'), -1);
+  assert.equal(formulaFila(listado, 'G2'), `IF(F2="", "", DATEDIF(F2, ${serial('2026-12-31')}, "Y"))`);
+  const resumen = cells(sheetBytes(files, 'Resumen'));
+  assert.match(formulaFila(resumen, 'P2'), /W2>=TODAY\(\)/);
+  assert.equal(formulaFila(resumen, 'Q2'), 'IF(N2="",0,1)');
+  // Los avisos y las validaciones no deben rechazar una cita futura por el cierre.
+  const antes = new DOMParser().parseFromString(strFromU8(unzipSync(plantilla)['xl/worksheets/sheet1.xml']), 'application/xml');
+  const despues = new DOMParser().parseFromString(strFromU8(files['xl/worksheets/sheet1.xml']), 'application/xml');
+  const formulas = (doc, tag) => [...doc.getElementsByTagNameNS(NS, tag)].map(el => el.textContent);
+  const originales = formulas(antes, 'formula');
+  assert.deepEqual(formulas(despues, 'formula'), ['$Q2="De baja"', ...originales]);
+  const validaciones = formulas(despues, 'formula1');
+  assert.deepEqual(validaciones, formulas(antes, 'formula1').map(f => f.includes('L2>=TODAY()') ? `OR($Q2="De baja",${f})` : f));
 });

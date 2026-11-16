@@ -158,6 +158,23 @@ test('persiste meses independientes, ordena los guardados, propaga errores y per
     await saveMensuales(meses);
     assert.deepEqual(await loadMensuales(), meses);
 
+    // Trimestre de trabajo y cierre mensual se conservan como elecciones independientes.
+    const { cargarPeriodos, guardarPeriodos } = await server.ssrLoadModule('/src/periodos-storage.js');
+    assert.equal(await cargarPeriodos(), null);
+    const periodos = { mesTrabajo: '2027-01', mesListado: '2027-01', mesMensual: '2026-12' };
+    const guardandoPeriodos = guardarPeriodos(periodos);
+    periodos.mesTrabajo = '2027-04';
+    await guardandoPeriodos;
+    assert.equal((await cargarPeriodos()).mesTrabajo, '2027-01');
+    assert.equal((await cargarPeriodos()).mesMensual, '2026-12');
+    fail = true;
+    await assert.rejects(guardarPeriodos(periodos), /Sin espacio/);
+    assert.equal((await cargarPeriodos()).mesTrabajo, '2027-01');
+    fail = false;
+    await guardarPeriodos(periodos);
+    assert.deepEqual(await cargarPeriodos(), periodos);
+    assert.deepEqual(await loadMensuales(), meses);
+
     // El mismo contrato se comprueba a través de los comandos reales del plugin
     // de Tauri, simulando únicamente el transporte nativo.
     globalThis.isTauri = true;

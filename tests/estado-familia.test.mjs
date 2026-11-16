@@ -18,10 +18,12 @@ test('Los documentos de adultos y las fechas compartidas son obligatorios', () =
   f.personas.push({ id: 'm', nombre: 'Luis', apellidos: 'Prueba', documento: '' });
   assert.equal(estado(f, hoy)[0], 'incomplete');
   f.personas[1].menor = true;
+  assert.equal(estado(f, hoy)[0], 'incomplete'); // También necesita nacimiento si es menor.
+  f.personas[1].nacimiento = '2020-01-01';
   assert.equal(estado(f, hoy)[0], 'ok');
 });
 
-test('La vigencia sigue caducada aunque tenga una próxima cita válida', () => {
+test('La vigencia caducada distingue si tiene una próxima cita válida', () => {
   for (const proximaCita of ['', '2026-10-13', '2026-02-30']) {
     const f = familia({ vigencia: '2026-10-01', proximaCita });
     assert.equal(estado(f, hoy)[0], 'expired');
@@ -29,7 +31,8 @@ test('La vigencia sigue caducada aunque tenga una próxima cita válida', () => 
   }
   for (const proximaCita of ['2026-10-14', '2026-10-15']) {
     const f = familia({ vigencia: '2026-10-01', proximaCita });
-    assert.deepEqual(estado(f, hoy), ['expired', 'Caducada']);
+    assert.deepEqual(estado(f, hoy), ['warn', 'Caducada · Cita concertada']);
+    assert.match(descripcionEstado(f, hoy), /No requiere revisión por este motivo/);
     assert.deepEqual(erroresFamilia(f, hoy), []);
   }
 });
@@ -37,7 +40,7 @@ test('La vigencia sigue caducada aunque tenga una próxima cita válida', () => 
 test('Servicios sociales No utiliza la vigencia automática para el estado', () => {
   const f = familia({ serviciosSociales: false, derivacion: '2026-07-01', vigencia: '2027-01-01' });
   assert.deepEqual(estado(f, hoy), ['expired', 'Caducada']);
-  assert.match(descripcionEstado(f, hoy), /continúa de alta.*puede contar en el mensual.*aunque no tenga cita/);
+  assert.match(descripcionEstado(f, hoy), /continúa de alta.*puede contar en el mensual.*con una cita válida/);
   assert.deepEqual(estado(familia({ serviciosSociales: false, derivacion: '2026-10-01' }), hoy), ['ok', 'Correcta']);
   const antigua = familia({ serviciosSociales: false, derivacion: '2026-01-01' });
   assert.deepEqual(estado(antigua, hoy), ['expired', 'Fuera de recuento']);
@@ -66,5 +69,25 @@ test('Mantiene el aviso de 60 días y permite completar datos casilla a casilla'
   const editada = editarPersona(f, 't', 'nombre', 'Ana María', hoy);
   assert.equal(estado(editada, hoy)[0], 'expired');
   const completada = editarPersona(editada, 't', 'proximaCita', '2026-10-15', hoy);
-  assert.deepEqual(estado(completada, hoy), ['expired', 'Caducada']);
+  assert.deepEqual(estado(completada, hoy), ['warn', 'Caducada · Cita concertada']);
+});
+
+test('la vigencia próxima indica cita concertada solo con una cita válida del titular', () => {
+  for (const vigencia of ['2026-10-14', '2026-11-01', '2026-12-13']) {
+    const f = familia({ vigencia, proximaCita: '2026-10-14' });
+    assert.deepEqual(estado(f, hoy), ['warn', 'Próxima · Cita concertada']);
+    assert.match(descripcionEstado(f, hoy), /titular ya tiene una cita válida/);
+    assert.equal(estado(f, new Date(2026, 9, 15))[1], 'Fuera de plazo');
+  }
+  assert.deepEqual(estado(familia({ vigencia: '2026-11-01', proximaCita: '' }), hoy), ['warn', 'Próxima']);
+  assert.equal(estado(familia({ vigencia: '2026-11-01', proximaCita: '2026-10-15', documento: '' }), hoy)[1], 'Sin completar');
+  assert.equal(estado({ ...familia({ vigencia: '2026-11-01', proximaCita: '2026-10-15' }), deAlta: false }, hoy)[1], 'De baja');
+});
+
+test('la cita concertada caducada respeta el día 90 y deja de aplicarse al pasar la cita o el plazo', () => {
+  const f = familia({ vigencia: '2026-07-21', proximaCita: '2026-10-19' });
+  assert.deepEqual(estado(f, new Date(2026, 9, 19)), ['warn', 'Caducada · Cita concertada']);
+  assert.deepEqual(estado(f, new Date(2026, 9, 20)), ['expired', 'Fuera de recuento']);
+  const pasada = familia({ vigencia: '2026-10-01', proximaCita: '2026-10-14' });
+  assert.deepEqual(estado(pasada, new Date(2026, 9, 15)), ['expired', 'Fuera de plazo']);
 });

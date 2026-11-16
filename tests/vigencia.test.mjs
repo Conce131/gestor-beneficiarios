@@ -7,35 +7,39 @@ import { resumen } from '../src/reparto.mjs';
 import { estado } from '../src/estado-familia.mjs';
 import { erroresFamilia } from '../src/validacion.mjs';
 
+// Referencia local fija: Date numérico usa meses desde 0 (9 = octubre).
+// Desde 2026-07-21 hasta este día hay 90 días: permite probar el límite completo.
 const hoy = new Date(2026, 9, 19, 23, 50);
 const titular = { id: 't', titular: true, nombre: 'Ana', apellidos: 'Prueba', documento: 'DOC',
   nacimiento: '1980-01-01', derivacion: '2026-01-01', vigencia: '2026-07-21' };
-const familia = cambios => ({ id: 'f', numero: 1, personas: [{ ...titular, ...cambios }, { id: 'm', menor: true }] });
+const familia = cambios => ({ id: 'f', numero: 1, personas: [{ ...titular, ...cambios }, { id: 'm', menor: true, nacimiento: '2020-01-01' }] });
 
-test('sin cita cuentan las vigencias vigentes y caducadas hasta 90 días', () => {
-  for (const vigencia of ['2026-10-20', '2026-10-19', '2026-10-18', '2026-07-22', '2026-07-21']) {
+test('sin cita solo cuentan las vigencias al día, incluido el día de vencimiento', () => {
+  for (const vigencia of ['2026-10-20', '2026-10-19']) {
     const f = familia({ vigencia });
     assert.equal(motivoExclusion(f, hoy), '');
-    const r = resumen([f], hoy);
-    assert.equal(r.personas, 2);
-    assert.equal(r.familias, 1);
-    assert.equal(r.tamanos[1], 1);
+    assert.equal(resumen([f], hoy).personas, 2);
+  }
+  for (const vigencia of ['2026-10-18', '2026-07-22', '2026-07-21']) {
+    const f = familia({ vigencia });
+    assert.match(motivoExclusion(f, hoy), /falta una próxima cita/);
+    assert.equal(resumen([f], hoy).personas, 0);
+    f.personas[0].proximaCita = '2026-10-19';
+    assert.equal(resumen([f], hoy).personas, 2);
   }
   const f = familia({ serviciosSociales: false, derivacion: '2026-07-18', vigencia: '2027-01-01' });
-  assert.equal(resumen([f], hoy).personas, 2);
-  // La cita sigue pendiente aunque la familia cuente.
+  assert.equal(resumen([f], hoy).personas, 0);
   assert.ok(erroresFamilia(f, hoy).some(e => e.campo === 'proximaCita'));
 });
 
-test('sin cita del titular cuentan el día 90 y dejan de contar el 91', () => {
+test('la cita del miembro no sustituye a la del titular para contar durante la caducidad', () => {
   const f = familia({});
-  assert.equal(motivoExclusion(f, hoy), '');
-  assert.equal(resumen([f], hoy).personas, 2);
+  assert.match(motivoExclusion(f, hoy), /falta una próxima cita/);
+  assert.equal(resumen([f], hoy).personas, 0);
   f.personas[1].proximaCita = '2026-10-19';
-  assert.equal(resumen([f], hoy).personas, 2);
+  assert.equal(resumen([f], hoy).personas, 0);
   f.personas[0].proximaCita = '2026-10-19';
   assert.equal(resumen([f], hoy).personas, 2);
-  f.personas[0].proximaCita = '';
   assert.equal(resumen([f], new Date(2026, 9, 20)).personas, 0);
 });
 
@@ -103,10 +107,10 @@ test('marcar, cambiar derivación, guardar y desmarcar conserva siempre la vigen
 });
 
 test('altas, restauraciones, validación y recuento usan el origen compartido y la fecha automática', () => {
-  const f = familia({ serviciosSociales: false, vigencia: '', derivacion: '2026-07-21' });
+  const f = familia({ serviciosSociales: false, vigencia: '', derivacion: '2026-07-21', proximaCita: '2026-10-21' });
   assert.deepEqual(erroresFamilia(f, hoy), []);
   assert.equal(resumen([f], hoy).personas, 2);
-  const [alta] = incorporarAlta([f], { familiaId: 'f', persona: { id: 'nuevo', menor: true } }, hoy);
+  const [alta] = incorporarAlta([f], { familiaId: 'f', persona: { id: 'nuevo', menor: true, nacimiento: '2020-01-01' } }, hoy);
   assert.equal(vigenciaAplicada(alta.personas.at(-1)), '2026-10-21');
   const restaurada = restaurarMiembro(f, { id: 'r', menor: true, serviciosSociales: true }, 2);
   assert.equal(vigenciaAplicada(restaurada.personas.at(-1)), '2026-10-21');
@@ -122,18 +126,19 @@ test('el límite usa días de calendario incluso durante cambios de hora', () =>
 });
 
 
-test('las citas escritas inválidas no excluyen del recuento durante los 90 días', () => {
+test('las citas pasadas, inválidas o posteriores al margen excluyen durante la caducidad', () => {
   for (const proximaCita of ['2026-10-18', '2027-01-17', '2026-02-30']) {
-    const f = familia({ vigencia: '2026-10-18' });
-    f.personas[1].proximaCita = proximaCita;
-    assert.equal(motivoExclusion(f, hoy), '');
-    assert.equal(resumen([f], hoy).personas, 2);
+    const f = familia({ vigencia: '2026-10-18', proximaCita });
+    assert.match(motivoExclusion(f, hoy), /Fuera del recuento/);
+    assert.equal(resumen([f], hoy).personas, 0);
   }
 });
 
-test('la vigencia automática respeta los límites de 89, 90 y 91 días sin cita', () => {
+test('la vigencia automática exige cita y respeta los límites de 89, 90 y 91 días', () => {
   const f = familia({ serviciosSociales: false, derivacion: '2026-04-21', vigencia: '2027-01-01' });
   assert.equal(vigenciaAplicada(f.personas[0]), '2026-07-21');
+  assert.equal(resumen([f], new Date(2026, 9, 18)).personas, 0);
+  f.personas[0].proximaCita = '2026-10-19';
   assert.equal(resumen([f], new Date(2026, 9, 18)).personas, 2);
   assert.equal(resumen([f], new Date(2026, 9, 19)).personas, 2);
   assert.equal(resumen([f], new Date(2026, 9, 20)).personas, 0);
@@ -148,13 +153,14 @@ test('puede guardarse la cita antes del vencimiento para preparar la renovación
   assert.equal(resumen([editada], hoy).personas, 2);
 });
 
-test('día 90 cuenta toda la familia y el día 91 excluye todos sus miembros con cualquier cita', () => {
+test('día 90 exige cita válida y el día 91 excluye todos los miembros con cualquier cita', () => {
   for (const proximaCita of ['', '2026-10-18', '2026-10-19', '2026-10-21']) {
     const f = familia({ proximaCita });
     const incluido = resumen([f], hoy);
-    assert.equal(incluido.personas, 2);
-    assert.equal(incluido.familias, 1);
-    assert.equal(incluido.tamanos[1], 1);
+    const valida = proximaCita === '2026-10-19';
+    assert.equal(incluido.personas, valida ? 2 : 0);
+    assert.equal(incluido.familias, valida ? 1 : 0);
+    assert.equal(incluido.tamanos[1], valida ? 1 : 0);
     const excluido = resumen([f], new Date(2026, 9, 20));
     assert.equal(excluido.personas, 0);
     assert.equal(excluido.familias, 0);
@@ -174,8 +180,19 @@ test('No Servicios sociales limita a tres meses sin ampliar una vigencia menor',
 
 test('el recuento y las citas usan la vigencia corta, sin prolongar el margen de renovación', () => {
   const f = familia({ serviciosSociales: false, derivacion: '2026-05-01', vigencia: '2026-06-01' });
+  assert.equal(resumen([f], new Date(2026, 7, 30)).personas, 0);
+  f.personas[0].proximaCita = '2026-08-30';
   assert.equal(resumen([f], new Date(2026, 7, 30)).personas, 2);
   assert.equal(resumen([f], new Date(2026, 7, 31)).personas, 0);
   assert.match(errorProximaCita(f.personas[0], '2026-08-31', new Date(2026, 7, 1)), /90 días/);
   assert.throws(() => editarPersona(f, 't', 'vigencia', '2026-02-30', hoy), /Desmarca No/);
+});
+
+
+test('la cita no condiciona el recuento si la vigencia sigue al día', () => {
+  for (const proximaCita of ['', '2026-10-18', '2026-02-30', '2027-12-31']) {
+    const f = familia({ vigencia: '2026-10-19', proximaCita });
+    assert.equal(motivoExclusion(f, hoy), '');
+    assert.equal(resumen([f], hoy).personas, 2);
+  }
 });

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sheetBytes } from './helpers/workbook.mjs';
 import { readFile } from 'node:fs/promises';
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -13,18 +14,19 @@ const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const parse = bytes => new DOMParser().parseFromString(strFromU8(bytes), 'application/xml');
 const celda = (doc, ref) => [...doc.getElementsByTagNameNS(NS, 'c')].find(c => c.getAttribute('r') === ref);
 
-test('el trimestral exportado conserva la familia que causó baja, con una referencia temporal fija', async () => {
+test('el trimestral conserva la familia que causó baja y fija las edades, manteniendo los avisos actuales', async () => {
   const plantilla = await readFile(new URL('../Modelo  listado v(2.0).xlsx', import.meta.url));
   const f = iniciarSeguimiento({ id: 'f-1', numero: 1, personas: [{ titular: true, nombre: 'Ana', apellidos: 'Prueba', documento: 'PRUEBA', nacimiento: '1980-01-01', derivacion: '2026-01-01', vigencia: '2026-06-01' }] }, '2026-07');
   const baja = cambiarAlta(f, '2026-08', false);
   const listado = familiasRecuentoTrimestral([baja], '2026-09');
   assert.equal(listado.length, 1);
   const files = unzipSync(buildWorkbook(plantilla, listado, undefined, { trimestre: '2026-09' }));
-  const resumen = parse(files['xl/worksheets/sheet3.xml']);
+  const resumen = parse(sheetBytes(files, 'Resumen'));
   assert.equal(celda(resumen, 'Q2').getElementsByTagNameNS(NS, 'f')[0].textContent, 'IF(N2="",0,1)');
-  assert.doesNotMatch(strFromU8(files['xl/worksheets/sheet1.xml']), /TODAY\(\)/);
-  assert.doesNotMatch(strFromU8(files['xl/worksheets/sheet3.xml']), /TODAY\(\)/);
+  assert.match(celda(resumen, 'P2').getElementsByTagNameNS(NS, 'f')[0].textContent, /TODAY\(\)/);
   const lista = parse(files['xl/worksheets/sheet1.xml']);
+  assert.doesNotMatch(celda(lista, 'G2').getElementsByTagNameNS(NS, 'f')[0].textContent, /TODAY\(\)/);
+  assert.match(celda(lista, 'J2').getElementsByTagNameNS(NS, 'f')[0].textContent, /TODAY\(\)/);
   assert.equal(celda(lista, 'A2').textContent, '1');
   assert.match(celda(lista, 'C2').textContent, /Ana/);
   assert.equal(activarAltas(crearMensual('2026-08'), [baja]).altas.length, 0);

@@ -1,5 +1,12 @@
 # Funcionamiento del Excel 2.0
 
+> Esta guía conserva explicaciones de una revisión anterior. La documentación
+> actualizada al 06/11/2026 está en [Modelo de listado 2.0](docs/LISTADO-2.0.md),
+> con un [inventario regenerable](docs/LISTADO-2.0-INVENTARIO.md) de todas las
+> fórmulas, formatos condicionales y validaciones del archivo actual.
+> En particular, el aviso de I vacía ya exceptúa origen No, M vacía no se
+> resalta y existe un aviso de cita vacía cuando J es negativo.
+
 Archivo revisado: `Modelo  listado v(2.0).xlsx`.
 Revisión: 22/10/2026. Esta guía describe las fórmulas guardadas en ese archivo y su relación con el código de la aplicación. El anexo reproduce las fórmulas del archivo actual, no solo las del generador. La plantilla incluye a las familias durante los primeros 90 días de caducidad, incluido el día 90, aunque no tengan cita. El reparto del Excel está ahora en el libro mensual independiente; la pantalla Reparto de la app utiliza ahora los datos del resumen mensual seleccionado. Revisión del XML; no se ha recalculado en Excel o LibreOffice.
 

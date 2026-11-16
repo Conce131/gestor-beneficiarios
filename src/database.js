@@ -1,3 +1,9 @@
+/**
+ * Persistencia del listado completo: IndexedDB en navegador; Store en Tauri.
+ * Cada guardado captura una copia y reemplaza el listado. En escritorio se
+ * serializan las escrituras y se conserva el anterior no vacío para recuperación.
+ * Los mensuales se guardan aparte: esta operación no los incluye.
+ */
 import { openBrowserDatabase } from './browser-database.js';
 import { isTauri } from "@tauri-apps/api/core";
 import { load } from "@tauri-apps/plugin-store";

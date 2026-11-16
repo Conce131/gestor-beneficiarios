@@ -1,5 +1,5 @@
 import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
-import { validarMensual, erroresExportacionMensual, resumenMensual, nombreMes } from './mensual.mjs';
+import { validarMensual, erroresExportacionMensual, resumenMensual, nombreMes, GRUPOS_MENSUALES } from './mensual.mjs';
 import { MAX_REPARTO_FILAS, envases } from './reparto.mjs';
 
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -61,10 +61,15 @@ export function buildMonthlyWorkbook(templateBytes, datos) {
   write('C2', datos.entidad.trim());
   write('G2', primerDiaExcel(datos.mes));
   datos.tamanos.forEach((n, i) => write(`C${4 + i}`, n));
-  datos.edades.forEach((n, i) => write(`E${4 + i}`, n));
+  GRUPOS_MENSUALES.forEach((label, i) => {
+    write(`D${4 + i}`, label);
+    write(`E${4 + i}`, datos.edades[i + 1]);
+  });
+  write('D7', '');
+  write('E7', '');
   write('F4', r.familias, 'SUM(C4:C13)');
   write('G4', r.personas, 'SUMPRODUCT(B4:B13,C4:C13)');
-  write('E8', r.porEdad, 'SUM(E4:E7)');
+  write('E8', r.porEdad, 'SUM(E4:E6)');
   const formulaControl = 'IF(G4=E8,"Recuento correcto: los totales coinciden.","Revisa los recuentos: los totales no coinciden.")';
   write('D9', 'Recuento correcto: los totales coinciden.', formulaControl);
   food('B10', `Cantd/Familias:  ${r.familias}`, '"Cantd/Familias:  "&SUM(D13:M13)');
@@ -79,7 +84,7 @@ export function buildMonthlyWorkbook(templateBytes, datos) {
     food(`B${fila}`, a.nombre);
     food(`C${fila}`, a.cantidad);
     // El modelo recibido contiene #REF! y un control de tres edades. Se
-    // reconstruyen las fórmulas con los cuatro grupos, incluido menor sin edad.
+    // reconstruyen las fórmulas con los tres grupos de edad conocida.
     const listo = `AND('Resumen mensual'!$E$8=$N$12,$N$12>0)`;
     food(`N${fila}`, r.puedeRepartir && a.cantidad !== '' ? Number(a.cantidad) / r.personas : '', `IFERROR(IF($C${fila}="","",IF(${listo},$C${fila}/$N$12,"")),"")`);
     for (const [j, col] of [...'DEFGHIJKLM'].entries()) {

@@ -1226,14 +1226,16 @@ dependencies = [
 
 [[package]]
 name = "gestor-beneficiarios"
-version = "0.9.0-beta.1"
+version = "0.9.0-beta.2"
 dependencies = [
+ "gtk",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-fs",
  "tauri-plugin-opener",
  "tauri-plugin-store",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]

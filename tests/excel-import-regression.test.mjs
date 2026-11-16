@@ -52,3 +52,15 @@ test('una fila con solo número de familia corta la agrupación anterior', () =>
   assert.equal(imported[0].personas.length, 1);
   assert.deepEqual(imported.issues.map(i => i.row), [3, 4]);
 });
+
+test('un titular menor se rechaza sin promover a sus miembros ni mezclar la siguiente familia', () => {
+  const menor = titular(2, 10).replace('</row>', text('F2', '08/10/2008') + '</row>');
+  const miembro = row(3, [text('C3', 'Luis'), text('D3', 'Prueba'), text('E3', 'MIEMBRO')]);
+  const adulto = titular(4, 20).replace('</row>', text('F4', '07/10/2008') + '</row>');
+  const imported = importWorkbook(libro([menor, miembro, adulto]), { hoy: new Date(2026, 9, 7) });
+  assert.deepEqual(imported.map(f => f.numero), [20]);
+  assert.equal(imported[0].personas[0].nacimiento, '2008-10-07');
+  assert.deepEqual(imported.issues.map(issue => issue.row), [2, 3]);
+  assert.match(imported.issues[0].reason, /titular debe tener 18 años o más/);
+  assert.match(imported.issues[1].reason, /titular no es válido/);
+});

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guía rápida · Gestor de beneficiarios</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #eef2f5; color: #233b49; font: 15px/1.4 Arial, sans-serif; }
+    main { max-width: 210mm; margin: 24px auto; padding: 14mm; background: white; }
+    h1 { margin: 0 0 6px; color: #193f55; font-size: 27px; }
+    h2 { margin: 16px 0 6px; color: #193f55; font-size: 17px; }
+    p { margin: 6px 0 10px; }
+    .meta, footer { color: #526875; font-size: 12px; }
+    .intro { padding: 10px 12px; background: #edf5f8; border-left: 4px solid #245b7a; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid #d6e0e7; }
+    th { background: #edf5f8; }
+    ol { margin: 6px 0 12px; padding-left: 23px; }
+    li { margin: 5px 0; }
+    footer { margin-top: 15px; border-top: 1px solid #d6e0e7; padding-top: 8px; }
+    .print-help { max-width: 210mm; margin: 16px auto; padding: 0 15px; font-size: 13px; }
+    @page { size: A4; margin: 12mm; }
+    @media print {
+      body { background: white; font-size: 10pt; line-height: 1.3; }
+      main { margin: 0; padding: 0; max-width: none; }
+      .print-help { display: none; }
+      h1 { font-size: 21pt; } h2 { font-size: 12pt; margin-top: 12px; }
+      table { font-size: 9.5pt; } th, td { padding: 6px; }
+      .meta, footer { font-size: 8.5pt; }
+      tr, .intro { break-inside: avoid; } h2 { break-after: avoid; }
+    }
+    @media screen and (max-width: 650px) { main { margin: 10px; padding: 20px; } }
+  </style>
+</head>
+<body>
+  <p class="print-help">Puedes consultar esta guía sin conexión. Para imprimir o guardar como PDF: Ctrl+P, papel A4.</p>
+  <main>
+    <h1>Gestor de beneficiarios · Guía rápida</h1>
+    <p class="meta">Versión de prueba 0.9.0-beta.2 · 04/11/2026 · Referencia para la entidad</p>
+    <p class="intro">Permite mantener las familias y sus miembros al día, revisar las altas y bajas y preparar los documentos del mes y del trimestre. Funciona sin conexión y guarda los cambios en este ordenador.</p>
+
+    <h2>1. Empezar con vuestro Excel de prueba</h2>
+    <ol>
+      <li>Comprueba el <strong>trimestre de trabajo</strong>. Si aparece en consulta, pulsa <strong>Trabajar en este trimestre</strong>. Revisa el mes indicado en <strong>Altas y bajas desde</strong>.</li>
+      <li>Abre <strong>Trimestral → Cargar Excel → Seleccionar Excel</strong>. Usa un <strong>.xlsx con la hoja Listado y las columnas de la plantilla</strong>.</li>
+      <li>Revisa las familias detectadas y los avisos antes de confirmar. En una primera instalación, comprueba después que el número de familias y personas coincide con tu archivo.</li>
+    </ol>
+    <p><strong>Al importar:</strong> el archivo original no se modifica. Si ya hay familias en la aplicación, las ausentes del Excel pasan a baja y las bajas anteriores no se reactivan automáticamente. Para el ensayo, utiliza una instalación sin datos reales.</p>
+
+    <h2>2. Dónde hacer cada tarea</h2>
+    <table>
+      <thead><tr><th scope="col">Apartado</th><th scope="col">Para qué sirve</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Inicio</strong></td><td>Ver cifras generales, pendientes y accesos al trabajo del periodo.</td></tr>
+        <tr><td><strong>Trimestral → Listado</strong></td><td>Buscar por nombre, documento o número; añadir familias y miembros; corregir datos y renovar derivaciones. Elige <strong>Tabla</strong> o <strong>Listado y ficha</strong>.</td></tr>
+        <tr><td><strong>Trimestral → Resumen del listado</strong></td><td>Consultar las cifras de participación del trimestre. El <strong>Excel trimestral</strong> se genera desde Listado.</td></tr>
+        <tr><td><strong>Mensual → Altas y bajas</strong></td><td>Registrar la situación desde el mes elegido y revisar si cada familia está incluida en el recuento.</td></tr>
+        <tr><td><strong>Mensual → Resumen mensual</strong></td><td>Indicar la entidad, comprobar totales y <strong>Generar Excel mensual</strong>. También permite copiar la imagen o preparar un correo.</td></tr>
+        <tr><td><strong>Mensual → Reparto</strong></td><td>Introducir cantidades de alimentos y calcular el reparto por tamaño familiar. Su uso es opcional; revisa los redondeos.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>3. Lo esencial al trabajar</h2>
+    <p><strong>Guardado automático:</strong> escribe y pulsa Tab o sal de la casilla; comprueba el mensaje <strong>Guardado</strong>. Un dato guardado puede seguir incompleto. Revisa los pendientes. El titular debe ser adulto; derivación y vigencia se comparten con toda la familia.</p>
+    <p><strong>Periodos:</strong> el trimestre y el mes mensual se eligen por separado. Una baja continúa los meses siguientes hasta registrar una nueva alta. Para una salida habitual usa <strong>Dar de baja</strong>; conserva el historial familiar.</p>
+    <p><strong>Quién cuenta:</strong> el mensual automático comprueba el alta y la vigencia al cierre del mes. Si la vigencia ha caducado, solo admite hasta 90 días con una cita válida desde el cierre y dentro de ese plazo. Consulta el motivo de «No incluida». El trimestral conserva la participación anterior, por lo que sus cifras pueden diferir. Un mensual manual conserva sus cifras hasta cambiar el modo.</p>
+
+    <h2>4. Cerrar el trabajo y comentar la prueba</h2>
+    <p>Comprueba mes, entidad y totales; genera el Excel y ábrelo para revisarlo. <strong>Preparar correo</strong> crea un borrador: tú revisas y envías. Conserva los Excel; el trimestral permite trasladar familias, pero <strong>no incluye el historial mensual completo</strong>. Los ordenadores no se sincronizan.</p>
+    <p>Para el feedback, anota <strong>qué intentabas hacer, en qué pantalla, qué ocurrió y qué esperabas</strong>. Prueba a buscar y editar una familia, registrar una baja y una vuelta, y generar ambos Excel. Usa la hoja de comentarios incluida.</p>
+    <footer>Antes de cerrar, comprueba el guardado. La ayuda de cada apartado amplía estas indicaciones.</footer>
+  </main>
+</body>
+</html>

@@ -1,6 +1,6 @@
 {
   "name": "gestor-beneficiarios",
-  "version": "0.9.0-beta.2",
+  "version": "0.9.0-beta.3",
   "description": "Aplicación web local y offline para facilitar la gestión de familias y beneficiarios por parte de entidades colaboradoras de un banco de alimentos.",
   "main": "index.js",
   "scripts": {

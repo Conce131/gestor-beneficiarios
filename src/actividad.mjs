@@ -7,7 +7,8 @@
  */
 import { diaFecha, motivoExclusion, vigenciaAplicada } from './vigencia.mjs';
 import { tieneDatosBeneficiario, resumen } from './reparto.mjs';
-import { recuentoAtenciones, validarAtenciones } from './atenciones.mjs';
+import { MAX_MIEMBROS_MENSUAL, personaParaRecuento, recuentoAtenciones, validarAtenciones } from './atenciones.mjs';
+import { registrosRecuentoMensual } from './mensual.mjs';
 
 const mesValido = m => typeof m === 'string' && /^(?:19|[2-9]\d)\d{2}-(?:0[1-9]|1[0-2])$/.test(m);
 export function finMes(mes) {
@@ -22,6 +23,16 @@ export function mesesTrimestre(mes) {
 }
 const ultima = (filas, mes) => filas.filter(f => f.mes <= mes).sort((a, b) => a.mes.localeCompare(b.mes)).at(-1);
 const datos = f => ({ numero: f.numero, personas: structuredClone(f.personas) });
+// La ficha vigente es independiente del periodo; las instantáneas anteriores se conservan.
+export function actualizarFichaUnica(f) {
+  if (f.fichaActual) return f;
+  const versiones = f.seguimiento?.versiones ?? [];
+  const reciente = [...versiones].sort((a, b) => a.mes.localeCompare(b.mes)).at(-1);
+  const actual = reciente ?? f;
+  const distintas = new Set(versiones.map(v => JSON.stringify(datos(v)))).size > 1;
+  return { ...f, ...datos(actual), fichaAntesUnificar: datos(f), fichaActual: datos(actual), revisarFichaMigrada: distintas };
+}
+const fichaVigente = f => f.fichaActual ?? datos(f);
 export function iniciarSeguimiento(familia, mes, origen = 'alta') {
   finMes(mes);
   if (familia.seguimiento) return familia;
@@ -47,7 +58,7 @@ export function mesBajaFamilia(familia, mes) {
   return baja;
 }
 
-/** Última versión y estado hasta mes; null si no existen. Sin historial asume alta. */
+/** Ficha vigente y estado del mes; null sin participación. Compatibilidad con versiones sin migrar. */
 export function familiaEnMes(familia, mes) {
   const s = familia.seguimiento;
   if (!s) return { ...familia, deAlta: true };
@@ -55,7 +66,7 @@ export function familiaEnMes(familia, mes) {
   const version = ultima(s.versiones, mes);
   const estado = ultima(s.estados, mes);
   if (!version || !estado) return null;
-  return { ...familia, numero: version.numero, personas: structuredClone(version.personas), deAlta: estado.alta, mesBaja: mesBajaFamilia(familia, mes) };
+  return { ...familia, numero: (familia.fichaActual ?? version).numero, personas: structuredClone((familia.fichaActual ?? version).personas), deAlta: estado.alta, mesBaja: mesBajaFamilia(familia, mes) };
 }
 export function cambiarAlta(familia, mes, alta) {
   finMes(mes);
@@ -74,6 +85,7 @@ export function guardarVersiones(anteriores, siguientes, mes) {
   return siguientes.map(f => {
     const anterior = anteriores.find(a => a.id === f.id);
     let copia = iniciarSeguimiento(f, mes);
+    copia = { ...copia, fichaActual: datos(f), revisarFichaMigrada: false };
     if (!anterior || JSON.stringify(datos(anterior)) !== JSON.stringify(datos(f)) || JSON.stringify(datos(familiaEnMes(copia, mes) ?? f)) !== JSON.stringify(datos(f))) {
       copia = structuredClone(copia);
       copia.seguimiento.versiones = [...copia.seguimiento.versiones.filter(v => v.mes !== mes), { mes, ...datos(f) }].sort((a, b) => a.mes.localeCompare(b.mes));
@@ -101,8 +113,35 @@ export function filasAltas(familias, mes) {
   });
 }
 export function altasNoIncluidas(familias, mes) {
-  return filasAltas(familias, mes).filter(f => !f.desconocida && f.familia.deAlta === true
-    && !f.incluida && f.familia.personas.some(tieneDatosBeneficiario));
+  return filasAltas(familias, mes).flatMap(fila => {
+    if (fila.desconocida || fila.familia.deAlta !== true) return [];
+    const miembros = fila.familia.personas.filter(tieneDatosBeneficiario).length;
+    if (miembros > MAX_MIEMBROS_MENSUAL) return [{ ...fila, incluida: false, motivo: 'Más de 10 miembros' }];
+    return miembros > 0 && !fila.incluida ? [fila] : [];
+  });
+}
+
+export function esAltaNoIncluida({ familia, desconocida, incluida }) {
+  return !desconocida && familia?.deAlta === true && incluida === false;
+}
+
+// La ficha aporta la situación administrativa. El mensual conserva sus propias familias y miembros.
+export function filasAltasMensuales(datos, familias) {
+  const registros = registrosRecuentoMensual(datos);
+  const pendientes = new Map(registros?.map(registro => [registro.familiaId, registro]));
+  const conRecuento = (fila, registro) => {
+    const fueraDeModelo = Boolean(registro && registro.personas.length > MAX_MIEMBROS_MENSUAL);
+    return { ...fila, registro, fueraDeModelo, incluida: registros ? Boolean(registro && !fueraDeModelo) : null };
+  };
+  const filas = [];
+  for (const fila of filasAltas(familias, datos.mes)) {
+    const registro = pendientes.get(fila.familia.id);
+    pendientes.delete(fila.familia.id);
+    if (registro || fila.familia.personas.some(tieneDatosBeneficiario)) filas.push(conRecuento(fila, registro));
+  }
+  // Un expediente eliminado puede seguir formando parte del recuento conservado.
+  for (const registro of pendientes.values()) filas.push(conRecuento({ familia: null, desconocida: true }, registro));
+  return filas;
 }
 
 export function historialIncompleto(familias, mes) {
@@ -110,12 +149,13 @@ export function historialIncompleto(familias, mes) {
 }
 /** Recalcula solo el modo desde altas, con vigencia y edades al cierre del mes. */
 export function actualizarAltas(datosMes, familias) {
+  if (datosMes.cerrado) return datosMes;
   if (!datosMes.recuentoDesdeAltas) return datosMes;
   const fecha = finMes(datosMes.mes);
   const altas = filasAltas(familias, datosMes.mes).filter(f => f.incluida).map(({ familia: f }) => {
     const titular = f.personas.find(p => p.titular) ?? f.personas[0];
     return { familiaId: f.id, numero: f.numero, titular: [titular?.nombre, titular?.apellidos].filter(Boolean).join(' ').trim() || 'Titular sin nombre', fecha,
-      personas: f.personas.filter(tieneDatosBeneficiario).map(p => ({ nombre: [p.nombre, p.apellidos].filter(Boolean).join(' ').trim() || 'Menor sin nombre', nacimiento: String(p.nacimiento ?? ''), menor: Boolean(p.menor && !p.titular) })) };
+      personas: f.personas.filter(tieneDatosBeneficiario).map(p => personaParaRecuento(p, fecha)) };
   });
   const contadas = validarAtenciones(datosMes.mes, altas);
   const { tamanos, edades } = recuentoAtenciones({ atenciones: contadas });
@@ -146,7 +186,7 @@ export function familiasRecuentoTrimestral(familias, mes) {
       const vence = diaFecha(vigenciaAplicada(titular));
       if ((deBaja || (Number.isFinite(vence) && diaFecha(`${v.mes}-01`) <= vence + 90)) && (!elegida || v.mes >= (elegida.mes ?? meses[0]))) elegida = { ...f, ...v };
     }
-    if (elegida) resultado.push({ ...elegida, deAlta: situacion?.deAlta !== false, mesBaja: situacion?.mesBaja ?? '', mesReferencia: mes });
+    if (elegida) resultado.push({ ...elegida, ...structuredClone(f.fichaActual ?? datos(elegida)), deAlta: situacion?.deAlta !== false, mesBaja: situacion?.mesBaja ?? '', mesReferencia: mes });
   }
   return resultado;
 }
@@ -165,6 +205,25 @@ function incorporarBajaImportada(base, importada, mes) {
   return cambiarAlta(base, baja, false);
 }
 
+function conservarConfirmaciones(personas, anteriores) {
+  const normalizar = valor => String(valor ?? '').trim().toLocaleLowerCase('es');
+  const identificar = p => {
+    if (p.titular) return 'titular';
+    const documento = normalizar(p.documento);
+    if (documento) return `doc:${documento}`;
+    const nombre = [normalizar(p.nombre), normalizar(p.apellidos)].join(' ').trim();
+    return nombre || p.nacimiento ? `persona:${nombre}|${p.nacimiento ?? ''}` : '';
+  };
+  return personas.map(p => {
+    const identidad = identificar(p);
+    if (!identidad || personas.filter(persona => identificar(persona) === identidad).length !== 1) return p;
+    const coincidencias = anteriores.filter(persona => identificar(persona) === identidad);
+    if (coincidencias.length !== 1 || !coincidencias[0].tramosEdad) return p;
+    const porMes = new Map([...coincidencias[0].tramosEdad, ...(p.tramosEdad ?? [])].map(tramo => [tramo.mes, tramo]));
+    return { ...p, tramosEdad: [...porMes.values()] };
+  });
+}
+
 export function incorporarImportacion(anteriores, importadas, mes) {
   const usadas = new Set();
   const identidad = f => {
@@ -181,7 +240,9 @@ export function incorporarImportacion(anteriores, importadas, mes) {
       return incorporarBajaImportada(iniciarSeguimiento(f, inicio, 'importacion'), f, mes);
     }
     usadas.add(anterior.id);
-    const base = { ...f, id: anterior.id, observaciones: anterior.observaciones ?? '', seguimiento: structuredClone(iniciarSeguimiento(anterior, mes).seguimiento) };
+    const base = { ...f, id: anterior.id, observaciones: anterior.observaciones ?? '',
+      personas: conservarConfirmaciones(f.personas, anterior.personas),
+      seguimiento: structuredClone(iniciarSeguimiento(anterior, mes).seguimiento) };
     return incorporarBajaImportada(base, f, mes);
   });
   for (const anterior of anteriores) {

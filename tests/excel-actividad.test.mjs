@@ -34,10 +34,14 @@ test('el trimestral conserva la familia que causó baja y fija las edades, mante
 
 test('el Excel mensual usa la misma fotografía de altas que el recuento mostrado', async () => {
   const plantilla = await readFile(new URL('../MODELO RESUMEN MENSUAL.xlsx', import.meta.url));
-  const f = iniciarSeguimiento({ id: 'f-1', numero: 1, personas: [{ titular: true, nombre: 'Ana', nacimiento: '1980-01-01', vigencia: '2027-01-01' }] }, '2026-07');
+  const f = iniciarSeguimiento({ id: 'f-1', numero: 1, personas: [
+    { titular: true, nombre: 'Ana', nacimiento: '1980-01-01', vigencia: '2027-01-01' },
+    { nacimiento: '', tramosEdad: [{ mes: '2026-08', fecha: '2026-08-04', tramo: '0-2' }] },
+  ] }, '2026-07');
   const datos = activarAltas(crearMensual('2026-08', 'Entidad'), [f]);
   const files = unzipSync(buildMonthlyWorkbook(plantilla, datos));
   const hoja = parse(files['xl/worksheets/sheet1.xml']);
-  assert.equal(celda(hoja, 'C4').textContent, '1');
-  assert.equal(celda(hoja, 'E7').textContent, '1');
+  assert.equal(celda(hoja, 'C5').textContent, '1');
+  assert.equal(celda(hoja, 'E4').textContent, '1');
+  assert.equal(celda(hoja, 'E6').textContent, '1');
 });

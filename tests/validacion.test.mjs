@@ -94,6 +94,6 @@ test('el titular debe ser adulto incluso al completar el listado casilla a casil
       assert.match(errores[0].mensaje, /titular debe tener 18 años o más/);
     }
     assert.deepEqual(erroresFamilia({ personas: [{ ...titular, nacimiento: '2008-10-07' }] }, hoy, { permitirIncompletos }), []);
-    assert.match(erroresFamilia({ personas: [{ ...titular, menor: true }] }, hoy, { permitirIncompletos })[0].mensaje, /18 años o más/);
+    assert.deepEqual(erroresFamilia({ personas: [{ ...titular, menor: true }] }, hoy, { permitirIncompletos }), []);
   }
 });

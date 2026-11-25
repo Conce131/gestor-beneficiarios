@@ -65,12 +65,12 @@ test('la vigencia se evalúa al cierre: el día 90 cuenta y el 91 no; el trimest
   assert.equal(activarAltas(mensual('2026-10'), [iniciarSeguimiento(sinVigencia, '2026-07')]).altas.length, 0);
 });
 
-test('editar miembros en agosto no modifica los miembros contados en julio y conserva la fecha de cierre', () => {
+test('la ficha actualizada se usa al recalcular meses abiertos y conserva la fecha de cierre', () => {
   const f = iniciarSeguimiento(familia(), '2026-07');
   const editada = structuredClone(f);
   editada.personas.push({ id: 'menor', menor: true, nacimiento: '2024-08-15', nombre: 'Niño' });
   const [guardada] = guardarVersiones([f], [editada], '2026-08');
-  assert.equal(activarAltas(mensual('2026-07'), [guardada]).altas[0].personas.length, 1);
+  assert.equal(activarAltas(mensual('2026-07'), [guardada]).altas[0].personas.length, 2);
   const agosto = activarAltas(mensual('2026-08'), [guardada]);
   assert.equal(agosto.altas[0].personas.length, 2);
   assert.equal(agosto.altas[0].fecha, '2026-08-31');
@@ -97,7 +97,7 @@ test('la importación conserva expedientes e históricos; las ausentes pasan a b
   assert.equal(next.length, 2);
   assert.equal(familiaEnMes(next.find(f => f.id === a.id), '2026-09').deAlta, false);
   assert.equal(familiaEnMes(next.find(f => f.id === b.id), '2026-09').deAlta, false);
-  assert.equal(familiaEnMes(next.find(f => f.id === b.id), '2026-07').personas[0].nombre, 'Ana');
+  assert.equal(familiaEnMes(next.find(f => f.id === b.id), '2026-07').personas[0].nombre, 'Ana corregida');
   const colision = familia(1); colision.id = 'distinta'; colision.personas[0].documento = 'OTRO';
   assert.throws(() => incorporarImportacion([a], [colision], '2026-09'), /otro expediente/);
 });

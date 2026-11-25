@@ -82,35 +82,24 @@
   #sectionNavigation .quarter-period .month-picker-panel input{width:100%;height:34px}
   #sectionNavigation .quarter-period>[data-action="activateWorkingQuarter"]{min-height:34px;padding:6px 10px;border:1px solid #365b7d;background:#edf3f7;color:#24485e;font-size:12px;white-space:nowrap}
 
-  #app[data-view="mensual"] .monthly-share-actions{display:flex;flex-wrap:wrap;gap:8px}
-  #app[data-view="mensual"] .monthly-heading>div>p a{overflow-wrap:anywhere;color:#245b7a}
-  #app[data-view="mensual"] .monthly-entity{padding-left:4px;margin-left:0;max-width:544px}
-  #app[data-view="mensual"] .monthly-entity input:focus-visible{outline:2px solid #245b7a;outline-offset:-2px}
   .monthly-email-preview{margin:16px 0;padding:8px;border:1px solid #dbe3e8;border-radius:6px;background:#f5f8fa}
   .monthly-email-preview img{display:block;width:100%;height:auto}
 
   /* Títulos y explicaciones con una jerarquía común. */
-  #app[data-view="mensual"] .monthly-heading h2,
   #app[data-view="atenciones"] .attendance-heading h2,
   #app[data-view="importar"] .page-heading h2,
   #app[data-view="resumen"] .summary-heading h2,
   #app[data-view="reparto"] .reparto-heading h2{font-size:21px;line-height:1.3;color:#193f55}
-  #app[data-view="mensual"] .monthly-heading .section-eyebrow,
   #app[data-view="reparto"] .section-eyebrow{color:#865e42}
   #app[data-view="atenciones"] .attendance-heading .section-eyebrow{color:#705981}
   #app[data-view="importar"] .page-heading .section-eyebrow,
   #app[data-view="resumen"] .section-eyebrow{color:#365b7d}
-  #app[data-view="mensual"] .monthly-heading>div>p,
   #app[data-view="atenciones"] .attendance-heading>div>p,
   #app[data-view="importar"] .page-heading>div>p,
   #app[data-view="resumen"] .summary-date,
   #app[data-view="reparto"] .reparto-screen-description{font-size:13px;line-height:1.5}
 
   /* La información secundaria se presenta sin recuadros superpuestos. */
-  #app[data-view="mensual"] .monthly-attendance-source{padding:8px 0;border:0;border-bottom:1px solid #dbe3e8;border-radius:0;background:transparent}
-  #app[data-view="mensual"] .monthly-attendance-source>p>span{max-width:460px;line-height:1.5}
-  #app[data-view="mensual"] .monthly-grid>section{border-color:#e1e7ec}
-  #app[data-view="mensual"] .monthly-grid h3{margin-top:0}
   #app[data-view="atenciones"] .attendance-summary>div{padding:4px 12px;border:0;border-radius:0;background:transparent}
   #app[data-view="atenciones"] .attendance-summary>div+div{border-left:1px solid #dbe3e8}
   #app[data-view="atenciones"] .attendance-help{margin:4px 0 8px}
@@ -148,7 +137,7 @@
   #app[data-view="atenciones"] .active-families-table th{background:#24485e;color:#fff}
   #app[data-view="atenciones"] .active-families-table .badge.unknown{background:#e8edf1;color:#354d5c}
   #app[data-view="atenciones"] .active-families-table tr[data-status="baja"]>td{background:#fff8f4}
-  #app[data-view="atenciones"] .active-families-table td:nth-child(4){min-width:0;white-space:nowrap}
+  #app[data-view="atenciones"] .active-families-table .active-family-situation{min-width:0;white-space:nowrap}
   #app[data-view="atenciones"] .active-families-table tr[data-included="true"]>td:first-child{box-shadow:inset 4px 0 #48845b}
   #app[data-view="atenciones"] .active-families-table tr[data-status="alta"][data-included="false"]>td:first-child{box-shadow:inset 4px 0 #c69200}
   #app[data-view="atenciones"] .active-families-table tbody tr:is(:hover,:focus-within)>td{background:#eef5fa}
@@ -158,55 +147,11 @@
   #app[data-view="atenciones"] .active-families-table tbody tr[data-status="baja"]:is(:hover,:focus-within)>td:first-child{box-shadow:inset 4px 0 #c45d18}
   #app[data-view="atenciones"] .active-families-table .active-family-actions{flex-wrap:nowrap;gap:5px}
   #app[data-view="atenciones"] .active-families-table .active-family-actions button{flex:none;white-space:nowrap;min-height:28px;padding:4px 8px;font-size:12px}
-
-  /* Tarjetas densas: resultado, identidad y acciones en cuatro líneas. */
-  #app[data-view="atenciones"] .active-family-grid-wrap{padding:8px;background:#f5f7f9}
-  #app[data-view="atenciones"] .active-family-grid{grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}
-  #app[data-view="atenciones"] .active-family-card{display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid #cbd7df;border-radius:6px;background:#fff;color:#243b4b}
-  #app[data-view="atenciones"] .active-family-card[data-included],
-  #app[data-view="atenciones"] .active-family-grid .active-family-card[data-status]{background:#fff;border-color:#cbd7df}
-  #app[data-view="atenciones"] .active-family-grid .active-family-card[data-included="true"]{border-left:3px solid #48845b}
-  #app[data-view="atenciones"] .active-family-grid .active-family-card[data-status="alta"][data-included="false"]{border-left:3px solid #c69200}
-  #app[data-view="atenciones"] .active-family-grid .active-family-card[data-status="baja"][data-included="false"]{border-left:3px solid #c45d18}
-  #app[data-view="atenciones"] .active-family-grid .active-family-card{transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease}
-  #app[data-view="atenciones"] .active-family-grid .active-family-card:hover{transform:translateY(-1px);box-shadow:0 3px 9px #193f5526}
-  #app[data-view="atenciones"] .active-family-card:focus-within{outline:1px solid #6e94ae;outline-offset:1px}
-  #app[data-view="atenciones"] .active-card-heading{gap:8px;margin:0;min-height:21px}
-  #app[data-view="atenciones"] .active-card-number{padding:0;background:transparent;color:#193f55;font-size:14px;line-height:1.3;font-variant-numeric:tabular-nums}
-  #app[data-view="atenciones"] .active-card-inclusion{display:inline-flex;align-items:center;gap:4px;padding:2px 5px;border-radius:3px;background:#e3f1e7;color:#205330;font-size:11px;line-height:1.3;font-weight:700;white-space:nowrap}
-  #app[data-view="atenciones"] .active-card-inclusion::before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:currentColor}
-  #app[data-view="atenciones"] .active-family-card[data-included="false"] .active-card-inclusion{background:#fff0cc;color:#6e4b00}
-  #app[data-view="atenciones"] .active-family-card[data-status="baja"] .active-card-inclusion{background:#fbe5d6;color:#71330d}
-  #app[data-view="atenciones"] .active-family-card[data-status="desconocida"] .active-card-inclusion{background:#e8edf1;color:#354d5c}
-  #app[data-view="atenciones"] .active-card-holder{margin:0;overflow:visible;text-overflow:clip;font-size:13px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;color:#17364b}
-  #app[data-view="atenciones"] .active-card-meta{align-items:baseline;gap:8px;color:#3e5363;font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums}
-  #app[data-view="atenciones"] .active-card-meta>span:first-child{min-width:0;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
-  #app[data-view="atenciones"] .active-card-meta>span:last-child{flex:none;font-weight:700;color:#243b4b}
-  #app[data-view="atenciones"] .active-card-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;padding-top:5px;border-top:1px solid #e2e9ee}
-  #app[data-view="atenciones"] .active-card-reason{min-width:0;margin:0;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;color:#3e5363}
-  #app[data-view="atenciones"] .active-family-card[data-included="false"] .active-card-reason{color:#6e4b00}
-  #app[data-view="atenciones"] .active-family-card[data-status="baja"] .active-card-reason{color:#71330d}
-  #app[data-view="atenciones"] .active-family-card[data-status="desconocida"] .active-card-reason{color:#354d5c}
-  #app[data-view="atenciones"] .active-family-card .active-family-actions{flex:none;flex-wrap:nowrap;gap:4px;margin:0;padding:0}
-  #app[data-view="atenciones"] .active-family-card .active-family-actions button{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;min-height:28px;padding:0;border:1px solid #b8c9d4;border-radius:4px;background:#f4f8fa;color:#24485e}
-  #app[data-view="atenciones"] .active-family-card .active-family-actions button:hover:not(:disabled){background:#e4eef4;border-color:#7898ad;color:#193f55}
-  #app[data-view="atenciones"] .active-family-card .active-family-actions button[data-next-active="false"]:hover:not(:disabled){background:#fff1ed;border-color:#bd8876;color:#8a3f27}
-  #app[data-view="atenciones"] .active-family-card .active-family-actions button[data-next-active="true"]:hover:not(:disabled){background:#edf6ef;border-color:#78a886;color:#27603a}
-  #app[data-view="atenciones"] .active-family-card .active-family-actions .icon{width:15px;height:15px;margin:0}
-
-}
-@media screen and (max-width:440px){
-  #app[data-view="atenciones"] .active-family-grid{grid-template-columns:minmax(0,1fr)}
-}
-@media screen and (prefers-reduced-motion:reduce){
-  #app[data-view="atenciones"] .active-family-grid .active-family-card{transition:none}
-  #app[data-view="atenciones"] .active-family-grid .active-family-card:hover{transform:none}
 }
 @media screen and (max-width:420px){
   #app[data-view="resumen"] .summary-image>.card .summary{grid-template-columns:1fr}
 }
 @media screen and (max-width:650px){
-  #app[data-view="mensual"] .monthly-heading,
   #app[data-view="atenciones"] .attendance-heading{gap:10px}
   #app[data-view="atenciones"] .attendance-summary{flex-wrap:wrap;gap:8px}
   #app[data-view="atenciones"] .attendance-summary>div{min-width:100px;padding:4px 8px}
@@ -248,34 +193,10 @@
 .monthly-status-details{position:relative;font-size:12px}
 .monthly-status-details>summary{padding:5px 3px;cursor:pointer;white-space:nowrap;font-weight:600}
 .monthly-status-details .help-panel{top:calc(100% + 8px);width:370px;color:#3e4950}
-@media screen {
-  #app[data-view="mensual"]>.monthly-page{width:min(100%,1080px);padding-block:6px;scrollbar-gutter:stable}
-  #app[data-view="mensual"] .monthly-heading{gap:8px 16px;margin-bottom:8px}
-  #app[data-view="mensual"] .monthly-heading>div:first-child{min-width:0;flex:1 1 350px}
-  #app[data-view="mensual"] .monthly-heading .section-eyebrow{margin-bottom:2px}
-  #app[data-view="mensual"] .monthly-heading>div>p{margin-top:3px;font-size:12px}
-  #app[data-view="mensual"] .monthly-share-actions{gap:6px}
-  #app[data-view="mensual"] .monthly-share-actions>button{min-height:32px;font-size:12px;padding:5px 9px;border-radius:4px}
-  #app[data-view="mensual"] .monthly-entity{gap:3px;margin:0 0 6px;padding:0;max-width:none;font-size:12px}
-  #app[data-view="mensual"] .monthly-entity input{min-height:32px;padding:5px 9px;border-radius:4px}
-  #app[data-view="mensual"] .monthly-period-actions{gap:6px 16px;margin-bottom:6px;padding:5px 0 8px}
-  #app[data-view="mensual"] .monthly-period-actions>div{gap:6px}
-  #app[data-view="mensual"] .monthly-period-actions button{min-height:32px;padding:5px 9px;font-size:12px;border-radius:4px}
-  #app[data-view="mensual"] .monthly-period-actions p{font-size:11px;line-height:1.4}
-  #app[data-view="mensual"] .monthly-attendance-source{gap:6px 12px;margin-bottom:8px;padding:5px 0 7px}
-  #app[data-view="mensual"] .monthly-attendance-source>p{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px}
-  #app[data-view="mensual"] .monthly-attendance-source>p>span{font-size:11px}
-  #app[data-view="mensual"] .monthly-review{flex:none;margin:0 0 8px}
-  #app[data-view="mensual"] .monthly-grid{gap:12px}
-  #app[data-view="mensual"] .monthly-grid>section{padding:10px;border-radius:6px}
-  #app[data-view="mensual"] .monthly-grid h3{font-size:14px;margin-bottom:6px}
-}
 @media screen and (max-width:650px){
   .monthly-status{flex-wrap:wrap}
   .monthly-status .monthly-status-copy{flex-basis:calc(100% - 30px)}
   .monthly-status-actions{margin-left:25px;flex-wrap:wrap}
-  #app[data-view="mensual"] .monthly-heading>div:first-child{flex-basis:100%}
-  #app[data-view="mensual"] .monthly-period-actions p{flex-basis:100%}
 }
 @media screen {
   .home-panel-monthly .monthly-status{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:start;gap:8px 10px;margin:0 0 14px;padding:12px;border-color:var(--home-accent);background:#fff;color:var(--home-accent)}
@@ -299,14 +220,6 @@
 /* Altas fuera del recuento: aviso preventivo para el cierre mensual. */
 @media screen {
   .monthly-status[data-check="warn"]{background:#fffbef;border-color:#d8bd7a;color:#795512}
-  #app[data-view="mensual"] .monthly-excluded-notice{flex:none;margin:0 0 8px}
-  .attendance-summary>.active-excluded-total{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:0;margin:0;padding:8px 12px;border:1px solid #dbe3e8;border-radius:6px;background:#fff;color:#52616c;text-align:left;font:inherit;white-space:normal}
-  .attendance-summary>.active-excluded-total[data-warning="true"]{background:#fffbef;border-color:#d8bd7a;color:#795512}
-  .attendance-summary>.active-excluded-total:hover,.attendance-summary>.active-excluded-total[aria-pressed="true"]{box-shadow:inset 0 0 0 1px currentColor}
-  .attendance-summary>.active-excluded-total>strong{color:inherit;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
-  .attendance-summary>.active-excluded-total>span{display:flex;align-items:center;gap:5px;font-size:12px;line-height:1.4}
-  .active-excluded-total .icon{width:15px;height:15px;flex:none}
-  .attendance-summary>.active-excluded-total>small{font-size:11px;line-height:1.4}
 }
 
 /* El acceso al listado ocupa el mismo espacio con cualquier filtro. */
@@ -329,3 +242,14 @@
   #app[data-view="atenciones"] .attendance-page .attendance-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"search search" "filter edit" "view view"}
 }
 @media print{.active-list-action{display:none!important}}
+
+/* Mes activo junto al selector, también al consultar otro trimestre. */
+@media screen {
+  #sectionNavigation .quarter-working-month {display:flex;flex-direction:column;gap:2px;padding-right:12px;border-right:1px solid #c7d1db;line-height:1.4;text-align:left}
+  #sectionNavigation .quarter-working-month>span {font-size:12px;color:#52616c}
+  #sectionNavigation .quarter-working-month>strong {font-size:14px;font-weight:700;color:#193f55;white-space:nowrap}
+}
+@media screen and (max-width:480px) {
+  #sectionNavigation .quarter-period {grid-template-rows:auto;grid-auto-rows:auto}
+  #sectionNavigation .quarter-working-month {padding:0 0 6px;border-right:0;border-bottom:1px solid #dbe3e8}
+}

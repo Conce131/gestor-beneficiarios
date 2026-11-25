@@ -1,18 +1,21 @@
 import { erroresFamilia } from './validacion.mjs';
 import { errorProximaCita } from './vigencia.mjs';
+import { actualizarTramoEdad, edadCumplida, fechaLocal } from './edad.mjs';
 
-export function editarPersona(familia, personaId, campo, valor, hoy = new Date()) {
-  if (!['nombre', 'apellidos', 'documento', 'nacimiento', 'derivacion', 'vigencia', 'proximaCita', 'menor', 'serviciosSociales'].includes(campo)) {
+export function editarPersona(familia, personaId, campo, valor, hoy = new Date(), mes = fechaLocal(hoy).slice(0, 7)) {
+  if (!['nombre', 'apellidos', 'documento', 'nacimiento', 'derivacion', 'vigencia', 'proximaCita', 'tramosEdad', 'menor', 'serviciosSociales'].includes(campo)) {
     throw new Error('Este dato no se puede editar en el listado.');
   }
   const copia = structuredClone(familia);
   const persona = copia.personas.find(p => p.id === personaId);
   if (!persona) throw new Error('No se encontró la persona.');
   if (campo === 'menor' && persona.titular) throw new Error('El titular no puede marcarse como menor.');
+  if (campo === 'menor' && valor && edadCumplida(persona.nacimiento, fechaLocal(hoy)) >= 18) throw new Error('Esta persona es mayor de edad. Completa sus datos como adulto.');
   if (campo === 'vigencia' && persona.serviciosSociales === false) throw new Error('Desmarca No para editar la vigencia original.');
   if (campo === 'serviciosSociales' && !persona.titular) throw new Error('El origen de la derivación se indica en el titular.');
   if (campo === 'serviciosSociales' && typeof valor !== 'boolean') throw new Error('El origen de la derivación debe ser Sí o No.');
-  persona[campo] = valor;
+  if (campo === 'tramosEdad') actualizarTramoEdad(persona, valor, mes, fechaLocal(hoy));
+  else persona[campo] = valor;
   if (['derivacion', 'vigencia', 'serviciosSociales'].includes(campo)) copia.personas.forEach(p => {
     p[campo] = valor;
     if (campo === 'serviciosSociales') p.serviciosSocialesConfigurado = true;
@@ -22,12 +25,10 @@ export function editarPersona(familia, personaId, campo, valor, hoy = new Date()
     if (mensaje) throw new Error(mensaje);
   }
   if (campo === 'nacimiento') {
-    const fecha = new Date(`${valor}T00:00:00`);
-    let edad = hoy.getFullYear() - fecha.getFullYear();
-    if (hoy.getMonth() < fecha.getMonth() || (hoy.getMonth() === fecha.getMonth() && hoy.getDate() < fecha.getDate())) edad--;
-    persona.menor = !persona.titular && (valor ? edad < 18 : Boolean(persona.menor));
+    const edad = edadCumplida(valor, fechaLocal(hoy));
+    if (edad !== null) persona.menor = !persona.titular && edad < 18;
   }
-  const errores = erroresFamilia(copia, hoy, { permitirIncompletos: true });
+  const errores = erroresFamilia(copia, hoy, { permitirIncompletos: true, referenciaEdad: `${mes}-01` });
   if (errores.length) throw new Error(errores[0].mensaje);
   return copia;
 }

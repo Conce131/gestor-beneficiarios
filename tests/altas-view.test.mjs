@@ -1,22 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
-import { crearMensual } from '../src/mensual.mjs';
+import { crearMensual, resumenMensual, validarMensual } from '../src/mensual.mjs';
 import { iniciarSeguimiento, cambiarAlta, activarAltas, guardarVersiones } from '../src/actividad.mjs';
+import { cambiarOrigenRecuento, registrarAtencion } from '../src/atenciones.mjs';
 
-test('el resumen y las filas usan los miembros del mes consultado aunque la ficha actual esté vacía', async () => {
+test('las altas abiertas usan la ficha actual y omiten una ficha que ha quedado vacía', async () => {
   const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false } });
   try {
     const { paginaAltas } = await server.ssrLoadModule('/src/altas-view.js');
     const original = iniciarSeguimiento({ id: 'historica', numero: 1, personas: [{ titular: true, nombre: 'Ana', nacimiento: '1980-01-01', vigencia: '2027-01-01' }] }, '2026-07');
     const [actual] = guardarVersiones([original], [{ ...original, personas: [{ titular: true }] }], '2026-11');
     const datos = activarAltas(crearMensual('2026-10'), [actual]);
-    assert.equal(datos.altas.length, 1);
+    assert.equal(datos.altas.length, 0);
     for (const modo of ['tabla', 'cuadricula']) {
       const html = paginaAltas(datos, [actual], '', '', { modo });
-      assert.match(html, /<strong>1<\/strong><span>Familias incluidas de 1/);
-      assert.match(html, /data-active-row="historica"/);
-      assert.match(html, /Ana/);
+      assert.match(html, /class="monthly-total-tile"[^>]*data-filter="incluidas" aria-pressed="false"><span>Familias incluidas<\/span><strong>0<\/strong>/);
+      assert.match(html, /data-filter="registradas" aria-pressed="false"><span>Total de familias<\/span><strong>0<\/strong>/);
+      assert.doesNotMatch(html, /data-active-row="historica"/);
+      assert.doesNotMatch(html, /Ana/);
     }
   } finally { await server.close(); }
 });
@@ -34,7 +36,7 @@ test('las excluidas incluyen archivadas, omiten fichas vacías y distinguen fami
     const datos = activarAltas(crearMensual('2026-10'), familias);
     for (const modo of ['tabla', 'cuadricula']) {
       const html = paginaAltas(datos, familias, '', 'excluidas', { modo });
-      assert.match(html, /<strong>2<\/strong><span>Fuera del recuento mensual/);
+      assert.match(html, /data-filter="excluidas" aria-pressed="true"><span>Fuera del recuento mensual<\/span><strong>2<\/strong>/);
       assert.match(html, /data-active-row="archivada"/);
       assert.match(html, /data-active-row="futura" data-status="desconocida"|data-active-row="futura"[^>]*data-status="desconocida"/);
       assert.doesNotMatch(html, /data-active-row="alta"|data-active-row="vacia"/);
@@ -54,7 +56,7 @@ test('la pantalla explica las altas al cierre, identifica las cifras manuales y 
     const datos = activarAltas(crearMensual('2026-08'), [baja]);
     const html = paginaAltas(datos, [baja]);
     assert.match(html, /31\/08\/2026/);
-    assert.match(html, /siguiente mes/);
+    assert.match(html, /prever los alimentos de septiembre de 2026/);
     assert.match(html, /No incluida/);
     assert.match(html, /De baja/);
     assert.match(html, /data-action="changeActiveFamily" data-id="f-1" data-next-active="true"/);
@@ -96,9 +98,13 @@ test('la cuadrícula muestra todas las coincidencias sin páginas y conserva acc
     assert.match(primera, /data-mode="cuadricula" aria-pressed="true"/);
     assert.match(primera, /data-action="changeActiveFamily" data-id="f-1" data-next-active="true"/);
     assert.match(primera, /data-action="changeActiveFamily" data-id="f-2" data-next-active="false"/);
-    assert.match(primera, /data-action="activeFamily" data-id="f-1"/);
+    assert.match(primera, /data-action="activeFamily" data-id="f-1" aria-label="Ver familia 1 en el listado"/);
     assert.match(primera, /data-status="baja"/);
-    assert.match(primera, /1 miembro/);
+    assert.match(primera, /class="active-card-holder">Titular 1 Prueba<\/strong>/);
+    assert.match(primera, /class="active-card-document"><span>Documento<\/span><span>DOC1<\/span>/);
+    assert.match(primera, /class="active-card-members">1 miembro<\/span>/);
+    assert.match(primera, /class="active-card-inclusion"[^>]*>De baja<\/span>/);
+    assert.match(primera, /class="active-card-inclusion"[^>]*>Incluida<\/span>/);
     // Búsqueda y filtros alcanzan cualquier familia de la colección completa.
     assert.deepEqual(ids(cuadricula('#125')), [125]);
     assert.deepEqual(ids(cuadricula('DOC125')), [125]);
@@ -115,6 +121,9 @@ test('la cuadrícula muestra todas las coincidencias sin páginas y conserva acc
     assert.deepEqual(ids(lista), ids(primera));
     assert.match(lista, /data-mode="tabla" aria-pressed="true"/);
     assert.deepEqual(datos.altas.length, 124);
+    const resultados = paginaAltas(datos, familias, '#125', 'incluidas', { modo: 'cuadricula', soloResultados: true });
+    assert.deepEqual(ids(resultados), [125]);
+    assert.doesNotMatch(resultados, /data-active-search|active-counts|attendance-heading/);
   } finally { await server.close(); }
 });
 
@@ -179,13 +188,15 @@ test('el contador y el aviso mensual permiten abrir las altas excluidas del mes'
     const datos = activarAltas(crearMensual('2026-10', 'Entidad'), familias);
     const html = paginaAltas(datos, familias);
     assert.doesNotMatch(html, /data-action="reviewExcludedPendingFamilies"/);
+    assert.match(html, /data-filter="bajas" aria-pressed="false"><span>De baja<\/span><strong>1<\/strong>/);
+    assert.match(paginaAltas(datos, familias, '', 'bajas'), /data-filter="bajas" aria-pressed="true"/);
     const acceso = vista => vista.match(/<button\b[^>]*data-action="openExcludedActiveListing"[^>]*>/)?.[0];
     assert.match(acceso(html), /disabled/);
     for (const filtro of ['', 'altas', 'bajas', 'incluidas', 'registradas']) {
       assert.match(acceso(paginaAltas(datos, familias, '', filtro)), /disabled/);
     }
 
-    assert.match(html, /data-action="reviewExcludedActiveFamilies" data-warning="true"[^>]*><strong>1<\/strong>/);
+    assert.match(html, /data-action="reviewExcludedActiveFamilies" data-warning="true"[^>]*><span>Altas no incluidas<\/span><strong>1<\/strong>/);
     for (const modo of ['tabla', 'cuadricula']) {
       const filtrado = paginaAltas(datos, familias, '', 'altas-no-incluidas', { modo });
       assert.ok(acceso(filtrado));
@@ -199,6 +210,76 @@ test('el contador y el aviso mensual permiten abrir las altas excluidas del mes'
     assert.match(paginaMensual(datos, {}, familias), /data-action="reviewExcludedActiveFamilies"/);
     assert.doesNotMatch(paginaMensual(datos, {}, [familias[1]]), /data-action="reviewExcludedActiveFamilies"/);
     const manual = crearMensual('2026-10', 'Entidad');
-    assert.match(paginaMensual(manual, {}, familias), /recuento independiente de las altas y bajas/);
+    assert.doesNotMatch(paginaMensual(manual, {}, familias), /familias? de alta fuera del recuento|data-action="reviewExcludedActiveFamilies"/);
+  } finally { await server.close(); }
+});
+
+test('un mes conservado muestra las familias y miembros que figuran en su resumen', async () => {
+  const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false } });
+  try {
+    const { paginaAltas } = await server.ssrLoadModule('/src/altas-view.js');
+    const { paginaMensual } = await server.ssrLoadModule('/src/mensual-view.js');
+    const { resumenInicio } = await server.ssrLoadModule('/src/inicio-view.js');
+    const persona = { titular: true, nombre: 'Ana', nacimiento: '1980-01-01', vigencia: '2027-01-01' };
+    const crear = (id, numero, personas) => iniciarSeguimiento({ id, numero, personas }, '2026-10');
+    const incluida = crear('incluida', 1, [persona, { nombre: 'Miembro', nacimiento: '2023-01-01' }]);
+    const caducada = crear('renovada', 2, [{ ...persona, vigencia: '2026-01-01' }]);
+    const eliminada = crear('eliminada', 3, [{ ...persona, nombre: 'Titular conservado' }]);
+    const datos = validarMensual({ ...activarAltas(crearMensual('2026-10', 'Entidad'), [incluida, caducada, eliminada]), cerrado: true });
+    const [renovada] = guardarVersiones([caducada], [{ ...caducada, personas: [persona] }], '2026-11');
+    const [baja] = guardarVersiones([incluida], [cambiarAlta({ ...incluida, personas: [persona] }, '2026-10', false)], '2026-11');
+    const familias = [baja, renovada];
+
+    assert.deepEqual([resumenMensual(datos).familias, resumenMensual(datos).personas], [2, 3]);
+    assert.match(paginaMensual(datos, {}, familias), /<span>Familias<\/span><strong>2<\/strong>/);
+    assert.equal(resumenInicio(familias, datos).altasNoIncluidas, 1);
+    for (const modo of ['tabla', 'cuadricula']) {
+      const incluidas = paginaAltas(datos, familias, '', 'incluidas', { modo });
+      assert.match(incluidas, /<span>Familias incluidas<\/span><strong>2<\/strong>/);
+      assert.match(incluidas, /data-active-row="incluida"[^>]+data-status="baja"[^>]*>/);
+      assert.match(incluidas, /data-active-row="eliminada"/);
+      assert.match(incluidas, /Titular conservado/);
+      assert.doesNotMatch(incluidas, /data-id="eliminada"|data-active-row="renovada"/);
+      assert.match(paginaAltas(datos, familias, '', 'altas-no-incluidas', { modo }), /data-active-row="renovada"/);
+    }
+    const tarjeta = paginaAltas(datos, familias, '#1', 'incluidas', { modo: 'cuadricula' });
+    assert.match(tarjeta, /class="active-card-members">2 miembros<\/span>/);
+  } finally { await server.close(); }
+});
+
+test('Altas y bajas respeta las atenciones guardadas y los totales manuales', async () => {
+  const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false } });
+  try {
+    const { paginaAltas } = await server.ssrLoadModule('/src/altas-view.js');
+    const crear = numero => iniciarSeguimiento({ id: `f-${numero}`, numero, personas: [
+      { titular: true, nombre: 'Ana', nacimiento: '1980-01-01', vigencia: '2027-01-01' },
+    ] }, '2026-10');
+    const marcada = crear(1);
+    const familias = [marcada, crear(2)];
+    const mes = crearMensual('2026-10', 'Entidad');
+    const atenciones = registrarAtencion(cambiarOrigenRecuento(mes, true), marcada, '2026-10-15');
+    const html = paginaAltas(atenciones, familias, '', 'incluidas');
+    assert.match(html, /<span>Familias incluidas<\/span><strong>1<\/strong>/);
+    assert.match(html, /data-active-row="f-1"/);
+    assert.doesNotMatch(html, /data-active-row="f-2"/);
+
+    const manual = cambiarOrigenRecuento(atenciones, false);
+    manual.tamanos[0] = 3;
+    manual.edades[3] = 3;
+    const manualHtml = paginaAltas(manual, familias, '', 'incluidas');
+    assert.match(manualHtml, /<span>Familias en el resumen<\/span><strong>3<\/strong>/);
+    assert.match(manualHtml, /data-active-row="f-1"[\s\S]*data-active-row="f-2"/);
+    assert.doesNotMatch(manualHtml, /<th>Recuento<\/th>|data-included="(?:true|false)"|data-filter="incluidas"/);
+
+    const grande = iniciarSeguimiento({ id: 'f-3', numero: 3, personas: [
+      ...marcada.personas,
+      ...Array.from({ length: 10 }, (_, i) => ({ nombre: `Miembro ${i}`, nacimiento: '1980-01-01' })),
+    ] }, '2026-10');
+    const automatico = activarAltas(mes, [marcada, grande]);
+    const excluidas = paginaAltas(automatico, [marcada, grande], '', 'altas-no-incluidas');
+    assert.match(excluidas, /<span>Familias incluidas<\/span><strong>1<\/strong>/);
+    assert.match(excluidas, /data-active-row="f-3"/);
+    assert.match(excluidas, /Fuera del modelo/);
+    assert.equal(resumenMensual(automatico).puedeRepartir, false);
   } finally { await server.close(); }
 });

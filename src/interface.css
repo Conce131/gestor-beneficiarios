@@ -84,20 +84,6 @@
   .empty-state>p{margin:0;font-size:14px;line-height:1.5;color:var(--ui-muted)}
   .empty-state .actions{justify-content:center;margin-top:6px}
 
-  #app[data-view="mensual"]>.monthly-page{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
-  #app[data-view="mensual"] .monthly-heading{align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
-  #app[data-view="mensual"] .monthly-heading h2{font-size:22px}
-  .monthly-heading-period{font-size:16px;font-weight:700;text-transform:uppercase;white-space:nowrap}
-  .monthly-heading>div>p{margin:5px 0 0;color:var(--ui-muted);font-size:13px;line-height:1.5}
-  .monthly-heading .monthly-export{flex:none;margin:0}
-  .monthly-share-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
-  .monthly-share-actions>button{min-height:34px;padding:6px 10px;font-size:13px}
-  #app[data-view="mensual"] .monthly-layout{flex:none;min-height:auto;overflow:visible}
-  #app[data-view="mensual"] .monthly-grid>section{border:1px solid var(--ui-line);box-shadow:none}
-  .monthly-attendance-source{align-items:center;padding:10px 12px;background:#f5f8fa}
-  .monthly-attendance-source>p{display:grid;gap:3px}
-  .monthly-attendance-source>p>strong{font-size:12px;color:var(--ui-ink)}
-  .monthly-attendance-source>p>span{color:var(--ui-muted);font-size:12px}
   .count-settings .help-panel .actions{margin:0 0 12px}
   .count-settings .help-panel .actions button{width:100%;justify-content:flex-start}
   .attendance-page .attendance-heading h2{font-size:22px}
@@ -153,7 +139,6 @@
   .list-controls .list-lifecycle-tools{grid-row:5}
   .list-controls .quarter-departures{grid-row:6}
   .pending-workspace .pending-actions [data-pending-list]{left:0;right:auto}
-  .monthly-heading .monthly-export{font-size:12px}
 }
 @media screen and (max-width:650px){
   .navigation-top{gap:8px}
@@ -180,10 +165,6 @@
   .list-controls .list-lifecycle-tools{gap:6px}
   .list-lifecycle-tools .list-archive-toggle{margin:0}
   .list-table-navigation{margin-left:0}
-  #app[data-view="mensual"] .monthly-grid{grid-template-columns:1fr}
-  #app[data-view="mensual"] .monthly-grid>section{grid-template-columns:minmax(0,1fr) 72px;gap:8px}
-  #app[data-view="mensual"] .monthly-age-counts thead th:last-child{width:100px}
-  .monthly-heading-period{font-size:14px}
   .count-settings .help-panel a{overflow-wrap:anywhere}
   .page-heading{flex-wrap:wrap}
   .import-help-content dl{grid-template-columns:1fr}
@@ -192,7 +173,6 @@
   #app[data-view="reparto"] .reparto-actions{margin-left:auto}
   body:has(#app[data-view="listado"]),body:has(#app[data-view="mensual"]),body:has(#app[data-view="atenciones"]),body:has(#app[data-view="reparto"]){height:auto;min-height:100dvh;overflow:auto}
   #app[data-view="listado"] .list-print-card .table-wrap{flex:none;height:55dvh;min-height:240px}
-  #app[data-view="mensual"]>.monthly-page{overflow:visible}
   #app[data-view="atenciones"] .attendance-table-wrap,#app[data-view="reparto"] .table-wrap{flex:none;height:55dvh;max-height:none;min-height:240px}
 }
 @media screen and (max-width:480px){
@@ -205,7 +185,6 @@
   body:has(#app[data-view="listado"]),body:has(#app[data-view="mensual"]),body:has(#app[data-view="atenciones"]),body:has(#app[data-view="reparto"]){height:auto;min-height:100dvh;overflow:auto}
   #app[data-view="listado"] .list-print-card .table-wrap{flex:none;height:60dvh;min-height:180px}
   .list-print-card .list-controls{position:static}
-  #app[data-view="mensual"]>.monthly-page{overflow:visible}
   #app[data-view="atenciones"] .attendance-table-wrap,#app[data-view="reparto"] .table-wrap{flex:none;max-height:60dvh}
 }
 @media screen and (max-width:360px){
@@ -240,14 +219,6 @@ button.action-confirmed,button.action-confirmed:disabled{background:#e5f3e9;bord
 }
 @media print{#appNotifications{display:none!important}}
 
-@media screen {
-  .monthly-period-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;margin:0 0 18px;padding:12px 0;border-bottom:1px solid #dbe3e8}
-  .monthly-period-actions>div{display:flex;flex-wrap:wrap;gap:8px}
-  .monthly-period-actions button{min-height:36px;padding:8px 12px;font-size:13px}
-  .monthly-period-actions p{flex:1;min-width:min(100%,260px);margin:0;color:#52616c;font-size:12px;line-height:1.5}
-}
-@media print{.monthly-period-actions{display:none!important}}
-
 
 
 /* Cuadrícula compacta del listado mensual de altas. */
@@ -261,28 +232,8 @@ button.action-confirmed,button.action-confirmed:disabled{background:#e5f3e9;bord
 .active-view-switch button{min-height:30px;padding:5px 9px;border-radius:4px;background:transparent;color:#52616c;font-size:12px;white-space:nowrap}
 .active-view-switch button[aria-pressed="true"]{background:#245b7a;color:#fff}
 .active-view-switch .icon{width:15px;height:15px}
-.active-family-grid-wrap{overflow:auto;padding:8px;background:#f5f8fa;scrollbar-gutter:stable}
-.active-family-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));align-content:start;gap:8px;margin:0;padding:0;list-style:none}
-.active-family-card{min-width:0;display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid #d2dee5;border-radius:5px;background:#fff;color:#193f55}
-.active-family-card[data-included="true"]{background:#eff7f1;border-color:#a8c8ae}
-.active-card-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.active-card-number{font-size:16px;font-variant-numeric:tabular-nums;line-height:20px}
-.active-card-state{padding:2px 6px;border-radius:4px;background:#dff1e4;color:#205c30;font-size:10px;font-weight:700;white-space:nowrap}
-.active-family-card[data-status="baja"] .active-card-state{background:#fff0c7;color:#765500}
-.active-family-card[data-status="desconocida"] .active-card-state{background:#e8edf0;color:#52616c}
-.active-card-holder{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px}
-.active-card-meta{display:flex;justify-content:space-between;gap:6px;color:#52616c;font-size:11px;line-height:15px}
-.active-card-meta>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.active-card-meta>span:last-child{flex:none}
-.active-card-reason{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:0;font-size:10px;line-height:15px;color:#52616c}
-.active-card-inclusion{font-weight:700;color:#205c30}
-.active-family-card[data-included="false"] .active-card-inclusion{color:#765500}
-.active-family-card .active-family-actions{display:flex;flex-wrap:nowrap;gap:4px;margin-top:auto;padding-top:3px}
-.active-family-card .active-family-actions button{flex:1;min-width:0;min-height:26px;padding:4px;border:1px solid #c4d2db;border-radius:4px;background:#fff;color:#245b7a;font-size:11px;white-space:nowrap}
-.active-family-card .active-family-actions button:hover{background:#edf3f6;border-color:#9bb5c6}
-@media(max-width:440px){.active-family-grid{grid-template-columns:minmax(0,1fr)}.active-view-switch{margin-left:auto}}
-@media print{.active-view-switch{display:none}.active-family-grid-wrap{overflow:visible;max-height:none!important}.active-family-card{break-inside:avoid}.active-family-card .active-family-actions{display:none}}
-@media(max-width:520px){.monthly-email-dialog{padding:16px}.monthly-email-dialog .actions>button{flex:1 1 auto}.monthly-share-actions>button{font-size:12px}}
+@media print{.active-view-switch,.active-family-card .active-family-actions{display:none}.active-family-results{overflow:visible;max-height:none!important}.active-family-card{break-inside:avoid}}
+@media(max-width:520px){.monthly-email-dialog{padding:16px}.monthly-email-dialog .actions>button{flex:1 1 auto}}
 @media print{
   .list-table-navigation,.notice-dismiss,.reparto-screen-description{display:none!important}
 }
@@ -302,15 +253,10 @@ button.action-confirmed,button.action-confirmed:disabled{background:#e5f3e9;bord
   .attendance-help,.report-help{margin:8px 0;color:var(--ui-muted);font-size:12px;line-height:1.5}
   .attendance-help>summary,.report-help>summary{width:fit-content;cursor:pointer;color:#245b7a;font-weight:600;padding:4px 0}
   .attendance-help p{max-width:860px;margin:6px 0}
-  .attendance-page .attendance-heading h2,#app[data-view="mensual"] .monthly-heading h2,.page-heading h2,.reparto-heading h2{font-size:21px}
-  .attendance-heading .section-eyebrow,.monthly-heading .section-eyebrow{margin:0 0 4px;font-size:11px}
+  .attendance-page .attendance-heading h2,.page-heading h2,.reparto-heading h2{font-size:21px}
+  .attendance-heading .section-eyebrow{margin:0 0 4px;font-size:11px}
   .attendance-summary{background:transparent;border:0;border-bottom:1px solid var(--ui-line);border-radius:0}
   .attendance-summary>div{background:transparent}
-  .monthly-attendance-source{background:#fafbfc}
-  #app[data-view="mensual"] details.monthly-keyboard-help{display:block;margin-top:14px;padding-top:8px}
-  .monthly-keyboard-help>summary{cursor:pointer;color:#245b7a}
-  #app[data-view="mensual"] .monthly-keyboard-help>span{margin:8px 8px 0 0;font-size:11px}
-  #app[data-view="mensual"] .monthly-from-attendances details.monthly-keyboard-help{display:none}
   .report-grid .card h2{margin-top:0}
   .summary-image>.card .summary{display:flex;gap:32px}
   .summary-image>.card .stat{display:flex;align-items:baseline;gap:8px;padding:0;background:transparent;text-align:left;color:var(--ui-muted)}
@@ -391,7 +337,6 @@ button.action-confirmed,button.action-confirmed:disabled{background:#e5f3e9;bord
 @media screen and (max-width:650px){
   .navigation-bottom .workflow-help{position:relative;top:auto;right:auto;margin-left:auto}
   .section-groups button{min-width:76px}
-  .monthly-heading .monthly-share-actions{gap:6px}
   #app[data-view="inicio"]{margin:18px auto;padding:0 14px 24px}
   .home-heading h2{font-size:1.75rem}
   .home-month{font-size:.9375rem}

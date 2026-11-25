@@ -1,9 +1,16 @@
 import { prepararReparto, validarReparto } from './reparto.mjs';
 import { validarAtenciones, aplicarRecuentoAtenciones, recuentoAtenciones } from './atenciones.mjs';
+import { TRAMOS_EDAD } from './edad.mjs';
 
-export const GRUPOS_MENSUALES = ['0–2 años', '3–17 años', '18 años o más'];
+export const GRUPOS_MENSUALES = Object.values(TRAMOS_EDAD);
 export const mesValido = mes => typeof mes === 'string' && /^(?:19|[2-9]\d)\d{2}-(?:0[1-9]|1[0-2])$/.test(mes);
 export const recuentoValido = valor => valor === '' || (Number.isSafeInteger(valor) && valor >= 0);
+
+export function registrosRecuentoMensual(datos) {
+  if (datos.recuentoDesdeAltas) return datos.altas ?? [];
+  if (datos.recuentoDesdeAtenciones) return datos.atenciones ?? [];
+  return null;
+}
 
 // Se conserva la casilla 0 de edades para detectar datos antiguos sin edad;
 // los tres grupos actuales ocupan las casillas 1, 2 y 3.
@@ -18,7 +25,8 @@ export function validarMensual(datos) {
     || !Array.isArray(datos.tamanos) || datos.tamanos.length !== 10 || !datos.tamanos.every(recuentoValido)
     || !Array.isArray(datos.edades) || datos.edades.length !== 4 || !datos.edades.every(recuentoValido)
     || !Array.isArray(datos.reparto)) throw new Error('El resumen mensual guardado no es válido.');
-  const mensual = { mes: datos.mes, entidad: datos.entidad, tamanos: [...datos.tamanos], edades: [...datos.edades], reparto: validarReparto(datos.reparto) };
+  if (datos.cerrado !== undefined && typeof datos.cerrado !== 'boolean') throw new Error('El estado del mes no es válido.');
+  const mensual = { ...(datos.cerrado !== undefined ? { cerrado: datos.cerrado } : {}), mes: datos.mes, entidad: datos.entidad, tamanos: [...datos.tamanos], edades: [...datos.edades], reparto: validarReparto(datos.reparto) };
   if (datos.atenciones !== undefined || datos.recuentoDesdeAtenciones !== undefined) {
     if (typeof datos.recuentoDesdeAtenciones !== 'boolean') throw new Error('El origen del recuento mensual no es válido.');
     mensual.atenciones = validarAtenciones(datos.mes, datos.atenciones);
@@ -59,7 +67,8 @@ export function resumenMensual(datos) {
   const porEdad = datos.edades.slice(1).reduce((s, n) => s + Number(n), 0);
   const diferencia = porEdad - personas;
   const coincide = diferencia === 0;
-  const atenciones = datos.recuentoDesdeAltas ? recuentoAtenciones({ atenciones: datos.altas }) : datos.recuentoDesdeAtenciones ? recuentoAtenciones(datos) : null;
+  const registros = registrosRecuentoMensual(datos);
+  const atenciones = registros && recuentoAtenciones({ atenciones: registros });
   const atencionesValidas = !atenciones || (!atenciones.pendientes.length && !atenciones.fueraDeModelo.length);
   return { familias, personas, porEdad, diferencia, coincide,
     puedeRepartir: coincide && !Number(datos.edades[0]) && personas > 0 && atencionesValidas && !(datos.recuentoDesdeAltas && datos.historialIncompleto) };
@@ -75,19 +84,23 @@ export function estadoMensual(datos) {
 
 export function erroresRecuentoMensual(datos) {
   const r = resumenMensual(datos), errores = [];
-  if (Number(datos.edades[0]) > 0) errores.push('Hay menores sin edad conocida en el recuento guardado. Completa sus fechas de nacimiento o corrige las cifras por edades antes de enviar el mensual.');
+  if (Number(datos.edades[0]) > 0) errores.push('Hay menores sin edad conocida en el recuento guardado. Completa sus fechas de nacimiento o confirma sus tramos de edad para corregir el recuento antes de enviar el mensual.');
   if (datos.recuentoDesdeAltas && datos.historialIncompleto) errores.push('No hay historial suficiente para reconstruir las altas de este mes. Conserva el recuento anterior o introduce las cifras manualmente.');
   if (!r.coincide) errores.push('El total de beneficiarios por familias debe coincidir con el total por edades.');
-  if (datos.recuentoDesdeAtenciones || datos.recuentoDesdeAltas) {
-    const atenciones = recuentoAtenciones(datos.recuentoDesdeAltas ? { atenciones: datos.altas } : datos);
-    if (atenciones.pendientes.length) errores.push(`Falta una fecha de nacimiento válida en ${atenciones.pendientes.length} personas del recuento. Revisa los nacimientos en el listado.`);
+  const registros = registrosRecuentoMensual(datos);
+  if (registros) {
+    const atenciones = recuentoAtenciones({ atenciones: registros });
+    if (atenciones.pendientes.length) {
+      const detalle = atenciones.pendientes.map(p => `Familia #${p.numero} · ${p.nombre || 'Persona sin nombre'}`).join('; ');
+      errores.push(`Falta una fecha de nacimiento válida o un tramo de edad confirmado en ${atenciones.pendientes.length} personas del recuento de ${nombreMes(datos.mes)}: ${detalle}. Revisa sus datos de edad en el listado de ese mes.`);
+    }
     if (atenciones.fueraDeModelo.length) errores.push('Hay familias del recuento con más de 10 miembros; el modelo mensual actual no admite esos tamaños.');
   }
   return errores;
 }
 
 export function familiasRevisionMensual(datos) {
-  const atenciones = datos.recuentoDesdeAltas ? datos.altas ?? [] : datos.recuentoDesdeAtenciones ? datos.atenciones ?? [] : [];
+  const atenciones = registrosRecuentoMensual(datos) ?? [];
   const recuento = recuentoAtenciones({ atenciones });
   const numeros = new Set([...recuento.pendientes.map(p => p.numero), ...recuento.fueraDeModelo]);
   return atenciones.filter(a => numeros.has(a.numero));

@@ -1,23 +1,26 @@
 import { vigenciaAplicada, errorProximaCita, diaFecha, diaHoy, vigenciaFueraDePlazo, citaPendienteEsteMes } from './vigencia.mjs';
+import { edadCumplida, fechaLocal, menorDeEdad, tramoEdad } from './edad.mjs';
 
-export function erroresFamilia(familia, hoy = new Date(), { permitirIncompletos = false } = {}) {
+export function erroresFamilia(familia, hoy = new Date(), { permitirIncompletos = false, referenciaEdad = fechaLocal(hoy) } = {}) {
   const errores = [];
   const deBaja = familia.deAlta === false;
   const personas = familia.personas ?? [];
+  const fechaHoy = fechaLocal(hoy);
   const fueraDePlazo = vigenciaFueraDePlazo(personas.find(p => p.titular), hoy);
   if (!personas.length || personas.filter(p => p.titular).length !== 1) {
     return [{ indice: 0, campo: 'nombre', mensaje: 'La familia debe tener una persona titular.' }];
   }
   for (const [indice, persona] of personas.entries()) {
     const error = (campo, mensaje) => errores.push({ indice, campo, mensaje });
-    const menor = persona.menor && !persona.titular;
+    const menor = menorDeEdad(persona, referenciaEdad) && !persona.titular;
+    const tramo = tramoEdad(persona, referenciaEdad);
     if (!permitirIncompletos && !menor) {
       for (const [campo, etiqueta] of [['nombre', 'nombre'], ['apellidos', 'apellidos'], ['documento', 'documento']]) {
         if (!String(persona[campo] ?? '').trim()) error(campo, `Completa ${etiqueta} de ${persona.titular ? 'la persona titular' : `la persona ${indice + 1}`}.`);
       }
     }
-    if (!permitirIncompletos && !String(persona.nacimiento ?? '').trim()) {
-      error('nacimiento', `Completa la fecha de nacimiento de ${persona.titular ? 'la persona titular' : `la persona ${indice + 1}`}.`);
+    if (!permitirIncompletos && !tramo && !String(persona.nacimiento ?? '').trim()) {
+      error('nacimiento', `Completa la fecha de nacimiento o confirma el tramo de edad de ${persona.titular ? 'la persona titular' : `la persona ${indice + 1}`}.`);
     }
     if (!permitirIncompletos && persona.titular && !String(persona.derivacion ?? '').trim()) {
       error('derivacion', 'Completa la fecha de derivación de la persona titular.');
@@ -49,14 +52,14 @@ export function erroresFamilia(familia, hoy = new Date(), { permitirIncompletos 
       }
       if (campo === 'nacimiento') {
         if (fecha > hoy) error(campo, 'La fecha de nacimiento no puede ser futura.');
-        let edad = hoy.getFullYear() - fecha.getFullYear();
-        if (hoy.getMonth() < fecha.getMonth() || (hoy.getMonth() === fecha.getMonth() && hoy.getDate() < fecha.getDate())) edad--;
+        else if (!permitirIncompletos && valor > referenciaEdad) error(campo, 'El nacimiento es posterior al periodo del recuento.');
+        const edad = edadCumplida(valor, fechaHoy);
         if (persona.titular && fecha <= hoy && edad < 18) error(campo, 'La persona titular debe tener 18 años o más. Revisa su fecha de nacimiento.');
-        if (menor && edad >= 18) error(campo, 'Esta persona es mayor de edad. Completa sus datos como adulto.');
       }
       if (campo === 'derivacion' && fecha > hoy) error(campo, 'La fecha de derivación no puede ser futura.');
     }
-    if (persona.titular && persona.menor && !errores.some(e => e.indice === indice && e.campo === 'nacimiento')) {
+    if (persona.titular && !persona.nacimiento && menorDeEdad(persona, referenciaEdad)
+      && !errores.some(e => e.indice === indice && e.campo === 'nacimiento')) {
       error('nacimiento', 'La persona titular debe tener 18 años o más. Revisa su fecha de nacimiento.');
     }
   }
@@ -67,9 +70,9 @@ export function errorFamilia(familia, hoy = new Date()) {
   return erroresFamilia(familia, hoy)[0] ?? null;
 }
 
-export function datosPendientesFamilia(familia, hoy = new Date()) {
+export function datosPendientesFamilia(familia, hoy = new Date(), opciones) {
   const grupos = new Map();
-  for (const error of erroresFamilia(familia, hoy)) {
+  for (const error of erroresFamilia(familia, hoy, opciones)) {
     const persona = familia.personas[error.indice];
     if (!persona) continue;
     if (!grupos.has(persona.id)) grupos.set(persona.id, { persona, campos: [], mensajes: [] });

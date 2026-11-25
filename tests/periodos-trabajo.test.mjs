@@ -86,20 +86,20 @@ test('el trimestre activo se identifica por año y trimestre, no por el calendar
 
 test('preparar enero en diciembre guarda los datos de enero y conserva el cierre de diciembre', () => {
   const anteriores = [familia()];
-  const diciembre = activarAltas(crearMensual('2026-12', 'Entidad'), anteriores);
+  const diciembre = { ...activarAltas(crearMensual('2026-12', 'Entidad'), anteriores), cerrado: true };
   const enero = familiasDelPeriodo(anteriores, '2027-01');
   const cambios = structuredClone(enero);
   cambios[0].personas[0].nombre = 'Ana enero';
   cambios[0].personas.push({ id: 'm', menor: true });
   const guardadas = guardarCambiosPeriodo(enero, cambios, '2027-01');
-  assert.equal(familiaEnMes(guardadas[0], '2026-12').personas[0].nombre, 'Ana');
-  assert.equal(familiaEnMes(guardadas[0], '2026-12').personas.length, 1);
+  assert.equal(familiaEnMes(guardadas[0], '2026-12').personas[0].nombre, 'Ana enero');
+  assert.equal(familiaEnMes(guardadas[0], '2026-12').personas.length, 2);
   assert.equal(familiaEnMes(guardadas[0], '2027-01').personas[0].nombre, 'Ana enero');
   assert.equal(familiaEnMes(guardadas[0], '2027-01').personas.length, 2);
   assert.deepEqual(actualizarAltas(diciembre, guardadas), diciembre);
 });
 
-test('volver a diciembre para terminarlo no sobrescribe la versión ya preparada de enero', () => {
+test('corregir en diciembre actualiza también la ficha consultada en enero', () => {
   const original = [familia()];
   const siguiente = structuredClone(original);
   siguiente[0].personas[0].nombre = 'Ana enero';
@@ -109,17 +109,17 @@ test('volver a diciembre para terminarlo no sobrescribe la versión ya preparada
   editadas[0].personas[0].nombre = 'Ana diciembre corregida';
   const guardadas = guardarCambiosPeriodo(diciembre, editadas, '2026-12');
   assert.equal(familiaEnMes(guardadas[0], '2026-12').personas[0].nombre, 'Ana diciembre corregida');
-  assert.equal(familiaEnMes(guardadas[0], '2027-01').personas[0].nombre, 'Ana enero');
+  assert.equal(familiaEnMes(guardadas[0], '2027-01').personas[0].nombre, 'Ana diciembre corregida');
 });
 
-test('cambiar una baja desde el mes de cierre no copia datos del trimestre de trabajo a ese mes', () => {
+test('cambiar una baja conserva la ficha actual compartida entre periodos', () => {
   const original = [familia()];
   const editadas = structuredClone(original);
   editadas[0].personas[0].nombre = 'Ana enero';
   const enero = guardarCambiosPeriodo(original, editadas, '2027-01');
   const cambiadas = [cambiarAlta(enero[0], '2026-12', false)];
   const guardadas = guardarCambiosPeriodo(enero, cambiadas, '2026-12', { compararPeriodo: false });
-  assert.equal(familiaEnMes(guardadas[0], '2026-12').personas[0].nombre, 'Ana');
+  assert.equal(familiaEnMes(guardadas[0], '2026-12').personas[0].nombre, 'Ana enero');
   assert.equal(familiaEnMes(guardadas[0], '2027-01').personas[0].nombre, 'Ana enero');
 });
 
@@ -136,7 +136,7 @@ test('una normalización que modifica la misma referencia también se guarda en 
   const familias = [familia()];
   familias[0].personas[0].nombre = 'Ana normalizada';
   const guardadas = guardarCambiosPeriodo(familias, familias, '2027-01');
-  assert.equal(familiaEnMes(guardadas[0], '2026-12').personas[0].nombre, 'Ana');
+  assert.equal(familiaEnMes(guardadas[0], '2026-12').personas[0].nombre, 'Ana normalizada');
   assert.equal(familiaEnMes(guardadas[0], '2027-01').personas[0].nombre, 'Ana normalizada');
 });
 

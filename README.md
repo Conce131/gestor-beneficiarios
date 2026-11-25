@@ -8,21 +8,9 @@ El [modelo de listado 2.0](docs/LISTADO-2.0.md) documenta sus cálculos y difere
 con el Excel exportado; el [inventario](docs/LISTADO-2.0-INVENTARIO.md) recoge las
 fórmulas, formatos condicionales y validaciones exactos de la plantilla actual.
 
-Versión actual: **0.9.0-beta.2**, en fase de pruebas y anterior a la primera versión estable.
-
-La entrega para la prueba con la entidad del 04/11/2026 incluye el instalador
-`GestorBeneficiarios-0.9.0-beta.2-Windows-setup.exe`, una
-[guía rápida imprimible](docs/sesion-entidad/guia-rapida.html), las
-[instrucciones de instalación](docs/sesion-entidad/INSTALACION-PRUEBA.txt) y la
-[hoja de comentarios](docs/sesion-entidad/hoja-feedback.html), agrupados en
-`GestorBeneficiarios-0.9.0-beta.2-Windows.zip`. Se utiliza el Excel de prueba
-aportado por la entidad. La instalación y las funciones de escritorio deben
-comprobarse en Windows.
-
-Esta entrega corrige la exportación trimestral cuando Excel reorganiza las rutas
-internas de las hojas al guardar la plantilla. El exportador identifica Listado,
-Resumen y Reparto por sus nombres y conserva la compatibilidad con la plantilla
-anterior.
+La versión de pruebas actual es **0.9.0-beta.3**. El instalador para Windows de
+64 bits se entrega como `GestorBeneficiarios-0.9.0-beta.3-Windows-setup.exe`.
+Consulta las [instrucciones breves de instalación y uso](docs/INSTRUCCIONES-DE-USO.txt).
 
 ## Primera sesión con una entidad
 
@@ -111,11 +99,11 @@ familiar, se liberan sus números y los resúmenes mensuales afectados conservan
 cifras como recuento manual. No se puede deshacer desde el listado.
 
 En **Mensual → Altas y bajas**, los botones **Lista / Cuadrícula** permiten
-elegir la presentación. La cuadrícula muestra tarjetas compactas con titular,
-documento, miembros, situación e inclusión en el recuento. Desde cada tarjeta se
-puede dar de alta/baja o abrir la familia en el listado trimestral. La vista
-elegida se recuerda en este navegador u ordenador cuando está disponible el
-almacenamiento de preferencias.
+elegir la presentación de los resultados. Cada tarjeta muestra el número de
+familia, el titular, su documento, el estado del recuento y cuántos miembros
+tiene. Las acciones al pie de la tarjeta permiten abrir el listado trimestral
+o cambiar la situación de la familia. La vista elegida se recuerda en este
+navegador u ordenador cuando está disponible el almacenamiento de preferencias.
 
 Las tarjetas muestran todas las familias con desplazamiento continuo, ordenadas por número.
 La búsqueda y los filtros se aplican a todas las familias del periodo. Los
@@ -163,7 +151,7 @@ La [guía de fórmulas y reglas del Excel y la app](GUIA-EXCEL-2.0.md) recoge la
 - La exportación utiliza `Modelo  listado v(2.0).xlsx` con las columnas de origen y vigencia
   aplicada; contiene Listado y Resumen, sin Reparto, y conserva la vigencia manual al importar de nuevo. Se siguen aceptando los Excel de la plantilla anterior.
 - En el Excel, Servicios Sociales con Sí o vacío usa la vigencia manual; No activa
-  el máximo de tres meses sin ampliar una vigencia más corta. Se conservan las citas de todos los miembros y la marca de menor.
+  el máximo de tres meses sin ampliar una vigencia más corta. Se conservan las citas de todos los miembros y el tramo confirmado cuando falta la fecha de nacimiento.
   El reparto mensual está en un [Excel independiente](GUIA-RESUMEN-MENSUAL.md).
   La pantalla Reparto usa las cifras del resumen mensual seleccionado.
 - Las bajas muestran **De baja** en amarillo en la app y no generan tareas de renovación.
@@ -177,7 +165,7 @@ La [guía de fórmulas y reglas del Excel y la app](GUIA-EXCEL-2.0.md) recoge la
   desde hoy hasta el vencimiento: para familias de alta, positivo significa vigente, cero vence hoy y
   negativo indica caducada. Las alertas y citas usan la fecha actual; las edades
   y el recuento trimestral conservan su criterio de cierre y participación.
-- En el trimestral, los rangos de edad usan años cumplidos: 0–2, 3–18 y 19–100, como la plantilla 2.0.
+- El mensual y el trimestral usan los tramos 0–2, 3–17 y 18 años o más. Si falta la fecha de nacimiento, selecciona el tramo en la columna **Edad** del listado o de la ficha. Los tramos de menores se revisan al cambiar de trimestre.
 - «Caducada» indica que venció la vigencia y aún no han pasado más de 90 días.
   «Fuera de plazo» indica una cita no válida; «Fuera de recuento», más de 90 días desde
   el vencimiento. La leyenda y el texto al pasar el ratón explican qué revisar. Las etiquetas
@@ -866,8 +854,8 @@ Desde Inicio puedes acceder a dos secciones con sus subpáginas:
   el cierre para prever alimentos del siguiente: se cuentan las familias que
   continúan de alta y tienen vigencia al día, o hasta 90 días de caducidad con
   cita válida al cierre y dentro de ese plazo.
-  Las edades se calculan al último día del mes. Los grupos son menores sin edad,
-  0–2, 3–17 y 18 o más; se admiten familias de 1–10 miembros para exportar.
+  Se utiliza la edad al último día del mes o el tramo confirmado para el periodo.
+  Los tramos son 0–2, 3–17 y 18 años o más. El modelo admite familias de 1–10 miembros.
 
 Los meses nuevos calculan automáticamente las altas, copian entidad y nombres de
 alimentos y dejan vacías las cantidades de reparto. Los meses anteriores conservan

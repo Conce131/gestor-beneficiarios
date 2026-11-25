@@ -4,8 +4,9 @@ import "./presentation.css";
 import "./mensual-ui.css";
 import "./fichas-familia.css";
 import "./listado-ux.css";
+import { prepararPasoResumen, guardarPasoResumen } from './flujo-mensual.mjs';
 import { herramientasListado } from './listado-herramientas.js';
-import { etiquetasListado as listLabels, listCell, celdaOrigen, diasVigencia } from './listado-campos.js';
+import { etiquetasListado as listLabels, listCell, celdaOrigen, diasVigencia, controlEdad, edadListado } from './listado-campos.js';
 import { directorioPersonas, fichaFamilia, actualizarEstadoDerivacion, botonFichaFamilia, observacionesFamilia } from './fichas-familia.js';
 import { entradasObservaciones, agregarObservacion, editarObservacion, quitarObservacion, textoObservaciones } from './observaciones-familia.mjs';
 import { loadImportReport, saveImportReport } from "./import-report.js";
@@ -20,7 +21,8 @@ import { vigenciaAplicada, vigenciaProxima, vigenciaFueraDePlazo, citaVencida } 
 import { coincideNumeroFamilia, analizarBusquedaListado } from "./busqueda.mjs";
 import { loadDB, saveDB as guardarListadoDB, resetDB } from "./database.js";
 import { persona, familia, estado } from "./familias.js";
-import { edad, caducada, esc, fmt } from "./utils.js";
+import { actualizarTramoEdad, edadCumplida, menorDeEdad, TRAMOS_EDAD } from './edad.mjs';
+import { caducada, esc, fmt } from "./utils.js";
 import { exportExcel, exportMonthlyExcel } from "./excel.js";
 import { descripcionEstado } from './estado-familia.mjs';
 import { detalleErrorExcel } from './excel-errors.mjs';
@@ -41,7 +43,7 @@ import { confirmarCopiado, confirmarExcelGenerado } from './copy-feedback.js';
 import { prepararCorreoMensual } from './correo-mensual.js';
 import { marcarAtencionRapida, sincronizarAtenciones, cambiarFechaAtencion, fechaParaAtenciones, registrarAtencion, quitarAtencion, cambiarOrigenRecuento, filasAtenciones } from './atenciones.mjs';
 import { paginaAtenciones, resumenAtenciones, tablaAtenciones } from './atenciones-view.js';
-import { historialIncompleto, incorporarImportacion, iniciarSeguimiento, validarSeguimiento, cambiarAlta, familiaEnMes, visibleEnTrimestre, mesesTrimestre, finMes, activarAltas, actualizarAltas, familiasRecuentoTrimestral, resumenTrimestral, altasNoIncluidas } from './actividad.mjs';
+import { actualizarFichaUnica, historialIncompleto, incorporarImportacion, iniciarSeguimiento, validarSeguimiento, cambiarAlta, familiaEnMes, visibleEnTrimestre, mesesTrimestre, finMes, activarAltas, actualizarAltas, familiasRecuentoTrimestral, resumenTrimestral, altasNoIncluidas, filasAltasMensuales, esAltaNoIncluida } from './actividad.mjs';
 import { paginaAltas } from './altas-view.js';
 import { paginaInicio } from './inicio-view.js';
 import { selectorTrimestre } from './selector-mes.js';
@@ -76,8 +78,14 @@ function resumenDelTrimestre() { return resumenTrimestral(familias, mesListado);
 function historialListado() { return !mismoTrimestre(mesListado, mesTrabajo); }
 function mesEdicion() { return ['mensual', 'atenciones', 'reparto'].includes(vista) ? mensual.mes : mesTrabajo; }
 function guardarSeleccionPeriodos(cambios = {}) { return guardarPeriodos({ mesTrabajo, mesListado, mesMensual: mensual.mes, ...cambios }); }
+async function confirmarMesFuturo(mes, anterior) {
+  const actual = todayISO().slice(0, 7);
+  if (mes === anterior || mes <= actual) return true;
+  return confirm(`Has seleccionado ${nombreMes(mes)}, un mes posterior al actual (${nombreMes(actual)}).\n\nLos cambios que hagas se guardarán en el periodo seleccionado. Comprueba el mes antes de continuar.\n\n¿Quieres continuar con ${nombreMes(mes)}?`);
+}
 async function seleccionarMesListado(mes, activar = false) {
   const editable = activar || mismoTrimestre(mes, mesTrabajo);
+  if (editable && !await confirmarMesFuturo(mes, mesTrabajo)) return false;
   await guardarSeleccionPeriodos({ mesListado: mes, ...(editable ? { mesTrabajo: mes } : {}) });
   mesListado = mes;
   if (editable) {
@@ -193,7 +201,7 @@ function limpiarErrorGuardado(destino) {
 }
 function erroresFormulario() {
   if (!editando) return [];
-  const errores = erroresFamilia(editando);
+  const errores = erroresFamilia(editando, new Date(), { referenciaEdad: finMes(mesTrabajo) });
   for (const [indice, person] of editando.personas.entries()) {
     for (const campo of ["nacimiento", "derivacion", "vigencia", "proximaCita"]) {
       const draft = dateDrafts.get(`${person.id}:${campo}`);
@@ -257,7 +265,8 @@ async function saveDB(next, { conservarHistorial = false } = {}) {
     limpiarErrorGuardado('familias');
   }, sincronizar ? async () => {
     familiasConMensualPendiente = true;
-    await guardarMensual();
+    if (mensual.cerrado) { await saveMensuales(mensuales); familiasConMensualPendiente = false; }
+    else await guardarMensual();
   } : null);
 }
 async function changed() {
@@ -286,11 +295,13 @@ function navegacion() {
   const boton = (id, texto, activo, descripcion = '') => `<button data-action="section" data-view="${id}" class="${activo ? 'primary' : 'secondary'}" aria-current="${activo ? 'page' : 'false'}" ${descripcion ? `title="${descripcion}"` : ''}>${texto}</button>`;
   const subpaginas = esInicio ? [] : esMensual ? [['atenciones', 'Altas y bajas'], ['mensual', 'Resumen mensual'], ['reparto', 'Reparto']] : [['listado', 'Listado'], ['resumen', 'Resumen del listado'], ['importar', 'Cargar Excel']];
   const periodo = esMensual ? barraMensual(mensual, mensuales) : ['listado', 'resumen', 'importar'].includes(vista)
-    ? `<div class="quarter-period"><div class="monthly-period">${selectorTrimestre(mesListado)}</div><span>${historialListado() ? 'Consulta' : 'Trimestre de trabajo'}: ${etiquetaTrimestre()}</span>${historialListado() ? '<button type="button" class="secondary" data-action="activateWorkingQuarter">Trabajar en este trimestre</button>' : ''}</div>` : '';
+    ? `<div class="quarter-period"><div class="quarter-working-month"><span>Mes de trabajo</span><strong>${esc(nombreMes(mesTrabajo))}</strong></div><div class="monthly-period">${selectorTrimestre(mesListado)}</div><span>${historialListado() ? 'Consulta' : 'Trimestre de trabajo'}: ${etiquetaTrimestre()}</span>${historialListado() ? '<button type="button" class="secondary" data-action="activateWorkingQuarter">Trabajar en este trimestre</button>' : ''}</div>` : '';
   return `<div class="navigation-top"><nav class="app-sections section-groups" aria-label="Secciones principales">${boton('inicio', 'Inicio', esInicio)}${boton(ultimaMensual, 'Mensual', esMensual, 'Altas y bajas, previsión del mes y reparto de alimentos')}${boton(ultimaTrimestral, 'Trimestral', !esInicio && !esMensual, 'Familias registradas, listado del trimestre y carga de Excel')}</nav>${periodo}</div><div class="navigation-bottom">${esInicio ? '<span class="navigation-description">Tu trimestre de trabajo y el mes de cierre, de un vistazo.</span>' : `<nav class="section-pages" aria-label="${esMensual ? 'Mensual' : 'Trimestral'}">${subpaginas.map(([id, texto]) => boton(id, texto, vista === id)).join('')}</nav>`}<details class="workflow-help"><summary>Ayuda</summary><div class="help-panel"><h3>Del listado al envío</h3><ol><li><strong>Registra y actualiza las familias</strong> en Trimestral → Listado, o carga un Excel. Los cambios se guardan al salir de cada casilla.</li><li><strong>Revisa las altas y bajas</strong> en Mensual → Altas y bajas. Comprueba qué familias entran en el recuento al cierre del mes.</li><li><strong>Prepara el envío</strong> en Resumen mensual. El Excel incluye el resumen y el reparto de alimentos.</li></ol><p>El Excel trimestral se genera desde Listado. Conserva las familias que participaron durante el trimestre, aunque después se den de baja.</p><p class="help-storage">Guardado automático en ${isTauri() ? 'este ordenador' : 'este navegador'}. Conserva también los Excel que generes.</p></div></details></div>`;
 }
 function mensualDeInicio() {
-  return mensual.recuentoDesdeAltas ? actualizarAltas(mensual, familias) : mensual;
+  const datos = mensual.mes === mesTrabajo ? mensual
+    : mensuales[mesTrabajo] ?? activarAltas(crearMensual(mesTrabajo, mensual.entidad, reparto), familias);
+  return datos.recuentoDesdeAltas ? actualizarAltas(datos, familias) : datos;
 }
 function listadoDeInicio() {
   const mes = mesTrabajo;
@@ -338,6 +349,7 @@ function validarCamposMensuales() {
   return false;
 }
 async function guardarMensual() {
+  mensual.cerrado = Boolean(mensual.cerrado);
   mensual.reparto = reparto;
   mensuales[mensual.mes] = mensual;
   mensualPendiente = true;
@@ -365,11 +377,21 @@ function actualizarHistorialMensual() {
   select.innerHTML = '<option value="">Seleccionar mes…</option>' + Object.keys(mensuales).sort().reverse()
     .map(mes => `<option value="${mes}" ${mes === mensual.mes ? 'selected' : ''}>${esc(nombreMes(mes))}</option>`).join('');
 }
-async function cambiarMes(mes) {
+async function cambiarMes(mes, { cambiarTrabajo = false } = {}) {
   if (guardandoAlta || !mesValido(mes) || !validarCamposMensuales()) return false;
+  if (!await confirmarMesFuturo(mes, cambiarTrabajo ? mesTrabajo : mensual.mes)) return false;
   if (mensualPendiente) await guardarMensual();
-  if (mes === mensual.mes) return true;
-  await guardarSeleccionPeriodos({ mesMensual: mes });
+  if (mes === mensual.mes && (!cambiarTrabajo || mes === mesTrabajo)) return true;
+  await guardarSeleccionPeriodos({ mesMensual: mes, ...(cambiarTrabajo ? { mesTrabajo: mes, mesListado: mes } : {}) });
+  if (cambiarTrabajo) {
+    mesTrabajo = mesListado = mes;
+    familias = familiasDelPeriodo(familias, mes);
+    historialCeldas.limpiar();
+    familiasCoincidencia = null;
+    posicionListado = null;
+    filtroEstado = ''; busqueda = ''; numeroFamilia = '';
+    fichaAbierta = false;
+  }
   const nuevo = crearMensual(mes, mensual.entidad, reparto);
   mensual = mensuales[mes] ?? activarAltas(nuevo, familias);
   if (mensual.recuentoDesdeAltas) mensual = actualizarAltas(mensual, familias);
@@ -382,20 +404,19 @@ async function cambiarMes(mes) {
 async function pasarMesResumen(paso) {
   if (guardandoAlta) return;
   guardandoAlta = true;
-  const botones = [...app.querySelectorAll('.monthly-period-actions button')];
+  const botones = [...app.querySelectorAll('[data-action="nextMonthlyPeriod"], [data-action="previousMonthlyPeriod"]')];
   const deshabilitados = botones.map(boton => boton.disabled);
   botones.forEach(boton => { boton.disabled = true; });
   try {
     const mes = desplazarMes(mensual.mes, paso);
-    // Conservar el resumen y reparto actuales incluso si no se habían editado.
-    await guardarMensual();
-    let siguiente = mensuales[mes] ?? activarAltas(crearMensual(mes, mensual.entidad, reparto), familias);
-    if (siguiente.recuentoDesdeAltas) siguiente = actualizarAltas(siguiente, familias);
-    // Persistir la selección completa antes de cambiar las pantallas en memoria.
-    await guardarPeriodos({ mesTrabajo: mes, mesListado: mes, mesMensual: mes });
-    mesTrabajo = mesListado = mes;
-    familias = familiasDelPeriodo(familias, mes);
-    mensual = siguiente;
+    if (!await confirmarMesFuturo(mes, mesTrabajo)) return;
+    const plan = prepararPasoResumen({ ...mensual, reparto }, mensuales, familias, paso);
+    await guardarPasoResumen(plan, saveMensuales, guardarPeriodos);
+    mensuales = plan.meses;
+    mensual = plan.resumen;
+    mensualPendiente = false;
+    mesTrabajo = mesListado = plan.mes;
+    familias = familiasDelPeriodo(familias, plan.mes);
     reparto = mensual.reparto;
     historialCeldas.limpiar();
     familiasCoincidencia = null;
@@ -403,8 +424,8 @@ async function pasarMesResumen(paso) {
     fichaAbierta = false;
     avisoExcel = '';
     render();
-    setSaveState(`Resumen y mes de trabajo: ${nombreMes(mes)}.`, 'saved');
-    app.querySelector('[data-action="nextMonthlyPeriod"]')?.focus({ preventScroll: true });
+    setSaveState(paso === 1 ? `Resumen anterior conservado. Mes de trabajo: ${nombreMes(mes)}.` : `Mes de trabajo: ${nombreMes(mes)}.`, 'saved');
+    app.querySelector('#monthlyTitle')?.focus();
   } finally {
     guardandoAlta = false;
     botones.forEach((boton, i) => { if (boton.isConnected) boton.disabled = deshabilitados[i]; });
@@ -413,7 +434,7 @@ async function pasarMesResumen(paso) {
 
 function actualizarTotalesMensuales() {
   app.querySelectorAll('[data-month-totals]').forEach(totals => {
-    totals.innerHTML = totalesMensuales(mensual, totals.dataset.monthTotals);
+    totals.innerHTML = totalesMensuales(mensual, totals.dataset.monthTotals, familias);
   });
 }
 function renderAltas() {
@@ -443,7 +464,7 @@ async function cambiarSituacionDesdeAltas(target) {
     setSaveState(`Guardando la ${operacion} de la familia ${version.numero}…`, 'saving');
     await saveDB(next);
     setSaveState(`Familia ${version.numero} de ${operacion} desde ${nombreMes(mes)}.`, 'saved');
-    avisoExcel = `Familia ${version.numero} dada de ${operacion} desde ${nombreMes(mes)}. ${mensual.recuentoDesdeAltas ? 'Recuento mensual actualizado.' : mensual.recuentoDesdeAtenciones ? 'Este mes cuenta las atenciones guardadas; las altas y bajas no actualizan esas cifras.' : 'Este mes utiliza cifras manuales; las altas y bajas no actualizan esas cifras.'}`;
+    avisoExcel = `Familia ${version.numero} dada de ${operacion} desde ${nombreMes(mes)}. ${mensual.cerrado ? 'El resumen mantiene sus cifras conservadas.' : mensual.recuentoDesdeAltas ? 'Recuento mensual actualizado.' : mensual.recuentoDesdeAtenciones ? 'Este mes cuenta las atenciones guardadas.' : 'Este mes utiliza cifras manuales.'}`;
     render();
     const nuevaTabla = app.querySelector('.attendance-table-wrap');
     if (nuevaTabla) {
@@ -477,7 +498,7 @@ function actualizarAtenciones() {
   table.scrollTop = top; table.scrollLeft = left;
 }
 function getPendingActions(familiasRevisar = familiasEnListado()) {
-  return tareasListado(familiasRevisar, listLabels);
+  return tareasListado(familiasRevisar, { ...listLabels, nacimiento: 'fecha de nacimiento o tramo de edad' }, new Date(), { referenciaEdad: finMes(mesListado) });
 }
 function familiasPorRevisarListado(tipo = 'pending', listado = familiasEnListado()) {
   return idsFamiliasPorRevisar(tipo === 'pending' ? getPendingActions(listado) : [], findDuplicateGroups(listado));
@@ -623,7 +644,7 @@ function renderResumen() {
   const r = resumenDelTrimestre();
   app.innerHTML = `<div id="summaryImage" class="summary-image"><div class="summary-heading"><div><p class="section-eyebrow">Trimestral</p><h2>Resumen del listado</h2><p class="summary-date">${etiquetaTrimestre()} · Familias participantes en el trimestre.</p></div><button class="primary summary-download" data-action="exportSummary">${icon("download")} Descargar imagen</button></div><div class="card"><div class="summary"><div class="stat"><strong>${r.familias}</strong>Familias</div><div class="stat"><strong>${r.personas}</strong>Beneficiarios</div></div></div>
   <div class="report-grid"><div class="card"><h2>Familias por miembros</h2><table><thead><tr><th>Miembros</th><th>Familias</th></tr></thead><tbody>${r.tamanos.map((n, i) => `<tr><td>${i + 1}</td><td>${n}</td></tr>`).join('')}${r.fuera ? `<tr><td>Más de 10</td><td>${r.fuera}</td></tr>` : ''}</tbody></table></div>
-  <div class="card"><h2>Beneficiarios por edad</h2><table><thead><tr><th>Rango de la plantilla</th><th>Personas</th></tr></thead><tbody>${['0–2 años', '3–18 años', '19–100 años'].map((label, i) => `<tr><td>${label}</td><td>${r.edades[i]}</td></tr>`).join('')}<tr><td>Menores sin fecha de nacimiento</td><td>${r.menoresSinNacimiento}</td></tr><tr><td>Otras personas sin fecha o fuera de los rangos</td><td>${r.sinRango - r.menoresSinNacimiento}</td></tr></tbody></table><details class="report-help"><summary>Cómo se agrupan las edades</summary><p class="report-note">Se agrupa por años cumplidos, con ambos extremos incluidos. Las personas sin nacimiento cuentan en el total, pero quedan fuera de los rangos de edad.</p></details></div></div></div>`;
+  <div class="card"><h2>Beneficiarios por edad</h2><table><thead><tr><th>Rango de la plantilla</th><th>Personas</th></tr></thead><tbody>${Object.values(TRAMOS_EDAD).map((label, i) => `<tr><td>${label}</td><td>${r.edades[i]}</td></tr>`).join('')}</tbody></table>${r.sinRango ? `<p class="report-note">Tramo pendiente de confirmar para ${r.sinRango} ${r.sinRango === 1 ? 'persona' : 'personas'}.</p>` : ''}<details class="report-help"><summary>Cómo se agrupan las edades</summary><p class="report-note">Se usa la edad en años cumplidos al cierre del trimestre o el tramo confirmado para ese periodo.</p></details></div></div></div>`;
 }
 
 async function exportSummary() {
@@ -956,19 +977,20 @@ function listNotice(message) {
 function actualizarEdadListado(input, person) {
   if (!person) return;
   const row = input.closest('tr');
-  const calculada = edad(person.nacimiento);
-  row.querySelector('.age-cell').textContent = calculada === '' ? '—' : calculada;
-  const check = row.querySelector('[data-list-minor]');
-  if (check) check.checked = Boolean(person.menor);
+  const referencia = finMes(mesListado);
+  const menor = !person.titular && menorDeEdad(person, referencia);
+  row.querySelector('.age-cell').innerHTML = edadListado({ id: input.dataset.familyId }, person, referencia, historialListado());
   const nombre = row.querySelector('[data-list-field="nombre"]');
   if (nombre) {
-    nombre.placeholder = person.menor ? 'MENOR' : '';
-    nombre.previousElementSibling.textContent = nombre.value || (person.menor ? 'MENOR' : '—');
+    nombre.placeholder = menor ? 'MENOR' : '';
+    nombre.previousElementSibling.textContent = nombre.value || (menor ? 'MENOR' : '—');
   }
   const etiquetaDocumento = row.querySelector('[data-field-label="documento"]');
-  if (etiquetaDocumento) etiquetaDocumento.textContent = person.menor && !person.titular ? 'Documento (opcional)' : 'Documento (obligatorio)';
+  if (etiquetaDocumento) etiquetaDocumento.textContent = menor ? 'Documento (opcional)' : 'Documento (obligatorio)';
   const nota = row.querySelector('[data-record-person-note]');
-  if (nota && !person.titular) nota.textContent = person.menor ? 'Menor: fecha de nacimiento obligatoria para calcular su grupo de edad. Nombre, apellidos y documento opcionales.' : 'Adulto: nombre, apellidos, documento y nacimiento obligatorios.';
+  if (nota && !person.titular) nota.textContent = menor
+    ? 'Menor: indica la fecha de nacimiento o confirma el tramo. Nombre, apellidos y documento opcionales.'
+    : 'Adulto: indica nombre, apellidos, documento y fecha de nacimiento o tramo de edad.';
 }
 
 function previsualizarEdadListado(input) {
@@ -996,7 +1018,7 @@ async function guardarCelda(input) {
       valor = parseTypedDate(valor);
       if (!valor) throw new Error('Escribe una fecha válida como 15/06/1967.');
     }
-    const copia = editarPersona(f, input.dataset.personId, campo, valor);
+    const copia = editarPersona(f, input.dataset.personId, campo, valor, new Date(), mesTrabajo);
     const next = familias.map(family => family.id === copia.id ? copia : family);
     input.disabled = true;
     guardando = true;
@@ -1022,7 +1044,8 @@ async function guardarCelda(input) {
       });
     }
     if (campo === 'nacimiento') actualizarEdadListado(input, copia.personas.find(p => p.id === input.dataset.personId));
-    const pendientesDatos = datosPendientesFamilia(copia);
+    const referenciaEdad = finMes(mesListado);
+    const pendientesDatos = datosPendientesFamilia(copia, new Date(), { referenciaEdad });
     app.querySelectorAll('[data-row-family]').forEach(row => {
       if (row.dataset.rowFamily !== copia.id) return;
       const rowPerson = copia.personas.find(person => person.id === row.dataset.rowPerson);
@@ -1043,10 +1066,10 @@ async function guardarCelda(input) {
         if (field.dataset.listField === 'vigencia') field.closest('td').classList.toggle('cell-current', Boolean(copia.deAlta !== false && value && !caducada(value)));
         const pendiente = pendientesDatos.some(item => item.persona.id === person?.id && item.campos.includes(field.dataset.listField))
           || (copia.deAlta !== false && person?.titular && field.dataset.listField === 'proximaCita' && !vigenciaFueraDePlazo(person) && ((!person.proximaCita && caducada(vigenciaAplicada(person))) || (person.proximaCita && person.proximaCita < todayISO())))
-          || (field.dataset.listField === 'documento' && !person?.titular && !person?.menor && !String(value ?? '').trim());
+          || (field.dataset.listField === 'documento' && !person?.titular && person && !menorDeEdad(person, referenciaEdad) && !String(value ?? '').trim());
         field.closest('td').classList.toggle('cell-missing', pendiente);
         field.setAttribute('aria-label', `${listLabels[field.dataset.listField]}, familia ${copia.numero}, ${person?.nombre || 'persona'}${pendiente ? ', dato pendiente' : ''}`);
-        const mensaje = erroresFamilia(copia).find(error => copia.personas[error.indice]?.id === person?.id && error.campo === field.dataset.listField)?.mensaje || '';
+        const mensaje = erroresFamilia(copia, new Date(), { referenciaEdad }).find(error => copia.personas[error.indice]?.id === person?.id && error.campo === field.dataset.listField)?.mensaje || '';
         const proximaAVencer = field.dataset.listField === 'vigencia' && field.closest('.family-record') && copia.deAlta !== false && vigenciaProxima(person, new Date());
         field.closest('td').classList.toggle('cell-upcoming', Boolean(proximaAVencer));
         const aviso = mensaje || (pendiente ? 'Dato pendiente de completar' : proximaAVencer ? 'La vigencia vence en los próximos 30 días. Prepara y actualiza la renovación.' : '');
@@ -1068,7 +1091,7 @@ async function guardarCelda(input) {
     if (cabeceraFicha) {
       const titular = copia.personas.find(p => p.titular) ?? copia.personas[0];
       cabeceraFicha.querySelector('[data-record-holder]').textContent = [titular?.nombre, titular?.apellidos].filter(Boolean).join(' ') || 'Titular sin nombre';
-      actualizarEstadoDerivacion(cabeceraFicha, copia);
+      actualizarEstadoDerivacion(cabeceraFicha, copia, new Date(), { referenciaEdad });
       cabeceraFicha.querySelector('[data-record-members]').textContent = `${miembros} ${miembros === 1 ? 'miembro' : 'miembros'}`;
     }
     listNotice(listDrafts.size ? 'Hay otras casillas pendientes de corregir o guardar.' : '');
@@ -1210,11 +1233,11 @@ function renderImportar() {
 function avisoCambioTrimestre() {
   const bajas = bajasTrimestreAnterior(familias, mesListado);
   if (!bajas.length) return '';
-  return `<details class="notice quarter-departures"><summary><strong>${bajas.length} familias de baja han quedado fuera de este listado trimestral</strong> · Ver familias</summary><p>Se conservan en el histórico. Puedes consultarlas con «Ver familias archivadas».</p><ul>${bajas.map(f => {
+  return `<details class="notice quarter-departures"><summary><strong>${bajas.length} familias de baja han quedado fuera de este listado trimestral</strong> · Ver familias</summary><div class="quarter-departures-panel"><p>Se conservan en el histórico. Puedes consultarlas con «Ver familias archivadas».</p><ul>${bajas.map(f => {
     const version = familiaEnMes(f, mesListado) ?? f;
     const t = version.personas.find(p => p.titular) ?? version.personas[0];
     return `<li><strong>Familia ${esc(version.numero)}</strong> · ${esc([t?.nombre, t?.apellidos].filter(Boolean).join(' ') || 'Titular sin nombre')}${t?.documento ? ` · ${esc(t.documento)}` : ''}</li>`;
-  }).join('')}</ul></details>`;
+  }).join('')}</ul></div></details>`;
 }
 
 function memorizarPosicionListado(persona = null) {
@@ -1279,14 +1302,14 @@ function renderListado() {
   actualizarBotonesHistorial();
   filterTable();
   renderPendingActions();
-  if (historialListado()) app.querySelectorAll('[data-list-field], [data-list-origin], [data-list-minor], [data-action="newFamily"], [data-action="addFamilyPerson"], [data-action="deleteFamily"], [data-action="deleteMember"], [data-action="changeListedFamily"]').forEach(el => el.disabled = true);
+  if (historialListado()) app.querySelectorAll('[data-list-field], [data-list-origin], [data-list-tramo], [data-action="newFamily"], [data-action="addFamilyPerson"], [data-action="deleteFamily"], [data-action="deleteMember"], [data-action="changeListedFamily"]').forEach(el => el.disabled = true);
   renderExcelNotice();
   sincronizarEncabezadoTabla();
   renderDuplicateAlert();
 }
 
 function estadoListado(f) {
-  return estado(f);
+  return estado(f, new Date(), { referenciaEdad: finMes(mesListado) });
 }
 function coincideBusquedaPersona(persona, consulta) {
   if (!consulta) return true;
@@ -1294,8 +1317,7 @@ function coincideBusquedaPersona(persona, consulta) {
   const texto = `${persona.nombre ?? ''} ${persona.apellidos ?? ''} ${persona.documento ?? ''}`.toLowerCase();
   if (texto.includes(consulta)) return true;
   if (consulta !== 'menor' && consulta !== 'menores') return false;
-  const anos = edad(persona.nacimiento);
-  return anos !== '' ? anos < 18 : Boolean(persona.menor);
+  return menorDeEdad(persona, finMes(mesListado));
 }
 
 function coincideEstado(f, idsRevision = null) {
@@ -1338,7 +1360,7 @@ function filterTable() {
       if (col === 'numero') return f.numero;
       if (col === 'miembros') return miembrosContabilizados(f);
       if (col === 'alta') return f.deAlta !== false ? 1 : 0;
-      if (col === 'edad') return edad(titular?.nacimiento);
+      if (col === 'edad') return edadCumplida(titular?.nacimiento, finMes(mesListado)) ?? '';
     if (col === 'vigencia') return vigenciaAplicada(titular);
     if (col === 'serviciosSociales') return titular?.serviciosSociales !== false ? 1 : 0;
       if (col === 'estado') return estadoListado(f)[1];
@@ -1356,16 +1378,18 @@ function filterTable() {
     }
     const list = grupos.flatMap((f, grupo) => [...f.personas].sort((a, b) => Number(Boolean(b.titular)) - Number(Boolean(a.titular))).map(p => ({ f, p, grupo })));
     document.getElementById('listHead').innerHTML = encabezadosListado([['numero', 'Familia'], ['miembros', 'Miembros'], ['acciones', 'Acciones'], ['nombre', 'Nombre'], ['apellidos', 'Apellidos'], ['documento', 'Documento'], ['nacimiento', 'Nacimiento'], ['edad', 'Edad'], ['derivacion', 'Derivación'], ['serviciosSociales', 'Servicios sociales'], ['vigencia', 'Vigencia'], ['proximaCita', 'Próxima cita'], ['estado', 'Estado']]);
+    const referenciaEdad = finMes(mesListado);
     document.getElementById('rows').innerHTML = list.map(({ f, p, grupo }, index) => {
       const primero = index === 0 || list[index - 1].f.id !== f.id;
       const ultimo = index === list.length - 1 || list[index + 1].f.id !== f.id;
-      const pendientes = datosPendientesFamilia(f).find(item => item.persona.id === p.id)?.campos ?? [];
+      const pendientes = datosPendientesFamilia(f, new Date(), { referenciaEdad }).find(item => item.persona.id === p.id)?.campos ?? [];
       const sinHistorial = mesListado < (f.seguimiento?.inicio ?? mesListado);
       const situacion = sinHistorial ? 'desconocida' : f.deAlta === false ? 'baja' : 'alta';
       const cambiarSituacion = sinHistorial
         ? '<span class="table-validity-unknown">Sin historial</span>'
         : `<button type="button" class="secondary family-active-button" data-action="changeListedFamily" data-id="${esc(f.id)}" data-next-active="${f.deAlta === false}" aria-label="${f.deAlta === false ? 'Dar de alta' : 'Dar de baja'} a la familia ${f.numero} desde ${esc(nombreMes(mesListado))}" title="${f.deAlta === false ? 'Dar de alta' : 'Dar de baja'} desde ${esc(nombreMes(mesListado))}">${icon('switch')}</button>`;
       const celda = campo => listCell(f, p, campo, pendientes, {
+        referenciaEdad,
         accionesVigencia: campo === 'vigencia' && p.titular
           ? `<div class="table-validity-actions" data-family-status="${situacion}">${cambiarSituacion}</div>` : '',
       });
@@ -1377,9 +1401,9 @@ function filterTable() {
       const eliminar = !p.titular
         ? `<button type="button" class="danger" data-action="deleteMember" data-id="${esc(f.id)}" data-person-id="${esc(p.id)}" aria-label="Borrar miembro de la familia ${f.numero}" title="Borrar esta persona">${icon('trash')}</button>`
         : '';
-      return `<tr data-row-family="${esc(f.id)}" data-row-person="${esc(p.id)}" class="family-group ${grupo % 2 ? 'group-tinted' : ''} ${primero ? 'family-start' : ''} ${ultimo ? 'family-end' : ''} ${p.titular ? 'titular-row' : ''} ${match ? 'search-match' : ''}">${primero ? `<td class="family-group-number ${f.personas.length === 1 ? 'family-single' : ''}" rowspan="${f.personas.length}"><div class="family-cell-layout"><div class="family-cell-info"><span class="family-number">#${f.numero}</span>${botonFichaFamilia(f, p)}</div></div></td><td class="family-group-members" rowspan="${f.personas.length}"><span data-family-member-count="${esc(f.id)}" aria-label="${miembrosContabilizados(f)} miembros en la familia ${f.numero}">${miembrosContabilizados(f)}</span></td>` : ''}<td class="list-actions-column"><div class="list-row-actions" role="group" aria-label="Acciones de ${p.titular ? 'la persona titular' : 'este miembro'} de la familia ${f.numero}">${acciones}${eliminar}</div></td>${celda('nombre')}${celda('apellidos')}${celda('documento')}${celda('nacimiento')}<td class="age-cell">${edad(p.nacimiento) === '' ? '—' : edad(p.nacimiento)}</td>${celda('derivacion')}${celdaOrigen(f, p)}${celda('vigencia')}${celda('proximaCita')}<td data-person-status>${tx ? `<span class="badge ${cl}" title="${esc(p.titular || f.deAlta === false ? descripcionEstado(f) : 'Completa los datos resaltados de esta persona.')}">${tx}</span>` : ''}</td></tr>`;
+      return `<tr data-row-family="${esc(f.id)}" data-row-person="${esc(p.id)}" class="family-group ${grupo % 2 ? 'group-tinted' : ''} ${primero ? 'family-start' : ''} ${ultimo ? 'family-end' : ''} ${p.titular ? 'titular-row' : ''} ${match ? 'search-match' : ''}">${primero ? `<td class="family-group-number ${f.personas.length === 1 ? 'family-single' : ''}" rowspan="${f.personas.length}"><div class="family-cell-layout"><div class="family-cell-info"><span class="family-number">#${f.numero}</span>${botonFichaFamilia(f, p)}</div></div></td><td class="family-group-members" rowspan="${f.personas.length}"><span data-family-member-count="${esc(f.id)}" aria-label="${miembrosContabilizados(f)} miembros en la familia ${f.numero}">${miembrosContabilizados(f)}</span></td>` : ''}<td class="list-actions-column"><div class="list-row-actions" role="group" aria-label="Acciones de ${p.titular ? 'la persona titular' : 'este miembro'} de la familia ${f.numero}">${acciones}${eliminar}</div></td>${celda('nombre')}${celda('apellidos')}${celda('documento')}${celda('nacimiento')}<td class="age-cell">${edadListado(f, p, referenciaEdad, historialListado())}</td>${celda('derivacion')}${celdaOrigen(f, p)}${celda('vigencia')}${celda('proximaCita')}<td data-person-status>${tx ? `<span class="badge ${cl}" title="${esc(p.titular || f.deAlta === false ? descripcionEstado(f) : 'Completa los datos resaltados de esta persona.')}">${tx}</span>` : ''}</td></tr>`;
     }).join('') || `<tr><td colspan="13" class="empty">${listadoVacio(hayFiltros)}</td></tr>`;
-    if (historialListado()) app.querySelectorAll('[data-list-field], [data-list-origin], [data-list-minor], [data-action="addFamilyPerson"], [data-action="deleteFamily"], [data-action="deleteMember"], [data-action="changeListedFamily"]').forEach(el => el.disabled = true);
+    if (historialListado()) app.querySelectorAll('[data-list-field], [data-list-origin], [data-list-tramo], [data-action="addFamilyPerson"], [data-action="deleteFamily"], [data-action="deleteMember"], [data-action="changeListedFamily"]').forEach(el => el.disabled = true);
     actualizarMarcasDuplicadas();
     document.getElementById('counter').textContent = `Mostrando ${grupos.length} de ${listado.length} familias visibles · ${list.length} de ${all.length} personas`;
     return;
@@ -1623,8 +1647,7 @@ async function updateTitular(index, checked) {
     return;
   }
   const candidata = editando.personas[index];
-  const anos = edad(candidata.nacimiento);
-  if (candidata.menor || (typeof anos === 'number' && anos < 18)) {
+  if (menorDeEdad(candidata, finMes(mesTrabajo))) {
     renderFormulario();
     alert('La persona titular debe tener 18 años o más. Elige una persona adulta de la familia.');
     return;
@@ -1650,9 +1673,8 @@ async function updatePerson(i, k, v) {
   } else {
     editando.personas[i][k] = v;
     if (k === "nacimiento") {
-      editando.personas[i].menor = !editando.personas[i].titular && (v ? typeof edad(v) === "number" && edad(v) < 18 : Boolean(editando.personas[i].menor));
-      const checkbox = app.querySelector(`[data-menor][data-index="${i}"]`);
-      if (checkbox) checkbox.checked = editando.personas[i].menor;
+      const edad = edadCumplida(v, todayISO());
+      if (edad !== null) editando.personas[i].menor = !editando.personas[i].titular && edad < 18;
     }
   }
   const titularActual = editando.personas.find(person => person.titular);
@@ -1660,14 +1682,14 @@ async function updatePerson(i, k, v) {
   // Actualizar solo los avisos conserva el foco y la selección del año.
   const card = app.querySelector(`[data-person="${i}"]`);
   if (k === "nacimiento") {
-    card.querySelector("[data-age]").textContent = edad(v) === "" ? "—" : edad(v);
     const person = editando.personas[i];
+    const referencia = finMes(mesTrabajo);
+    card.querySelector('[data-age]').innerHTML = controlEdad(person, { referencia, atributos: `data-form-tramo data-index="${i}"` });
+    const menor = !person.titular && menorDeEdad(person, referencia);
     card.querySelectorAll('input[data-field="nombre"], input[data-field="apellidos"], input[data-field="documento"]').forEach(input => {
-      input.required = input.dataset.field === 'documento' ? Boolean(person.titular) : person.titular || !person.menor;
+      input.required = person.titular || !menor;
       input.setCustomValidity("");
     });
-    const note = card.querySelector('[data-adult-note]');
-    if (note) note.hidden = Boolean(person.menor);
   }
   if (k === "vigencia") {
     app.querySelectorAll("[data-vigencia-status]").forEach(status => {
@@ -1682,18 +1704,19 @@ async function updatePerson(i, k, v) {
 }
 function renderFormulario() {
   const f = editando;
+  const referencia = finMes(mesTrabajo);
   document.getElementById("app").innerHTML = `
  <div class="card"><div class="form-head"><div><button class="secondary" data-action="back">${icon("back")} Volver al listado</button><h2>Familia ${f.numero}</h2></div><button class="danger" data-action="removeFamily">${icon("trash")} Eliminar familia</button></div>
  <p class="form-intro">Completa los datos de cada persona. La edad y los miembros se calculan automáticamente.</p><details class="form-help"><summary>Fechas y datos compartidos</summary><p>Escribe las fechas como día/mes/año (por ejemplo, 15/06/1967) o abre el calendario. La derivación, el origen y la vigencia son comunes a la familia: se editan en la persona titular.</p></details></div>
  <div class="notice" id="formValidation" role="status" hidden></div>
  <div class="card">${f.personas.map((p, i) => `
  <div class="person" data-person="${i}"><div class="person-head"><div><h3>${p.titular ? "Titular" : `Miembro ${i + 1}`}</h3><label class="titular-toggle"><input type="checkbox" data-titular data-index="${i}" ${p.titular ? "checked" : ""}> Es titular</label></div><button class="danger" data-action="removePerson" data-index="${i}">${icon("trash")} Eliminar persona</button></div>
- ${!p.titular ? `<label class="titular-toggle"><input type="checkbox" data-menor data-index="${i}" ${p.menor ? "checked" : ""}> Menor de edad (nombre y documento opcionales; nacimiento obligatorio)</label><p data-adult-note ${p.menor ? 'hidden' : ''}>Nombre, apellidos, documento y fecha de nacimiento del adulto son obligatorios.</p>` : '<p>La persona titular debe tener 18 años o más. Su nombre, apellidos, documento y fecha de nacimiento son obligatorios.</p>'}
+ ${p.titular ? '<p>La persona titular debe tener 18 años o más.</p>' : ''}
  <div class="grid">
- <div><label>Nombre</label><input value="${esc(p.nombre)}" data-field="nombre" data-index="${i}" ${(p.titular || !p.menor) ? 'required pattern=".*\\S.*"' : ""}></div>
- <div><label>Apellidos</label><input value="${esc(p.apellidos)}" data-field="apellidos" data-index="${i}" ${(p.titular || !p.menor) ? 'required pattern=".*\\S.*"' : ""}></div>
- <div><label>Documento${p.menor && !p.titular ? ' (opcional)' : ' (obligatorio)'}</label><input value="${esc(p.documento)}" data-field="documento" data-index="${i}" ${p.titular || !p.menor ? 'required' : ""}></div>
- ${dateField(p, i, "nacimiento", "Fecha de nacimiento", `<small>Edad: <b data-age>${edad(p.nacimiento) === "" ? "—" : edad(p.nacimiento)}</b></small>`)}
+ <div><label>Nombre</label><input value="${esc(p.nombre)}" data-field="nombre" data-index="${i}" ${(p.titular || !menorDeEdad(p, referencia)) ? 'required pattern=".*\\S.*"' : ""}></div>
+ <div><label>Apellidos</label><input value="${esc(p.apellidos)}" data-field="apellidos" data-index="${i}" ${(p.titular || !menorDeEdad(p, referencia)) ? 'required pattern=".*\\S.*"' : ""}></div>
+ <div><label>Documento${menorDeEdad(p, referencia) && !p.titular ? ' (opcional)' : ' (obligatorio)'}</label><input value="${esc(p.documento)}" data-field="documento" data-index="${i}" ${p.titular || !menorDeEdad(p, referencia) ? 'required' : ""}></div>
+ ${dateField(p, i, "nacimiento", "Fecha de nacimiento", `<div data-age>${controlEdad(p, { referencia, atributos: `data-form-tramo data-index="${i}"` })}</div>`)}
  ${p.titular ? dateField(p, i, "derivacion", "Fecha derivación") : sharedDateField(p, "derivacion", "Fecha derivación")}
  ${p.titular ? `<label class="titular-toggle"><input type="checkbox" data-origin data-index="${i}" ${p.serviciosSociales === false ? "checked" : ""}> No procede de Servicios Sociales</label>` : ""}
  ${p.titular ? (p.serviciosSociales === false ? automaticValidityField(p) : dateField(p, i, "vigencia", "Vigencia", `<small data-vigencia-status class="date-status ${p.vigencia ? (caducada(p.vigencia) ? "is-expired" : "is-current") : ""}" ${p.vigencia ? "" : "hidden"}>${p.vigencia ? (caducada(p.vigencia) ? "VIGENCIA CADUCADA" : "Vigencia vigente") : ""}</small>`)) : sharedDateField(p, "vigencia", "Vigencia")}
@@ -1715,7 +1738,7 @@ async function importarArchivoExcel(file) {
   if (!file || importandoExcel) return;
   importandoExcel = true;
   try {
-    const imported = await readExcel(file);
+    const imported = await readExcel(file, { mes: mesTrabajo });
     const count = imported.reduce((sum, family) => sum + family.personas.length, 0);
     const issues = imported.issues ?? [];
     const detail = issues.length
@@ -1943,7 +1966,7 @@ const actions = {
     window.scrollTo({ top: 0, behavior: 'instant' });
     requestAnimationFrame(() => {
       const persona = personaFichaId && app.querySelector(`[data-record-person-card][data-row-person="${CSS.escape(personaFichaId)}"]`);
-      if (persona && !persona.classList.contains('record-holder-person')) {
+      if (persona?.dataset.selectedPerson === 'true') {
         persona.scrollIntoView({ block: 'center' });
         persona.querySelector('h4')?.focus({ preventScroll: true });
       } else app.querySelector('#familyDetailTitle')?.focus({ preventScroll: true });
@@ -2019,7 +2042,7 @@ const actions = {
     }
   },
   activateWorkingQuarter: async () => {
-    await seleccionarMesListado(mesListado, true);
+    if (await seleccionarMesListado(mesListado, true) === false) return;
     familiasCoincidencia = null;
     busqueda = ''; numeroFamilia = ''; filtroEstado = ''; verArchivadas = false;
     render();
@@ -2028,7 +2051,7 @@ const actions = {
   nextMonthlyPeriod: () => pasarMesResumen(1),
   previousMonthlyPeriod: () => pasarMesResumen(-1),
   openWorkingQuarter: async () => {
-    await seleccionarMesListado(mesTrabajo);
+    if (await seleccionarMesListado(mesTrabajo) === false) return;
     vista = ultimaTrimestral = 'listado';
     render();
   },
@@ -2042,7 +2065,7 @@ const actions = {
       reparto = mensual.reparto;
       busquedaAltas = ''; filtroAltas = ['altas', 'bajas', 'altas-no-incluidas'].includes(filtro) ? filtro : '';
     } else if (['listado', 'resumen'].includes(target.dataset.view)) {
-      await seleccionarMesListado(mes);
+      if (await seleccionarMesListado(mes) === false) return;
       verArchivadas = filtro === 'registradas';
       busqueda = ''; numeroFamilia = ''; filtroEstado = '';
       familiasCoincidencia = null;
@@ -2074,10 +2097,23 @@ const actions = {
   },
   sortColumn: target => { const orden = ordenListado[modoListado]; orden.direccion = orden.columna === target.dataset.column ? -orden.direccion : 1; orden.columna = target.dataset.column; filterTable(); },
   useActiveFamilies: async () => {
-    if (!await confirm('El mensual contará automáticamente las familias de alta y con vigencia válida al cierre del mes. Se conservará una copia de las cifras actuales. ¿Usar el recuento automático en este mes?')) return;
-    mensual = activarAltas(mensual, familias);
-    await guardarMensual();
-    render();
+    const mensaje = mensual.cerrado
+      ? `¿Actualizar las cifras guardadas de ${nombreMes(mensual.mes)} con las fichas actuales? El resumen puede cambiar. Si ya lo enviaste, comprueba si debes enviar la corrección.`
+      : 'El mensual contará automáticamente las familias de alta y con vigencia válida al cierre del mes. Se conservará una copia de las cifras actuales. ¿Usar el recuento automático en este mes?';
+    if (!await confirm(mensaje)) return;
+    const anterior = mensual;
+    const guardadoAnterior = mensuales[mensual.mes];
+    const base = { ...mensual, cerrado: false };
+    if (anterior.cerrado) base.recuentoAnterior = { tamanos: [...anterior.tamanos], edades: [...anterior.edades], desdeAtenciones: Boolean(anterior.recuentoDesdeAtenciones) };
+    mensual = activarAltas(base, familias);
+    try { await guardarMensual(); render(); }
+    catch (error) {
+      mensual = anterior;
+      if (guardadoAnterior) mensuales[anterior.mes] = guardadoAnterior;
+      else delete mensuales[anterior.mes];
+      mensualPendiente = false;
+      render(); throw error;
+    }
   },
   restorePreviousCounts: async () => {
     if (!mensual.recuentoAnterior) return;
@@ -2087,16 +2123,24 @@ const actions = {
     await guardarMensual(); render();
   },
   openExcludedActiveListing: async () => {
-    if (filtroAltas !== 'altas-no-incluidas') return;
-    await seleccionarMesListado(mensual.mes);
-    familiasCoincidencia = null;
-    busqueda = ''; numeroFamilia = ''; filtroEstado = 'altas-no-incluidas';
+    if (filtroAltas !== 'altas-no-incluidas' || (!mensual.recuentoDesdeAltas && !mensual.recuentoDesdeAtenciones)) return;
+    const automatico = mensual.recuentoDesdeAltas && !mensual.cerrado;
+    const ids = automatico ? null : new Set(filasAltasMensuales(mensual, familias).filter(esAltaNoIncluida).map(f => f.familia.id));
+    if (await seleccionarMesListado(mensual.mes) === false) return;
+    familiasCoincidencia = ids;
+    busqueda = ''; numeroFamilia = ''; filtroEstado = automatico ? 'altas-no-incluidas' : '';
     ocultarBajas = false; verArchivadas = false;
     fichaAbierta = false; posicionListado = null;
     modoListado = 'personas';
     vista = ultimaTrimestral = 'listado';
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
+  },
+  filterActiveFamilies: target => {
+    busquedaAltas = '';
+    filtroAltas = target.dataset.filter;
+    renderAltas();
+    app.querySelector('[data-active-filter]')?.focus({ preventScroll: true });
   },
   reviewExcludedActiveFamilies: () => {
     busquedaAltas = '';
@@ -2112,7 +2156,7 @@ const actions = {
     }
     const pendientes = familiasRevisionMensual(mensual);
     if (!pendientes.length) return;
-    await seleccionarMesListado(mensual.mes);
+    if (await seleccionarMesListado(mensual.mes) === false) return;
     familiasCoincidencia = new Set(familias.filter(f => pendientes.some(a =>
       a.familiaId ? a.familiaId === f.id : a.numero === (familiaEnMes(f, mensual.mes) ?? f).numero
     )).map(f => f.id));
@@ -2125,7 +2169,7 @@ const actions = {
     window.scrollTo({ top: 0, behavior: 'instant' });
   },
   activeFamily: async target => {
-    await seleccionarMesListado(mensual.mes);
+    if (await seleccionarMesListado(mensual.mes) === false) return;
     const f = familias.find(f => f.id === target.dataset.id);
     if (!f) return;
     verArchivadas = !visibleEnTrimestre(f, mesListado);
@@ -2143,11 +2187,20 @@ const actions = {
   },
   changeActiveFamily: cambiarSituacionDesdeAltas,
   activeView: target => {
-    if (!['tabla', 'cuadricula'].includes(target.dataset.mode)) return;
+    if (!['tabla', 'cuadricula'].includes(target.dataset.mode) || modoAltas === target.dataset.mode) return;
+    const resultados = app.querySelector('.active-family-results');
+    if (!resultados) return;
     modoAltas = target.dataset.mode;
     try { localStorage.setItem('gestor-beneficiarios-vista-altas', modoAltas); } catch { /* Sigue funcionando durante esta sesión. */ }
-    renderAltas();
-    app.querySelector(`[data-action="activeView"][data-mode="${modoAltas}"]`)?.focus({ preventScroll: true });
+    resultados.innerHTML = paginaAltas(mensual, familias, busquedaAltas, filtroAltas, { modo: modoAltas, soloResultados: true });
+    resultados.scrollTo(0, 0);
+    const pagina = resultados.closest('.attendance-page');
+    pagina.dataset.activeView = modoAltas === 'cuadricula' ? 'cuadricula' : 'lista';
+    for (const boton of pagina.querySelectorAll('[data-action="activeView"]')) {
+      const activo = boton.dataset.mode === modoAltas;
+      boton.setAttribute('aria-pressed', String(activo));
+      if (activo) boton.focus({ preventScroll: true });
+    }
   },
   changeListedFamily: async target => {
     if (historialListado()) return;
@@ -2295,8 +2348,17 @@ const actions = {
     if (historialIncompleto(familias, mesesTrimestre(mesListado)[2])) { avisoExcel = 'No hay historial suficiente para reconstruir ese trimestre. Conserva el Excel anterior.'; renderExcelNotice(); return; }
     const listadoExportar = familiasParaExportar(familiasRecuentoTrimestral(familias, mesListado));
     if (findDuplicateGroups(listadoExportar).length) { avisoExcel = 'Revisa los posibles duplicados antes de generar el Excel trimestral.'; renderExcelNotice(); return; }
-    const incompletas = listadoExportar.flatMap(f => erroresFamilia(f).filter(e => !['proximaCita'].includes(e.campo)));
-    if (incompletas.length) { avisoExcel = `Revisa los datos antes de generar el Excel: ${incompletas[0].mensaje}`; renderExcelNotice(); return; }
+    const incompletas = listadoExportar.flatMap(f => erroresFamilia(f, new Date(), { referenciaEdad: finMes(mesesTrimestre(mesListado)[2]) })
+      .filter(e => e.campo !== 'proximaCita')
+      .map(e => {
+        const persona = f.personas[e.indice];
+        const nombre = [persona?.nombre, persona?.apellidos].filter(Boolean).join(' ') || `Miembro ${(e.indice ?? 0) + 1}`;
+        return `Familia #${f.numero} · ${nombre}: ${e.mensaje}`;
+      }));
+    if (incompletas.length) {
+      avisoExcel = `Revisa los datos antes de generar el Excel trimestral. ${incompletas.join(' ')} El Excel utiliza las fichas actualizadas de las familias participantes en el trimestre.`;
+      renderExcelNotice(); return;
+    }
     const original = target.innerHTML;
     let generado = false;
     target.disabled = true;
@@ -2381,6 +2443,17 @@ app.addEventListener('keydown', async event => {
     input.focus({ preventScroll: true });
   }
 });
+// El espacio libre de una celda de la tabla también permite empezar a editar.
+app.addEventListener('click', event => {
+  if (event.target.closest('input, button, a, label, select, textarea, summary, details, [data-action]')) return;
+  const celda = event.target.closest('#beneficiaryTable .list-table-design td.editable-cell');
+  const campo = celda?.querySelector('input[data-list-field]');
+  if (!campo || campo.disabled || campo.readOnly || guardandoAlta) return;
+  // No interrumpir una selección de texto hecha arrastrando el ratón.
+  if (window.getSelection()?.isCollapsed === false) return;
+  campo.focus({ preventScroll: true });
+  campo.select();
+});
 app.addEventListener('mousedown', event => {
   if (event.target.closest('[data-clear-field]')) event.preventDefault();
 });
@@ -2421,7 +2494,7 @@ document.addEventListener('click', async event => {
       elegirActual ? Math.ceil(Number(actual.slice(5)) / 3) : Number(button.dataset.pickQuarter),
       actual, mesTrabajo,
     );
-    await seleccionarMesListado(mes);
+    if (await seleccionarMesListado(mes) === false) return;
     picker.open = false;
     render();
     document.querySelector('.quarter-picker>summary')?.focus({ preventScroll: true });
@@ -2473,7 +2546,7 @@ document.addEventListener('click', event => {
 app.addEventListener("click", handleActionClick);
 document.getElementById("sectionNavigation").addEventListener("click", handleActionClick);
 document.addEventListener('click', event => {
-  document.querySelectorAll('.action-menu[open], .workflow-help[open], .count-settings[open], .month-history[open], .monthly-status-details[open], .monthly-section-help[open], .status-legend[open]').forEach(details => {
+  document.querySelectorAll('.quarter-departures[open], .action-menu[open], .workflow-help[open], .count-settings[open], .month-history[open], .monthly-status-details[open], .monthly-section-help[open], .status-legend[open]').forEach(details => {
     if (!details.contains(event.target)) details.open = false;
   });
   const details = app.querySelector('#pendingActions');
@@ -2481,7 +2554,7 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
-  const details = document.querySelector('.action-menu[open], .workflow-help[open], .count-settings[open], .month-history[open], .monthly-status-details[open], .monthly-section-help[open], .status-legend[open], #pendingActions[open]');
+  const details = document.querySelector('.quarter-departures[open], .action-menu[open], .workflow-help[open], .count-settings[open], .month-history[open], .monthly-status-details[open], .monthly-section-help[open], .status-legend[open], #pendingActions[open]');
   if (!details) return;
   details.open = false;
   details.querySelector('summary').focus({ preventScroll: true });
@@ -2694,7 +2767,7 @@ document.addEventListener("change", async event => {
     if (!target.reportValidity() || !mesValido(target.value) || !await listoParaSalirListado()) { target.value = mesListado; return; }
     const elegido = target.value;
     try {
-      await seleccionarMesListado(elegido);
+      if (await seleccionarMesListado(elegido) === false) return;
       render();
     } catch (error) { target.value = mesListado; reportError(error); }
     return;
@@ -2742,23 +2815,30 @@ document.addEventListener("change", async event => {
   }
   if (target.hasAttribute('data-month-period') || target.hasAttribute('data-month-history') || target.hasAttribute('data-home-month')) {
     const mes = target.value;
+    const desdeInicio = target.hasAttribute('data-home-month');
+    const anterior = desdeInicio ? mesTrabajo : mensual.mes;
     if (!mes) {
-      target.value = mensual.mes;
+      target.value = anterior;
       return;
     }
-    try { if (!await cambiarMes(mes)) target.value = mensual.mes; }
-    catch (error) { target.value = mensual.mes; reportError(error); }
+    try { if (!await cambiarMes(mes, { cambiarTrabajo: desdeInicio })) target.value = anterior; }
+    catch (error) { target.value = anterior; reportError(error); }
     return;
   }
-  if (target.hasAttribute('data-list-minor') || target.hasAttribute('data-list-origin')) {
-    const checked = target.checked;
+  if (target.hasAttribute('data-list-tramo') || target.hasAttribute('data-list-origin')) {
+    const esOrigen = target.hasAttribute('data-list-origin');
+    const campo = esOrigen ? 'serviciosSociales' : 'tramosEdad';
+    const valor = esOrigen ? !target.checked : target.value;
+    const seleccionado = esOrigen ? null : [...target.options].find(opcion => opcion.defaultSelected);
+    const restaurar = () => {
+      if (esOrigen) target.checked = valor;
+      else target.value = seleccionado?.value ?? '';
+    };
     target.disabled = true;
     try {
-      if (!await listoParaSalirListado()) { target.checked = !checked; return; }
+      if (!await listoParaSalirListado()) { restaurar(); return; }
       const original = familias.find(f => f.id === target.dataset.familyId);
-      const esOrigen = target.hasAttribute('data-list-origin');
-      const campo = esOrigen ? 'serviciosSociales' : 'menor';
-      const copia = editarPersona(original, target.dataset.personId, campo, esOrigen ? !checked : checked);
+      const copia = editarPersona(original, target.dataset.personId, campo, valor, new Date(), mesListado);
       const next = familias.map(f => f.id === copia.id ? copia : f);
       guardandoAlta = true;
       actualizarBotonesHistorial();
@@ -2771,11 +2851,11 @@ document.addEventListener("change", async event => {
       renderListado();
       document.getElementById('beneficiaryTable').scrollTop = top;
       document.getElementById('beneficiaryTable').scrollLeft = left;
-      const selector = esOrigen ? '[data-list-origin]' : '[data-list-minor]';
+      const selector = esOrigen ? '[data-list-origin]' : '[data-list-tramo]';
       app.querySelector(`${selector}[data-person-id="${CSS.escape(target.dataset.personId)}"]`)?.focus({ preventScroll: true });
       setSaveState('Cambio guardado.', 'saved');
     } catch (error) {
-      target.checked = !checked;
+      restaurar();
       setSaveState(error.message, 'pending');
       alert(error.message);
     } finally { target.disabled = false; guardandoAlta = false; actualizarBotonesHistorial(); }
@@ -2791,15 +2871,14 @@ document.addEventListener("change", async event => {
     await listSaving;
     return;
   }
-  if (target.hasAttribute("data-menor")) {
+  if (target.hasAttribute('data-form-tramo')) {
     const person = editando.personas[Number(target.dataset.index)];
-    if (target.checked && person.nacimiento && edad(person.nacimiento) >= 18) {
-      target.checked = false;
-      alert("La fecha de nacimiento indica que esta persona es mayor de edad.");
-      return;
-    }
-    person.menor = target.checked;
-    try { await changed(); renderFormulario(); const error = errorFormulario(); if (error) mostrarPendiente(error); } catch (error) { reportError(error); }
+    try {
+      actualizarTramoEdad(person, target.value, mesTrabajo);
+      await changed();
+      renderFormulario();
+      app.querySelector(`[data-form-tramo][data-index="${target.dataset.index}"]`)?.focus();
+    } catch (error) { reportError(error); }
     return;
   }
   if (target.hasAttribute('data-origin')) {
@@ -2864,6 +2943,13 @@ async function init() {
     try { ultimoInforme = await loadImportReport(); }
     catch (error) { console.error('No se pudo recuperar el informe de importación.', error); }
     mensuales = await loadMensuales();
+    // Conservar primero los recuentos existentes antes de activar la ficha única.
+    const mesesProtegidos = Object.fromEntries(Object.entries(mensuales).map(([mes, dato]) => [mes, { ...dato, cerrado: dato.cerrado ?? true }]));
+    await saveMensuales(mesesProtegidos);
+    mensuales = mesesProtegidos;
+    const migradas = familias.map(actualizarFichaUnica);
+    if (familias.some(f => !f.fichaActual)) await guardarListadoDB(migradas);
+    familias = migradas;
     const mesActual = todayISO().slice(0, 7);
     const periodos = periodosIniciales(await cargarPeriodos(), mesActual);
     mesTrabajo = periodos.mesTrabajo;
@@ -2908,4 +2994,38 @@ async function init() {
       : "Comprueba que el navegador permite guardar datos de este sitio y vuelve a abrir la aplicación desde su dirección habitual. Si sigue ocurriendo, copia el detalle anterior para solicitar ayuda."}</p><button class="secondary" data-action="reload">Reintentar</button></div>`;
   }
 }
-init();
+
+function mostrarAvisoSesionWeb(titulo, mensaje, estado) {
+  const indicador = document.getElementById('saveState');
+  indicador.textContent = titulo;
+  indicador.dataset.status = estado;
+  app.innerHTML = `<section class="card" aria-labelledby="webSessionTitle"><h2 id="webSessionTitle">${esc(titulo)}</h2><p>${esc(mensaje)}</p><button type="button" class="secondary" data-action="reload">Reintentar</button></section>`;
+}
+
+async function iniciarSesionWeb() {
+  try {
+    if (!navigator.locks) throw new Error('El navegador no ofrece Web Locks en esta dirección.');
+    await navigator.locks.request('gestor-beneficiarios-sesion', { ifAvailable: true }, async lock => {
+      if (!lock) {
+        mostrarAvisoSesionWeb('El gestor ya está abierto', 'Vuelve a la otra pestaña o ciérrala y pulsa «Reintentar» para continuar aquí.', 'pending');
+        return;
+      }
+      await init();
+      // La sesión conserva el bloqueo mientras exista el documento.
+      await new Promise(() => {});
+    });
+  } catch (error) {
+    console.error('No se pudo adquirir el bloqueo de sesión.', error);
+    mostrarAvisoSesionWeb('No se pudo abrir la sesión', 'Abre el gestor desde su dirección HTTPS en un navegador actualizado, o usa la aplicación de escritorio.', 'error');
+  }
+}
+
+if (isTauri()) {
+  init();
+} else {
+  window.addEventListener('pageshow', event => {
+    // Una página restaurada debe volver a adquirir el bloqueo y leer los datos.
+    if (event.persisted) location.reload();
+  });
+  iniciarSesionWeb();
+}

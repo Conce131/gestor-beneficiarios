@@ -108,7 +108,7 @@ test('las próximas renovaciones incluyen hoy y los próximos 30 días con la vi
   assert.deepEqual(familias, originales);
 });
 
-test('el aviso de renovación usa las altas y los datos de hoy aunque haya cambios futuros', () => {
+test('el aviso de renovación respeta el mes de las bajas y usa la ficha vigente', () => {
   const hoy = new Date(2026, 9, 30, 12);
   const base = (id, inicio = '2026-10') => iniciarSeguimiento({ ...familia({ vigencia: '2026-11-15' }), id }, inicio);
   const baja = cambiarAlta(base('baja'), '2026-10', false);
@@ -119,7 +119,7 @@ test('el aviso de renovación usa las altas y los datos de hoy aunque haya cambi
   versionFutura.personas[0].vigencia = '2027-12-31';
   const [conHistorial] = guardarVersiones([renovada], [versionFutura], '2026-11');
   const vacia = iniciarSeguimiento({ id: 'vacia', numero: 5, personas: [{ titular: true, vigencia: '2026-11-15' }] }, '2026-10');
-  assert.deepEqual(familiasProximasARenovar([baja, futura, bajaFutura, conHistorial, vacia], hoy).map(f => f.id), ['baja-futura', 'renovada']);
+  assert.deepEqual(familiasProximasARenovar([baja, futura, bajaFutura, conHistorial, vacia], hoy).map(f => f.id), ['baja-futura']);
 });
 
 test('la cita válida retira el aviso de Inicio y conserva la familia entre las próximas', () => {
@@ -140,13 +140,13 @@ test('la cita válida retira el aviso de Inicio y conserva la familia entre las 
   assert.equal(familiasPendientesDeCita([f], hoy).length, 1); // Solo vale la cita del titular.
 });
 
-test('una cita concertada no oculta otros datos por revisar ni una cita futura en el historial', () => {
+test('la cita de la ficha vigente elimina el aviso de cita pero no los datos pendientes', () => {
   const hoy = new Date(2026, 9, 30, 12);
   const f = iniciarSeguimiento(familia({ vigencia: '2026-11-15', documento: '' }), '2026-10');
   const siguiente = structuredClone(f);
   siguiente.personas[0].proximaCita = '2026-11-10';
   const [conCitaFutura] = guardarVersiones([f], [siguiente], '2026-11');
-  assert.equal(familiasPendientesDeCita([conCitaFutura], hoy).length, 1);
+  assert.equal(familiasPendientesDeCita([conCitaFutura], hoy).length, 0);
   const actual = familia({ vigencia: '2026-11-15', proximaCita: '2026-11-10', documento: '' });
   assert.equal(familiasPendientesDeCita([actual], hoy).length, 0);
   assert.ok(idsFamiliasPorRevisar(tareasListado([actual], etiquetas, hoy)).has(actual.id));

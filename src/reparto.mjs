@@ -1,11 +1,13 @@
-import { motivoExclusion, diaFecha, diaHoy } from './vigencia.mjs';
+import { motivoExclusion } from './vigencia.mjs';
+import { fechaLocal, tramoEdad, TRAMOS_EDAD } from './edad.mjs';
 export const alimentos = ['Leche', 'Harinas y gofio', 'Arroz', 'Pasta', 'Legumbres', 'Salsas variadas', 'Aceites', 'Pescado en conserva', 'Carne en conserva'];
 export const MAX_REPARTO_FILAS = 16;
 export const AVISO_RECUENTO_REPARTO = 'En las hojas Resumen y Reparto de este Excel trimestral, las familias cuentan durante los primeros 90 días desde el vencimiento, incluido el día 90, con o sin cita. Desde el día 91 quedan excluidas aunque tengan cita. También se excluyen si falta una vigencia válida. Este criterio es distinto del resumen mensual de la aplicación: si la vigencia ha caducado al cierre del mes, el mensual exige una cita válida dentro del plazo de 90 días.';
 // Las fechas compartidas y las citas no identifican a un beneficiario.
 // Un menor declarado cuenta aunque falten su nombre y su fecha de nacimiento.
 export function tieneDatosBeneficiario(persona) {
-  return Boolean(persona.menor && !persona.titular) || ['nombre', 'apellidos', 'documento', 'nacimiento'].some(campo => String(persona[campo] ?? '').trim());
+  return Boolean(persona.menor && !persona.titular) || Boolean(persona.tramosEdad?.some(entrada => entrada.tramo))
+    || ['nombre', 'apellidos', 'documento', 'nacimiento'].some(campo => String(persona[campo] ?? '').trim());
 }
 export function miembrosContabilizados(familia) {
   return familia.personas.filter(tieneDatosBeneficiario).length;
@@ -30,19 +32,15 @@ export function resumen(familias, hoy = new Date(), { filtrarVigencia = true } =
   familias = familias.map(f => ({ ...f, personas: f.personas.filter(tieneDatosBeneficiario) })).filter(f => f.personas.length);
   const personas = familias.flatMap(f => f.personas);
   const tamanos = Array.from({length:10}, (_, i) => familias.filter(f => f.personas.length === i + 1).length);
-  // La plantilla 2.0 agrupa por años cumplidos (DATEDIF), con ambos extremos incluidos.
   const edades = [0, 0, 0];
-  const mesDiaHoy = `${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+  const referencia = fechaLocal(hoy);
+  const tramos = Object.keys(TRAMOS_EDAD);
+  let menoresSinNacimiento = 0;
   for (const persona of personas) {
-    const nacimiento = diaFecha(persona.nacimiento);
-    if (!Number.isFinite(nacimiento) || nacimiento > diaHoy(hoy)) continue;
-    const edad = hoy.getFullYear() - Number(persona.nacimiento.slice(0, 4))
-      - Number(persona.nacimiento.slice(5) > mesDiaHoy);
-    if (edad <= 2) edades[0]++;
-    else if (edad <= 18) edades[1]++;
-    else if (edad <= 100) edades[2]++;
+    const indice = tramos.indexOf(tramoEdad(persona, referencia));
+    if (indice >= 0) edades[indice]++;
+    else if (persona.menor && !persona.titular && !persona.nacimiento) menoresSinNacimiento++;
   }
-  const menoresSinNacimiento = personas.filter(p => p.menor && !p.titular && !String(p.nacimiento ?? '').trim()).length;
   return {personas:personas.length, familias:familias.length, tamanos, edades, menoresSinNacimiento,
     fuera:familias.filter(f => f.personas.length > 10).length,
     sinRango:personas.length - edades.reduce((a,b)=>a+b,0)};

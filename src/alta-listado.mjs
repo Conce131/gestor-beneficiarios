@@ -1,15 +1,10 @@
 import { erroresFamilia } from './validacion.mjs';
 import { numeroLibre } from './numeracion.mjs';
+import { edadCumplida, fechaLocal } from './edad.mjs';
 
 // Construye la siguiente base sin modificar los registros guardados.
 export function incorporarAlta(familias, alta, hoy = new Date(), opciones = {}) {
   const nueva = structuredClone(alta.persona);
-  if (nueva.nacimiento) {
-    const fecha = new Date(`${nueva.nacimiento}T00:00:00`);
-    let edad = hoy.getFullYear() - fecha.getFullYear();
-    if (hoy.getMonth() < fecha.getMonth() || (hoy.getMonth() === fecha.getMonth() && hoy.getDate() < fecha.getDate())) edad--;
-    nueva.menor = !nueva.titular && edad < 18;
-  }
   const original = alta.familiaId ? familias.find(f => f.id === alta.familiaId) : null;
   if (alta.familiaId && !original) throw new Error('La familia ya no existe.');
   const copia = original ? structuredClone(original) : { id: alta.id, numero: numeroLibre(familias), personas: [] };
@@ -23,6 +18,8 @@ export function incorporarAlta(familias, alta, hoy = new Date(), opciones = {}) 
     nueva.serviciosSociales = titular.serviciosSociales !== false;
     nueva.serviciosSocialesConfigurado = true;
   } else nueva.titular = true;
+  const edad = edadCumplida(nueva.nacimiento, fechaLocal(hoy));
+  if (edad !== null) nueva.menor = !nueva.titular && edad < 18;
   copia.personas.push(nueva);
   const errores = erroresFamilia(copia, hoy, opciones);
   if (errores.length) {

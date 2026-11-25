@@ -89,9 +89,9 @@ test('el Excel identifica todas las personas de baja, neutraliza J y conserva la
   }
   for (const n of [17, 18]) assert.equal([...listado.getElementsByTagNameNS(NS, 'col')].find(c => c.getAttribute('min') === String(n)).getAttribute('hidden'), '0');
   const tabla = doc(files['xl/tables/table1.xml']);
-  assert.equal(tabla.documentElement.getAttribute('ref'), 'A1:R2999');
-  assert.equal(tabla.getElementsByTagNameNS(NS, 'tableColumn').length, 18);
-  assert.equal(tabla.getElementsByTagNameNS(NS, 'autoFilter')[0].getAttribute('ref'), 'A1:R2999');
+  assert.equal(tabla.documentElement.getAttribute('ref'), 'A1:T2999');
+  assert.equal(tabla.getElementsByTagNameNS(NS, 'tableColumn').length, 20);
+  assert.equal(tabla.getElementsByTagNameNS(NS, 'autoFilter')[0].getAttribute('ref'), 'A1:T2999');
   const resumen = cells(doc(sheetBytes(files, 'Resumen')));
   assert.equal(resumen.get('Q2').textContent, 'IF(N2="",0,1)');
   const importadas = importWorkbook(bytes, { hoy });

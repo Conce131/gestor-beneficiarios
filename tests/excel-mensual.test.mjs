@@ -32,6 +32,11 @@ test('la propia plantilla mensual tiene fórmulas válidas antes de exportar des
     }
   }
   const reparto = cells(original['xl/worksheets/sheet2.xml']);
+  const resumen = cells(original['xl/worksheets/sheet1.xml']);
+  const textos = [...parse(original['xl/sharedStrings.xml']).getElementsByTagNameNS(NS, 'si')];
+  assert.deepEqual([4, 5, 6].map(i => textos[Number(valor(resumen, `D${i}`))].textContent), ['0–2 años', '3–17 años', '18 años o más']);
+  assert.equal(resumen.get('D7').textContent, '');
+  assert.equal(formula(resumen, 'E8'), 'SUM(E4:E6)');
   assert.ok(formula(reparto, 'N15').includes("'Resumen mensual'!$E$8=$N$12"));
   assert.ok(formula(reparto, 'N15').includes('$C15=""'));
 });

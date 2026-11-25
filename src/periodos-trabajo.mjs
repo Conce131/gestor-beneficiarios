@@ -33,7 +33,7 @@ export function mesReferenciaTrimestre(ano, trimestre, mesActual, mesTrabajo) {
   return primero > mesActual ? primero : `${ano}-${String(trimestre * 3).padStart(2, '0')}`;
 }
 
-// Las casillas editan la versión del periodo activo, sin sobrescribir otras versiones.
+// El periodo decide la participación; la ficha actual es compartida entre meses.
 export function familiasDelPeriodo(familias, mes) {
   return familias.map(f => familiaEnMes(f, mes) ?? f);
 }

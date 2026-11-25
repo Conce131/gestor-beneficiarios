@@ -67,9 +67,12 @@ Cada persona ocupa una fila. La persona titular lleva el número de familia en A
 | L | Próxima cita. Sirve para seguir la renovación; no afecta al recuento familiar. |
 | M | Servicios Sociales: desplegable con Sí y No. Rellenar en el titular. |
 | N | Vigencia aplicada con máximo de tres meses desde la derivación, únicamente cuando M del titular es No. No escribir encima. |
-| O | Comentario del encabezado y espacio para comentarios. |
+| O | Observaciones internas opcionales. Escribir en la fila del titular. |
+| S | Tramo de edad cuando no se conoce el nacimiento: 0–2 años, 3–17 años o 18 años o más. |
 
 La primera fila está inmovilizada para seguir viéndola al bajar. También está configurada para repetirse al imprimir Listado.
+
+La columna O queda vacía al generar un Excel. Las observaciones que se escriben ahí se guardan en ese archivo y la aplicación las ignora al importar. Para compartir el listado, genera un Excel nuevo desde la aplicación.
 
 ## Servicios Sociales y vigencia
 
@@ -85,7 +88,7 @@ Los tres meses son un máximo: con derivación 01/01/2026 y vigencia indicada 01
 
 Al cambiar M de No a Sí se vuelve a utilizar I: la fórmula no borra la fecha manual. Con No, si falta una derivación numérica positiva, no se obtiene fecha aplicada y la familia queda fuera del Resumen.
 
-El comentario de O1 indica Sí o vacío para Servicios Sociales y **No** para otro origen, de acuerdo con las fórmulas. El mensaje de error del desplegable todavía dice «Desmarca» para otro origen: hay que elegir **No**, porque dejar vacío utiliza la vigencia manual. Este Excel usa un desplegable de texto; en la aplicación se marca la casilla «No» de la columna «Servicios sociales».
+Al seleccionar una celda de M, Excel muestra cómo rellenarla. Elige **Sí** o deja el campo vacío si la derivación procede de Servicios Sociales. Elige **No** para otro origen. En la aplicación se utiliza la casilla «No» de la columna «Servicios sociales».
 
 ## Alerta y regla de los 90 días
 
@@ -117,7 +120,7 @@ Ejemplo: con vigencia utilizada 01/01/2026, se permite concertar una cita antes 
 
 El cálculo examina las filas 2 a 2999:
 
-1. Considera que existe una persona si alguna celda de B:F tiene contenido. Una fila con solo A, H o I no basta.
+1. Considera que existe una persona si alguna celda de B:F tiene contenido o se indica un tramo válido en S. Una fila con solo A, H o I no basta.
 2. Busca hacia arriba la última fila con A no vacía y la toma como titular. Se agrupa por la posición del titular, no por comparar números de familia.
 3. Obtiene la fecha utilizada según M del titular: I con Sí o vacío; N con No.
 4. Comprueba que esa fecha sea numérica, positiva y no anterior a hoy menos 90 días.
@@ -131,7 +134,7 @@ Resultados visibles:
 - **Resumen!F4:** familias con al menos una persona contabilizada.
 - **Resumen!G4:** suma de personas contabilizadas.
 - **Resumen!C4:C13:** familias contabilizadas agrupadas por tamaño, de 1 a 10 personas. Las familias mayores pueden entrar en F4 y G4 sin aparecer en esos grupos.
-- **Resumen!E4:E6:** personas contabilizadas de 0–2, 3–18 y 19–100 años. Exige fecha de nacimiento positiva y edad en el intervalo. Una persona sin nacimiento puede contar en G4 y faltar en el desglose por edades; también ocurre con mayores de 100 años.
+- **Resumen!E4:E6:** personas contabilizadas de 0–2, 3–17 y 18 años o más. Utiliza la edad calculada desde F o, con F vacía, el tramo de S. Una persona pendiente de clasificar puede contar en G4 y faltar en el desglose por edades.
 
 Debajo del resumen, en las filas 19–20, hay dos totales adicionales:
 
@@ -148,18 +151,18 @@ Los totales se actualizan al recalcular el libro y también aparecen en el Excel
 
 El trimestral `Modelo  listado v(2.0).xlsx` contiene **Listado** y **Resumen**. Ya no contiene Reparto. La app genera ese trimestral sin introducir las cantidades del reparto.
 
-El archivo **MODELO RESUMEN MENSUAL.xlsx** contiene las hojas Resumen mensual y Reparto, con cuatro grupos de edad, incluido menores sin edad conocida. Consultar [GUIA-RESUMEN-MENSUAL.md](GUIA-RESUMEN-MENSUAL.md) para las entradas, fórmulas y límites. El original mensual recibido se conserva sin modificar.
+El archivo **MODELO RESUMEN MENSUAL.xlsx** contiene las hojas Resumen mensual y Reparto, con los tres tramos de edad del trimestral. Consultar [GUIA-RESUMEN-MENSUAL.md](GUIA-RESUMEN-MENSUAL.md) para las entradas, fórmulas y límites. El original mensual recibido se conserva sin modificar.
 
-El mensual se rellena con personas y familias atendidas en el mes. No hereda el filtro de vigencia del trimestral. La app permite introducir y guardar sus recuentos por mes y generar el XLSX con ellos. Sus grupos son menores sin edad conocida, 0–2, 3–17 y 18 o más.
+El mensual se rellena con personas y familias atendidas en el mes. No hereda el filtro de vigencia del trimestral. La app permite introducir y guardar sus recuentos por mes y generar el XLSX con ellos. Sus grupos son 0–2, 3–17 y 18 años o más.
 
-La pantalla Reparto utiliza el resumen mensual seleccionado. Solo calcula cuando sus 14 recuentos están completos, los beneficiarios por familias coinciden con los cuatro grupos de edad y hay personas. Las cantidades y alimentos se conservan por mes.
+La pantalla Reparto utiliza el resumen mensual seleccionado. Solo calcula cuando los recuentos están completos, los beneficiarios por familias coinciden con los tres tramos de edad y hay personas. Las cantidades y alimentos se conservan por mes.
 
 Listado!K cuenta las personas detectadas de cada familia mediante los auxiliares N y V de Resumen, sin contar huecos y hasta la fila 2999. La exportación conserva el límite de 995 beneficiarios por compatibilidad con las plantillas anteriores.
 
 ## Avisos y validaciones
 
 - **Documento E:** detecta duplicados únicamente dentro de E2:E2999. Ignora celdas vacías y no distingue mayúsculas. No elimina duplicados ni descuenta personas.
-- **Documento y nacimiento pendientes:** se resaltan para titulares y otros miembros con datos, salvo la excepción manual de menor indicada con Sí en la columna oculta P de Listado. Para titulares sigue siendo obligatorio aunque P diga Sí. Hay además una regla de documento vacío para edad mayor de 18.
+- **Documento y nacimiento pendientes:** se resaltan para titulares y otros miembros con datos. Para la edad se acepta la fecha en F o el tramo en S. En los menores, el documento es opcional.
 - **Derivación H y vigencia I:** se resaltan vacías en titulares. El aviso de I vacía sigue existiendo aunque M sea No y se utilice N; no equivale a exclusión si N proporciona una fecha válida.
 - **Nacimiento F:** validación entre 01/01/1900 y hoy, sin hora.
 - **Derivación H:** validación entre hoy menos 36 meses y hoy, sin hora.
@@ -193,7 +196,7 @@ Nombres definidos, visibles desde el administrador de nombres:
 - `CitasInvalidas`: Resumen!P:P.
 - El nombre antiguo `TotalBeneficiarios` se ha retirado del trimestral; el mensual usa directamente Reparto!N12.
 
-Listado también tiene ocultas P:Y. P se utiliza como marca manual de menor en los avisos de campos pendientes; no es el mismo P de Resumen.
+Listado conserva P como indicador interno de menor para compatibilidad. La columna T oculta guarda el periodo y la fecha de confirmación del tramo en los Excel generados.
 
 Para cambiar el margen de 90 días habría que revisar conjuntamente las fórmulas auxiliares P y Q de Resumen y la validación de L en Listado, además de los mensajes. El plazo de tres meses se calcula en N de Listado mediante EDATE/FECHA.MES con el argumento 3. No modificar estos plazos solo en el comentario: el texto no controla el cálculo.
 
@@ -202,7 +205,7 @@ Para cambiar el margen de 90 días habría que revisar conjuntamente las fórmul
 El resumen trimestral conserva actualmente el filtro de vigencia y los 90 días de margen. Esto no es un registro de asistencia durante el trimestre: la selección por atenciones reales necesitaría esos datos. Al generar una copia, la aplicación:
 
 - Escribe el origen en M del titular y conserva I como vigencia manual. N mantiene su fórmula automática. Importar Sí o vacío en M equivale a Servicios Sociales; No limita la vigencia a un máximo de tres meses sin ampliar una fecha indicada anterior.
-- Conserva las citas de todos los miembros en L y la marca manual de menor en P de Listado, incluso si tiene nombre pero no nacimiento.
+- Conserva las citas de todos los miembros en L y exporta el tramo confirmado en S cuando el nacimiento está vacío. Al volver a cargar el Excel, la aplicación recupera ese tramo.
 - Exporta únicamente Listado y Resumen; Reparto está en el archivo mensual independiente.
 - Solicita recálculo al abrir y elimina resultados de fórmulas guardados previamente y la cadena de cálculo antigua.
 
@@ -241,10 +244,10 @@ La actualización de la plantilla se puede repetir con `tools/actualizar-plantil
 
 ## Comprobaciones y diferencias que hay que tener presentes
 
-- **Identificación de personas:** Excel usa contenido en Listado!B:F. La app usa nombre, apellidos, documento o nacimiento, o la marca de menor no titular. Una fila de Excel con solo número de beneficiario puede contar allí aunque no equivalga a una persona con datos en la app. Una fila con solo fechas de derivación, vigencia o cita no basta.
+- **Identificación de personas:** Excel usa contenido en Listado!B:F o un tramo válido en S. La app usa nombre, apellidos, documento, nacimiento o el tramo. Conserva las fichas con la marca antigua de menor para revisarlas. Una fila de Excel con solo número de beneficiario puede contar allí aunque no equivalga a una persona con datos en la app. Una fila con solo fechas de derivación, vigencia o cita no basta.
 - **Familias:** Excel agrupa por la última fila con A rellena; la app usa la familia guardada y su titular. Filas sin titular previo quedan fuera del resumen principal aunque V detecte una persona. Se incluyen en el total general y, por el criterio actual de X vacío, en el grupo de Servicios sociales. Esto es un criterio por defecto, no una confirmación del origen: conviene corregir esas filas.
 - **Origen:** Sí y vacío equivalen a Servicios sociales. Solo No activa el tope automático de tres meses; se conserva una fecha indicada anterior. Elegir No no excluye, aunque puede cambiar el resultado al cambiar la fecha usada.
-- **Edades:** una persona sin nacimiento válido puede contar en el total y no en los rangos 0–2, 3–18 y 19–100. Tampoco se incluyen mayores de 100 en esos rangos.
+- **Edades:** una persona sin nacimiento válido y sin tramo confirmado puede quedar fuera del desglose por edad aun figurando en el total.
 - **Validaciones distintas:** Excel limita derivación a los últimos 36 meses y vigencia manual a entre hoy menos 12 meses y hoy más 48 meses. La app valida fechas reales y derivaciones no futuras, pero no impone esos mismos márgenes de meses. El desplegable de origen cubre M2:M2999, incluida M7.
 - **Colores:** Excel resalta una próxima cita vacía con J negativo. Los colores por sí solos no cambian Q ni los totales. El aviso de vigencia manual vacía solo se aplica si el origen no es No. El origen vacío equivale a Sí y no se resalta como pendiente; la vigencia ya no se colorea por faltar derivación.
 - **Redondeo:** los envases se redondean por tamaño de familia. La suma entregada puede diferir de la cantidad asignada.
@@ -354,7 +357,7 @@ Las fórmulas de la fila 2 son ejemplos de las columnas calculadas hasta la fila
 **Resumen!V2 — Persona detectada antes de excluir**
 
 ```excel
-=IF(COUNTA(INDEX(Listado!B:B,ROW()):INDEX(Listado!F:F,ROW()))>0,1,0)
+=IF(OR(COUNTA(INDEX(Listado!B:B,ROW()):INDEX(Listado!F:F,ROW()))>0,OR(INDEX(Listado!S:S,ROW())="0–2 años",INDEX(Listado!S:S,ROW())="3–17 años",INDEX(Listado!S:S,ROW())="18 años o más")),1,0)
 ```
 
 **Resumen!W2 — Próxima cita**
@@ -380,19 +383,19 @@ Las fórmulas de la fila 2 son ejemplos de las columnas calculadas hasta la fila
 **Resumen!E4 — Personas de 0 a 2 años**
 
 ```excel
-=COUNTIFS($Q$2:$Q$2999,1,$T$2:$T$2999,">=0",$T$2:$T$2999,"<=2",$U$2:$U$2999,">0")
+=COUNTIFS($Q$2:$Q$2999,1,$T$2:$T$2999,">=0",$T$2:$T$2999,"<=2",$U$2:$U$2999,">0")+COUNTIFS($Q$2:$Q$2999,1,Listado!$F$2:$F$2999,"",Listado!$S$2:$S$2999,D4,Listado!$A$2:$A$2999,"")
 ```
 
-**Resumen!E5 — Personas de 3 a 18 años**
+**Resumen!E5 — Personas de 3 a 17 años**
 
 ```excel
-=COUNTIFS($Q$2:$Q$2999,1,$T$2:$T$2999,">=3",$T$2:$T$2999,"<=18",$U$2:$U$2999,">0")
+=COUNTIFS($Q$2:$Q$2999,1,$T$2:$T$2999,">=3",$T$2:$T$2999,"<=17",$U$2:$U$2999,">0")+COUNTIFS($Q$2:$Q$2999,1,Listado!$F$2:$F$2999,"",Listado!$S$2:$S$2999,D5,Listado!$A$2:$A$2999,"")
 ```
 
-**Resumen!E6 — Personas de 19 a 100 años**
+**Resumen!E6 — Personas de 18 años o más**
 
 ```excel
-=COUNTIFS($Q$2:$Q$2999,1,$T$2:$T$2999,">=19",$T$2:$T$2999,"<=100",$U$2:$U$2999,">0")
+=COUNTIFS($Q$2:$Q$2999,1,$T$2:$T$2999,">=18",$U$2:$U$2999,">0")+COUNTIFS($Q$2:$Q$2999,1,Listado!$F$2:$F$2999,"",Listado!$S$2:$S$2999,D6)
 ```
 
 **Resumen!F4 — Familias incluidas**
@@ -507,20 +510,20 @@ Estas reglas están en Datos → Validación de datos, no en la barra de fórmul
 =OR(L2="",IFERROR(AND(ISNUMBER(L2),L2=INT(L2),ISNUMBER(INDEX(VigenciasFamilia,ROW())),INDEX(VigenciasFamilia,ROW())>0,L2>=TODAY(),L2<=INDEX(VigenciasFamilia,ROW())+90),FALSE))
 ```
 
-**Listado!I3 I6:I17 I19:I2999**
-
-```excel
-=OR(I3="",IFERROR(AND(ISNUMBER(I3),I3=INT(I3),I3>=EDATE(TODAY(),-12),I3<=EDATE(TODAY(),48)),FALSE))
-```
-
-**Listado!I2 I4:I5 I18**
+**Listado!I2:I2999**
 
 ```excel
 =OR(I2="",IFERROR(AND(ISNUMBER(I2),I2=INT(I2),I2>=EDATE(TODAY(),-12),I2<=EDATE(TODAY(),48)),FALSE))
 ```
 
-**Listado!M2:M6 M8:M2999**
+**Listado!M2:M2999**
 
 ```excel
 ="Sí,No"
+```
+
+**Listado!S2:S2999**
+
+```excel
+="0–2 años,3–17 años,18 años o más"
 ```

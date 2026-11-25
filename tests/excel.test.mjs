@@ -186,6 +186,45 @@ test('el Excel nuevo conserva el origen y la fecha manual al exportar, importar 
   assert.equal(importWorkbook(libroSocial)[0].personas[0].serviciosSociales, true);
 });
 
+test('el Excel deja Observaciones visible y vacía e ignora las notas escritas al importar', async () => {
+  const plantilla = await readFile(new URL('../Modelo  listado v(2.0).xlsx', import.meta.url));
+  const notaApp = 'Seguimiento interno de la aplicación';
+  const familia = { numero: 1, observaciones: [{ tipo: 'observacion', valor: notaApp }],
+    personas: [{ ...person, titular: true, serviciosSociales: true }] };
+  const parts = unzipSync(buildWorkbook(plantilla, [familia]));
+  const path = 'xl/worksheets/sheet1.xml';
+  const listado = cells(parts[path]);
+  const doc = listado.get('O1').ownerDocument;
+  const columna = [...doc.getElementsByTagNameNS(NS, 'col')].find(c => c.getAttribute('min') === '15');
+  assert.equal(columna.getAttribute('hidden'), '0');
+  assert.equal(columna.getAttribute('width'), '20');
+  assert.ok([...listado].every(([ref, cell]) => !/^O\d+$/.test(ref) || ref === 'O1' || !cell.textContent));
+  assert.ok(Object.values(parts).every(part => !strFromU8(part).includes(notaApp)));
+
+  const tabla = new DOMParser().parseFromString(strFromU8(parts['xl/tables/table1.xml']), 'application/xml');
+  assert.equal(tabla.getElementsByTagNameNS(NS, 'tableColumn')[14].getAttribute('name'), 'Observaciones');
+
+  const notaExcel = 'Seguimiento interno de la entidad';
+  for (const fila of [2, 3]) {
+    const celda = doc.createElementNS(NS, 'c');
+    celda.setAttribute('r', `O${fila}`);
+    celda.setAttribute('t', 'inlineStr');
+    const contenido = doc.createElementNS(NS, 'is');
+    const texto = doc.createElementNS(NS, 't');
+    texto.textContent = notaExcel;
+    contenido.appendChild(texto);
+    celda.appendChild(contenido);
+    const anterior = listado.get(`N${fila}`);
+    anterior.parentNode.insertBefore(celda, anterior.nextSibling);
+  }
+  parts[path] = strToU8(new XMLSerializer().serializeToString(doc));
+  const importadas = importWorkbook(zipSync(parts));
+  assert.equal(importadas.length, 1);
+  assert.equal(importadas[0].personas.length, 1);
+  assert.equal(importadas[0].observaciones, undefined);
+  assert.ok(!JSON.stringify(importadas).includes(notaExcel));
+});
+
 test('la plantilla 2.0 conserva menores, citas de miembros y el recuento tras importar de nuevo', async () => {
   const plantilla = await readFile(new URL('../Modelo  listado v(2.0).xlsx', import.meta.url));
   const hoy = new Date(2026, 9, 19);
@@ -210,6 +249,29 @@ test('la plantilla 2.0 conserva menores, citas de miembros y el recuento tras im
   for (const path of ['xl/_rels/workbook.xml.rels', '[Content_Types].xml']) {
     assert.doesNotMatch(strFromU8(output[path]), /calcChain/);
   }
+});
+
+test('exporta e importa el tramo confirmado sin rellenar el nacimiento y usa los tres tramos en Resumen', async () => {
+  const plantilla = await readFile(new URL('../Modelo  listado v(2.0).xlsx', import.meta.url));
+  const confirmacion = { mes: '2026-10', fecha: '2026-11-23', tramo: '0-2' };
+  const familia = { numero: 7, personas: [
+    { ...person, titular: true, nombre: 'Ana', nacimiento: '2008-10-01' },
+    { nacimiento: '', tramosEdad: [confirmacion] },
+  ] };
+  const bytes = buildWorkbook(plantilla, [familia], undefined, { trimestre: '2026-10' });
+  const output = unzipSync(bytes);
+  const listado = cells(sheetBytes(output, 'Listado'));
+  assert.equal(listado.get('F3').textContent, '');
+  assert.equal(listado.get('S3').textContent, '0–2 años');
+  assert.equal(listado.get('T3').textContent, '2026-10|2026-11-23|0-2');
+  assert.equal(listado.get('C3').textContent, 'MENOR');
+  const resumen = cells(sheetBytes(output, 'Resumen'));
+  assert.match(formulaFila(resumen, 'E5'), /"<=17".*Listado!\$S\$2:\$S\$2999,D5/);
+  assert.match(formulaFila(resumen, 'E6'), /">=18".*Listado!\$S\$2:\$S\$2999,D6/);
+  assert.doesNotMatch(formulaFila(resumen, 'E6'), /<=100/);
+  const [importada] = importWorkbook(bytes, { hoy: new Date(2026, 10, 23) });
+  assert.equal(importada.personas[1].nacimiento, '');
+  assert.deepEqual(importada.personas[1].tramosEdad, [confirmacion]);
 });
 
 test('importar Servicios Sociales vacío equivale a Sí y utiliza la vigencia manual', async () => {

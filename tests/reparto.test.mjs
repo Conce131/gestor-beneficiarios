@@ -18,7 +18,7 @@ test('Reparto usa familias de 1 a 10, divide por personas y redondea por tamaño
 test('Resumen agrupa por años cumplidos como la plantilla 2.0, incluidos los cumpleaños',()=>{
  const nacimientos=['2026-10-05','2023-10-05','2008-10-05','1926-10-05','1926-10-04',''];
  const r=resumen([{personas:nacimientos.map(nacimiento=>({nombre:'Persona de prueba',nacimiento,vigencia:'2027-01-01'}))}],new Date(2026,9,5));
- assert.deepEqual(r.edades,[1,2,2]);
+ assert.deepEqual(r.edades,[1,1,3]);
  assert.equal(r.sinRango,1);
 });
 

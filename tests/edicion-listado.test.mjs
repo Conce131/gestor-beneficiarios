@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { editarPersona, eliminarMiembro, restaurarMiembro } from '../src/edicion-listado.mjs';
 import { datosPendientesFamilia } from '../src/validacion.mjs';
+import { tramoEdad } from '../src/edad.mjs';
 
 const hoy = new Date('2026-10-07T12:00:00');
 const familia = { id: 'f', numero: 42, personas: [
@@ -75,6 +76,27 @@ test('la fecha activa menor automáticamente hasta el día anterior a cumplir 18
   assert.equal(adulto.personas[1].menor, false);
   assert.throws(() => editarPersona(original, 'a', 'nacimiento', '2016-01-01', hoy), /titular debe tener 18 años o más/);
   assert.deepEqual(original.personas[0], familia.personas[0]);
+});
+
+test('confirmar un tramo conserva los meses anteriores y exige revisión al cambiar de trimestre', () => {
+  const original = structuredClone(familia);
+  original.personas[1].nacimiento = '';
+  const lactante = editarPersona(original, 'b', 'tramosEdad', '0-2', hoy, '2026-10');
+  const menor = editarPersona(lactante, 'b', 'tramosEdad', '3-17', new Date(2026, 10, 23), '2026-11');
+  assert.equal(menor.personas[1].nacimiento, '');
+  assert.deepEqual(menor.personas[1].tramosEdad[1], { mes: '2026-11', fecha: '2026-11-23', tramo: '3-17' });
+  assert.equal(tramoEdad(menor.personas[1], '2026-10-31'), '0-2');
+  assert.equal(tramoEdad(menor.personas[1], '2026-12-31'), '3-17');
+  assert.equal(tramoEdad(menor.personas[1], '2027-01-01'), '');
+  assert.deepEqual(datosPendientesFamilia(menor, hoy, { referenciaEdad: '2027-01-31' })[0].campos, ['nacimiento']);
+  assert.throws(() => editarPersona(familia, 'b', 'tramosEdad', '0-2', hoy), /ya determina/);
+  const sinFechaTitular = editarPersona(original, 'a', 'nacimiento', '', hoy);
+  assert.throws(() => editarPersona(sinFechaTitular, 'a', 'tramosEdad', '0-2', hoy), /titular debe tener 18 años o más/);
+  const adulto = editarPersona(sinFechaTitular, 'a', 'tramosEdad', '18+', hoy);
+  assert.equal(tramoEdad(adulto.personas[0], '2026-10-31'), '18+');
+  assert.equal(tramoEdad(adulto.personas[0], '2027-01-31'), '18+');
+  const conocida = editarPersona(menor, 'b', 'nacimiento', '2025-05-01', hoy);
+  assert.equal(tramoEdad(conocida.personas[1], '2026-12-31'), '0-2');
 });
 
 test('el titular solo admite una fecha de nacimiento adulta, incluida la fecha exacta de los 18 años', () => {

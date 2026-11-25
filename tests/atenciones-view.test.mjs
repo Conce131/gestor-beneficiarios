@@ -47,6 +47,6 @@ test('el resumen mensual muestra todos los bloqueos y solo indica listo cuando s
     assert.match(totalesMensuales(datos), /data-check="error"/);
     datos.entidad = 'Entidad';
     assert.match(totalesMensuales(datos), /data-check="ok"/);
-    assert.match(totalesMensuales(datos), /Ya puedes generar el Excel/);
+    assert.match(totalesMensuales(datos), /Listo para generar el Excel/);
   } finally { await server.close(); }
 });

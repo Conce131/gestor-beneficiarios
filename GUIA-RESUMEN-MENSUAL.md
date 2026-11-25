@@ -5,7 +5,8 @@ prever los alimentos del siguiente. No cuenta entregas ni firmas.
 
 ## Flujo de trabajo
 
-1. En **Trimestral → Listado**, selecciona el mes en «Situación al cierre del mes».
+1. En **Inicio**, selecciona el mes de trabajo. En **Trimestral → Listado**,
+   comprueba el mes indicado junto al selector de trimestre.
 2. En la columna **Situación**, indica **De alta** o **De baja** para cada familia.
    El cambio se aplica desde ese mes y se mantiene hasta otra modificación.
 3. En **Mensual → Altas y bajas**, revisa las incluidas y las excluidas, con su
@@ -15,14 +16,23 @@ prever los alimentos del siguiente. No cuenta entregas ni firmas.
    ni posterior a vigencia + 90 días. Sin cita, con cita pasada, inválida o fuera
    del plazo, no cuenta. Desde el día 91 queda fuera aunque tenga cita.
 4. En **Resumen mensual**, revisa entidad, totales y edades y genera el Excel.
-   Los grupos son menores sin edad conocida, 0–2, 3–17 y 18 años o más. Las edades
-   se calculan al último día del mes. El reparto usa estas mismas cantidades.
+   Los tramos son 0–2, 3–17 y 18 años o más. El recuento automático usa
+   la edad al último día del mes o el tramo confirmado para el periodo. El reparto usa estas mismas cantidades.
+5. A primeros del mes siguiente, envía el resumen al almacén. Por ejemplo, el
+   resumen de noviembre sirve para prever las familias y alimentos de diciembre.
+6. Cuando lo hayas enviado, pulsa **Resumen enviado · Pasar a diciembre de 2026**
+   (el botón muestra el mes que corresponda). Las cifras y el reparto de noviembre
+   se conservan automáticamente y se empieza a trabajar en diciembre. Generar el
+   Excel o preparar el correo no adelanta el mes; tampoco cambia por la fecha
+   del ordenador.
 
 No hace falta volver a marcar las familias cada mes. Un mes nuevo calcula la
 continuidad de altas y bajas y copia entidad y nombres de alimentos; deja vacías
-las cantidades de reparto. Las correcciones de miembros se guardan por mes:
-una edición actual no reescribe los datos de meses anteriores.
-Los datos personales de otro mes se consultan en modo de solo lectura.
+las cantidades de reparto. Las fichas de las familias siempre muestran los datos
+actualizados. Corregir una ficha no altera las cifras de los resúmenes conservados.
+Para corregir un resumen anterior, el bloque de recuento muestra la pregunta
+**¿Recalcular las cifras con las fichas actuales?** Pulsa **Recalcular cifras** y
+confirma el cambio. **Opciones del recuento** permite editar las cifras manualmente.
 
 ## Bajas e histórico trimestral
 
@@ -34,8 +44,8 @@ No se borra: el selector de mes permite consultar su trimestre anterior y
 Los números de los expedientes archivados permanecen reservados.
 
 El trimestral cuenta una sola vez las familias que estuvieron de alta y con
-vigencia válida en algún momento del trimestre. Conserva la última composición
-válida registrada; una baja posterior no la elimina. La exportación fija la
+vigencia válida en algún momento del trimestre. Utiliza la ficha
+actualizada de cada familia participante; una baja posterior no la elimina. La exportación fija la
 referencia de edades al cierre del trimestre y conserva la inclusión histórica,
 para que abrir el Excel más adelante no cambie ese recuento.
 
@@ -82,17 +92,14 @@ no los totales acumulados del trimestre. La entidad envía el documento al almac
 | Entidad | C2:E2, combinada |
 | Mes/año | G2 |
 | Familias de 1 a 10 miembros | C4:C13 |
-| Menores sin edad conocida | E4 |
-| Personas de 0–2, 3–17 y 18 o más | E5, E6 y E7 |
+| Personas de 0–2, 3–17 y 18 años o más | E4, E5 y E6 |
 | Total de familias | F4: `SUM(C4:C13)` |
 | Beneficiarios por tamaño de familia | G4: `SUMPRODUCT(B4:B13,C4:C13)` |
-| Beneficiarios por grupos de edad | E8: `SUM(E4:E7)` |
+| Beneficiarios por grupos de edad | E8: `SUM(E4:E6)` |
 | Control de recuentos | D9:G13, combinado |
 | Alimentos y cantidades | Reparto!B15:C30 |
 
-La plantilla revisada el 22/10/2026 ya contiene las referencias del reparto
-corregidas y fórmulas para los cuatro grupos de edad. La exportación también
-reconstruye esas fórmulas en cada copia generada.
+La plantilla y la exportación calculan el total con los tres tramos de edad.
 Reparto!D13:M13 enlaza con C4:C13 del resumen mensual; N12 suma beneficiarios y
 N13 familias. N15:N30 obtiene la cuota por persona cuando hay una cantidad
 introducida, los totales coinciden y hay personas. Una cantidad vacía queda

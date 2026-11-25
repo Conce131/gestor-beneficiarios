@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { crearMensual } from '../src/mensual.mjs';
+import { iniciarSeguimiento, activarAltas } from '../src/actividad.mjs';
 
 test('imagen y correo comparten las cifras del mes, escapan texto y codifican el borrador', async () => {
   const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false } });
@@ -19,6 +20,11 @@ test('imagen y correo comparten las cifras del mes, escapan texto y codifican el
     assert.match(resumen.cuerpo, /2 miembros: 3/);
     assert.match(resumen.cuerpo, /3–17 años: 2/);
     const html = imagenResumenMensual(resumen, '/logo.png');
+    assert.deepEqual(resumen.edades, [
+      ['0–2 años', 1], ['3–17 años', 2], ['18 años o más', 5],
+    ]);
+    assert.match(html, /width:900px/);
+    assert.doesNotMatch(html, /Menores sin edad conocida/);
     assert.match(html, /Asociación &lt;Ejemplo&gt; &amp; familias/);
     assert.doesNotMatch(html, /<Ejemplo>|<input|<button/);
     const uri = new URL(enlaceBorrador({ ...resumen, asunto: 'Asunto & prueba ? #', cuerpo: 'Línea 1\nLínea 2 & más' }));
@@ -70,24 +76,81 @@ test('el resumen muestra las acciones directas y el correo del almacén sin desc
     const html = paginaMensual(crearMensual('2026-10', 'Entidad'), {});
     assert.ok(html.indexOf('data-month-totals="estado"') < html.indexOf('<div class="monthly-layout">'));
     assert.doesNotMatch(html, /data-action="reviewMonthlyFamilies"/);
+    const crearFamilia = (numero, vigencia) => iniciarSeguimiento({ id: `f-${numero}`, numero,
+      personas: [{ titular: true, nombre: 'Ana', nacimiento: '1980-01-01', derivacion: '2026-01-01', vigencia }],
+    }, '2026-10');
+    const familias = [crearFamilia(1, '2026-10-01'), crearFamilia(2, '2027-01-01')];
+    const recuento = activarAltas(crearMensual('2026-10', 'Entidad'), familias);
+    const porRevisar = paginaMensual(recuento, {}, familias);
+    assert.match(porRevisar, /1 familia de alta fuera del recuento/);
+    assert.doesNotMatch(porRevisar, /Listo para generar|Ya puedes generar|data-check="ok"/);
+    assert.match(paginaMensual(recuento, {}, [familias[1]]), /Listo para generar el Excel/);
+    const { totalesMensuales } = await server.ssrLoadModule('/src/mensual-view.js');
+    assert.equal(totalesMensuales(recuento, 'estado', familias), '');
+    assert.match(totalesMensuales({ ...recuento, entidad: '' }, 'estado', familias), /data-check="error"/);
     const pendientes = crearMensual('2026-10', 'Entidad');
     pendientes.recuentoDesdeAtenciones = true;
     pendientes.atenciones = [{ familiaId: 'f1', numero: 1, titular: 'Ana', fecha: '2026-10-31', personas: [{ nombre: 'Menor', nacimiento: '', menor: true }] }];
-    assert.match(paginaMensual(pendientes, {}), /data-action="reviewMonthlyFamilies">Revisar familias \(1\)/);
+    const conPendientes = paginaMensual(pendientes, {});
+    assert.match(conPendientes, /data-action="reviewMonthlyFamilies">Revisar familias \(1\)/);
+    pendientes.tamanos[0] = 2;
+    pendientes.edades[1] = 1;
+    const conDiferencia = paginaMensual(pendientes, {});
+    assert.match(conDiferencia, /2 personas por familias y 1 por edades \(diferencia: 1\)/);
+    assert.match(conDiferencia, /Datos pendientes en 1 familia/);
+    assert.doesNotMatch(conDiferencia, /monthly-review-group|monthly-review-row/);
+    const acciones = html.slice(html.indexOf('monthly-share-actions'), html.indexOf('monthly-period-actions'));
+    assert.match(acciones, /data-action="exportMonthly"/);
+    assert.doesNotMatch(acciones, /data-action="nextMonthlyPeriod"/);
     assert.match(html, /data-action="copyMonthlyImage"/);
     assert.match(html, /data-action="prepareMonthlyEmail"/);
     assert.match(html, /data-action="exportMonthly"/);
     assert.match(html, /data-action="nextMonthlyPeriod"/);
     assert.match(html, /data-action="previousMonthlyPeriod"/);
-    assert.match(html, /Resumen enviado \/ cambiar mes/);
+    assert.match(html, /class="primary monthly-finish-button" data-action="nextMonthlyPeriod"/);
+    assert.match(html, /<strong>Resumen enviado<\/strong><span>Pasar a noviembre de 2026<\/span>/);
     assert.match(html, /Volver al mes anterior/);
+    assert.match(html, /Resumen mensual <span[^>]*>octubre de 2026<\/span>/);
+    assert.ok(html.indexOf('monthly-entity') < html.indexOf('monthly-totals'));
+    assert.ok(html.indexOf('monthly-totals') < html.indexOf('monthly-attendance-source'));
+    for (const cerrado of [false, true]) {
+      const vista = paginaMensual({ ...crearMensual('2026-11', 'Entidad'), cerrado }, {});
+      assert.doesNotMatch(vista, /Reabrir mes|Cerrar mes|Mes cerrado|Mes abierto|monthly-lock|reopenMonthly|closeMonthly/);
+      assert.match(vista, /<strong>Resumen enviado<\/strong><span>Pasar a diciembre de 2026<\/span>/);
+      if (cerrado) {
+        assert.match(vista, /class="monthly-recalculation"[\s\S]*¿Recalcular las cifras de noviembre de 2026 con las fichas actuales\?/);
+        assert.match(vista, /data-action="useActiveFamilies" aria-describedby="monthlyRecalculationQuestion">Recalcular cifras/);
+        assert.ok(vista.indexOf('monthly-recalculation') > vista.indexOf('</details>', vista.indexOf('class="count-settings"')));
+        assert.equal([...vista.matchAll(/data-action="useActiveFamilies"/g)].length, 1);
+      } else assert.doesNotMatch(vista, /monthly-recalculation/);
+    }
     assert.match(html, /mes de trabajo a noviembre de 2026/);
     assert.match(html, /mes de trabajo a septiembre de 2026/);
     assert.doesNotMatch(html, /working-month-notice|data-working-month/);
     assert.match(paginaMensual(crearMensual('1900-01'), {}), /data-action="previousMonthlyPeriod" disabled/);
     assert.match(paginaMensual(crearMensual('9999-12'), {}), /data-action="nextMonthlyPeriod" disabled/);
     assert.doesNotMatch(html, /share-options|exportMonthlyImage|Descargar imagen/);
-    assert.match(html, /<p>Genera el resumen[\s\S]*?mailto:almacen@bancoalimentostfe.org/);
+    assert.match(html, /Enviar al almacén[\s\S]*?mailto:almacen@bancoalimentostfe.org/);
+    assert.doesNotMatch(html, /monthly-send-panel|monthly-report-controls/);
+    assert.match(html, /Opciones del recuento/);
+    assert.match(html, /data-action="useActiveFamilies"/);
+    assert.match(html, /data-month-totals="familias"/);
+    assert.match(html, /data-month-totals="edades"/);
+    assert.match(conDiferencia, /data-match="error"><span>Beneficiarios por familias<\/span><strong>2<\/strong>/);
+    assert.match(conDiferencia, /data-match="error"><span>Beneficiarios por edades<\/span><strong>1<\/strong>/);
+    const automatico = paginaMensual({ ...crearMensual('2026-10', 'Entidad'), recuentoDesdeAltas: true }, {});
+    assert.match(automatico, /data-action="useManualCounts"/);
+    assert.match(automatico, /readonly title="Calculado automáticamente"/);
+    assert.match(automatico, /No hay familias en el recuento/);
+    assert.doesNotMatch(automatico, /Atajos de teclado|data-month-adjust|monthly-recalculation/);
+    const conTamanos = { ...crearMensual('2026-10', 'Entidad'), tamanos: [0, 0, 2, 0, 0, 1, 0, 0, 0, 0] };
+    const autoFiltrado = paginaMensual({ ...conTamanos, recuentoDesdeAltas: true }, {});
+    assert.match(autoFiltrado, /data-month-count="tamanos:2"/);
+    assert.match(autoFiltrado, /data-month-count="tamanos:5"/);
+    assert.doesNotMatch(autoFiltrado, /data-month-count="tamanos:(?:0|1|3|4|6|7|8|9)"/);
+    const manual = paginaMensual(conTamanos, {});
+    assert.equal([...manual.matchAll(/data-month-count="tamanos:/g)].length, 10);
+    assert.match(manual, /Atajos de teclado/);
   } finally { await server.close(); }
 });
 

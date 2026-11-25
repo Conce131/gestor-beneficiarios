@@ -80,7 +80,7 @@ Campos como las observaciones no forman parte de estas instantáneas: no debe
 interpretarse el historial como una auditoría completa del expediente.
 
 El **mes de trabajo** se conserva aunque cambie el mes del calendario. En
-Resumen mensual, «Resumen enviado / cambiar mes» guarda el resumen y reparto
+Resumen mensual, el botón «Resumen enviado · Pasar a…» guarda el resumen y reparto
 actuales y avanza un mes; «Volver al mes anterior» guarda y retrocede un mes.
 Ambos botones seleccionan ese mismo mes para el resumen y para las nuevas altas
 y cambios del listado. Se recuperan los datos de un mes guardado; uno nuevo usa
@@ -193,10 +193,7 @@ Desde la revisión del 09/11/2026, una vigencia que vence en el mes actual tambi
 genera una tarea en «Por revisar» si falta una cita válida, y se resalta Próxima
 cita en amarillo. El mes se compara con la fecha de hoy, no con el periodo que
 se esté consultando. Con una cita válida esa tarea desaparece.
-La fecha de nacimiento es obligatoria para todas las personas, incluidos los
-menores, para poder identificar el grupo de edad. Si falta, se señala en amarillo
-y como dato por completar; sigue siendo posible guardar cambios incompletos para
-completarlos después.
+Cada persona se clasifica por fecha de nacimiento o tramo confirmado. La columna Edad permite elegir el tramo cuando falta el nacimiento. Cada confirmación guarda el mes de referencia y la fecha en que se registró. Los tramos de menores se aplican desde ese mes hasta el fin del trimestre. El tramo adulto se mantiene en periodos posteriores. Las fichas con la marca antigua de menor y sin otro dato de edad quedan pendientes. Los borradores se pueden guardar.
 
 ## 7. Mensual y trimestral usan criterios diferentes
 
@@ -210,7 +207,7 @@ vigencia al último día de ese mes y guarda instantáneas en `altas`. Calcula e
 en esa fecha de cierre. Las atenciones guardan su propia fecha e instantánea de
 personas; sus edades se calculan en la fecha de atención.
 
-Para el mensual, todos los beneficiarios, incluidos los menores, necesitan una fecha de nacimiento válida para clasificarlos por edad. Si falta, el recuento indica un error y bloquea el envío y el reparto. El Excel, la imagen y el resumen solo muestran los tres rangos de edad conocida. Los recuentos manuales antiguos con menores sin edad deben corregirse antes de exportar. El aviso aparece encima de los cuadros del resumen en una franja compacta, con el mensaje breve, el botón de revisión y los detalles desplegables. Inicio usa el mismo aviso y el mismo acceso a las familias. Si hay familias con nacimientos pendientes o más de diez miembros, «Revisar familias» abre el listado filtrado por esas familias en el mes del resumen. Los descuadres de cifras manuales se corrigen en el propio resumen.
+Para el mensual, cada beneficiario necesita una fecha de nacimiento válida o un tramo confirmado para el periodo. Si falta esa clasificación, el recuento bloquea el envío y el reparto. El Excel, la imagen y el resumen solo muestran los tres rangos de edad conocida. Los recuentos manuales antiguos con menores sin edad deben corregirse antes de exportar. El aviso aparece encima de los cuadros del resumen en una franja compacta, con el mensaje breve, el botón de revisión y los detalles desplegables. Inicio usa el mismo aviso y el mismo acceso a las familias. Si hay familias con tramos de edad pendientes o más de diez miembros, «Revisar familias» abre el listado filtrado por esas familias en el mes del resumen. Los descuadres de cifras manuales se corrigen en el propio resumen.
 
 El trimestral consulta los tres meses completos del trimestre y cuenta cada
 familia una vez. `visibleEnTrimestre` decide visibilidad; no decide por sí sola

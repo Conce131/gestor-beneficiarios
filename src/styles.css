@@ -552,126 +552,24 @@ input[aria-invalid="true"]{border-color:#b00020;background:#fff8f8}
 .monthly-period label{margin:0;display:grid;gap:7px;min-width:170px}
 .monthly-period input,.monthly-period select{height:42px;min-width:170px;padding:9px 10px;border:1px solid #b9c3ca;border-radius:6px;background:#fff;color:#202428;font:inherit;font-weight:normal}
 .monthly-period button{min-height:42px;margin-left:auto}
-.monthly-page{padding:18px 22px;border:1px solid #dbe3e8;box-shadow:none}
-.monthly-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 16px;margin-bottom:14px}.monthly-heading h2{margin:0;color:#193f55;font-size:22px}.monthly-heading>p{margin:0;color:#59656d;font-size:13px}
-.monthly-heading-period{color:#245b7a}
-.monthly-entity{max-width:540px;display:grid;gap:6px;margin:0 0 12px}
-.monthly-entity input{font-weight:normal}
-.monthly-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
-.monthly-totals>div{display:flex;flex-direction:column;gap:4px;padding:10px 14px;background:#f5f8fa;border:1px solid #e2e9ed;border-radius:8px}
-.monthly-totals strong{font-size:22px;color:#24485e}
-.monthly-totals span{font-size:13px;color:#52616c;line-height:1.4}
-.monthly-check{padding:13px 15px;margin:12px 0 0;border:1px solid #e3d6b0;border-radius:6px;background:#fffbef;color:#69551e;line-height:1.55;font-size:13px}
-.monthly-check[data-check="ok"],.monthly-check[data-check="empty"]{background:#eff7f1;border-color:#c7dfce;color:#246438}
-.monthly-check[data-check="error"]{background:#fff4f1;border-color:#e5c7c0;color:#8b3227}
-.monthly-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px}
-.monthly-grid h3{margin:0 0 8px;font-size:17px;color:#24485e}
-.monthly-grid section>p{margin:0 0 15px;color:#59656d;font-size:13px;line-height:1.6}
-.monthly-counts th{position:static;box-shadow:none;background:#f5f8fa;color:#52616c;font-size:12px;font-weight:normal}
-.monthly-counts tbody th{padding:5px 9px;background:transparent;color:#202428;font-size:14px;text-align:left}
-.monthly-counts td{padding:3px 9px}.monthly-counts td:last-child{text-align:right;font-variant-numeric:tabular-nums}
-.monthly-counts input{width:100%;min-width:90px;max-width:150px;padding:5px 8px;text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
-.monthly-counts input::placeholder{font-size:12px;color:#7b858c}
-.monthly-ages{display:grid;gap:12px}
-.monthly-ages label{display:grid;grid-template-columns:minmax(0,1fr) 130px;align-items:center;gap:14px;margin:0;padding:12px 14px;background:#f5f8fa;border:1px solid #e2e9ed;border-radius:7px;font-weight:normal;font-size:14px;line-height:1.5}
-.monthly-ages input{text-align:right;font-size:14px;padding:8px 10px;min-width:0}
-.monthly-ages input::placeholder{font-size:12px}
-@media(max-width:800px){.monthly-grid{grid-template-columns:1fr;gap:25px}.monthly-period button{margin-left:auto}.monthly-page{padding:18px}}
-@media(max-width:520px){.monthly-period{gap:12px;padding:14px}.monthly-period label{flex:1;min-width:135px}.monthly-period input,.monthly-period select{min-width:0;width:100%;max-width:100%}.monthly-period button{width:100%}.monthly-totals{gap:6px}.monthly-totals>div{padding:11px 9px}.monthly-totals strong{font-size:23px}.monthly-totals span{font-size:11px}.monthly-counts th,.monthly-counts td{padding-inline:5px}.monthly-counts thead th{white-space:normal}.monthly-ages label{grid-template-columns:minmax(0,1fr) 110px}.section-groups .section-utility button{font-size:11px;padding-inline:7px}}
-@media print{#sectionNavigation,.monthly-period{display:none!important}.section-eyebrow{color:#111}.monthly-check{background:none}.monthly-counts input{border:0;background:none}}
+@media(max-width:520px){.monthly-period{gap:12px;padding:14px}.monthly-period label{flex:1;min-width:135px}.monthly-period input,.monthly-period select{min-width:0;width:100%;max-width:100%}.monthly-period button{width:100%}.section-groups .section-utility button{font-size:11px;padding-inline:7px}}
+@media print{#sectionNavigation,.monthly-period{display:none!important}.section-eyebrow{color:#111}}
 
 @media screen {
   body:has(#app[data-view="mensual"]){height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
   body:has(#app[data-view="mensual"]) header{flex:none}
   body:has(#app[data-view="mensual"]) main{display:flex;flex:1;min-height:0;width:100%;max-width:none;margin:0;padding:8px 16px}
   #app[data-view="mensual"]{display:flex;flex:1;flex-direction:column;align-items:center;gap:8px;min-height:0;min-width:0}
-  #app[data-view="mensual"]>.monthly-period{flex:none;width:min(100%, 980px);margin:0;padding:9px 14px}
-  #app[data-view="mensual"]>.monthly-page{display:flex;flex:1;flex-direction:column;width:min(100%, 980px);min-height:0;min-width:0;margin:0;padding:12px 0;font-size:15px;background:transparent;border:0;box-shadow:none}
-  #app[data-view="mensual"] .monthly-heading{flex:none;margin-bottom:8px}
-  #app[data-view="mensual"] .monthly-heading h2{font-size:24px}
-  #app[data-view="mensual"] .monthly-heading>p{font-size:14px}
-  #app[data-view="mensual"] .monthly-entity{flex:none;margin-bottom:8px}
-  #app[data-view="mensual"] .monthly-layout{display:block;min-height:0;overflow:auto}
-  #app[data-view="mensual"] .monthly-form{min-width:0}
-  #app[data-view="mensual"] .monthly-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:18px;min-height:0}
-  #app[data-view="mensual"] .monthly-grid>section{display:grid;grid-template-columns:minmax(0,1fr) 100px;grid-template-rows:auto 1fr;column-gap:12px;align-items:start;min-width:0;padding:12px;background:white;border-radius:10px;box-shadow:0 1px 5px #00000012}
-  #app[data-view="mensual"] .monthly-grid h3{grid-column:1/-1;margin-bottom:6px;font-size:16px}
-  #app[data-view="mensual"] .monthly-counts,#app[data-view="mensual"] .monthly-age-counts{grid-column:1;width:100%;table-layout:fixed}
-  #app[data-view="mensual"] .monthly-counts th,#app[data-view="mensual"] .monthly-counts td{padding:3px 7px;font-size:14px}
-  #app[data-view="mensual"] .monthly-counts th:first-child{width:50%}
-  #app[data-view="mensual"] .monthly-counts th:last-child,#app[data-view="mensual"] .monthly-counts td:last-child{width:50%}
-  #app[data-view="mensual"] .monthly-counts thead th:last-child{text-align:center}
-  #app[data-view="mensual"] .monthly-counts input{box-sizing:border-box;width:100%;min-width:0;max-width:none;height:27px;min-height:27px;padding:3px 5px;text-align:center}
-  #app[data-view="mensual"] .monthly-age-counts th{position:static;box-shadow:none;background:#f5f8fa;color:#52616c;font-size:14px;font-weight:normal;white-space:normal;padding:3px 7px}
-  #app[data-view="mensual"] .monthly-age-counts thead th:last-child{width:110px;text-align:center}
-  #app[data-view="mensual"] .monthly-age-counts tbody th{background:transparent;color:#202428}
-  #app[data-view="mensual"] .monthly-age-counts td{padding:3px 7px;text-align:right}
-  #app[data-view="mensual"] .monthly-age-fields{grid-column:1;grid-row:2;min-width:0}
-  #app[data-view="mensual"] .monthly-keyboard-help{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:18px;padding-top:10px;border-top:1px solid #e2e9ed;color:#59656d;font-size:12px;line-height:1.5}
-  #app[data-view="mensual"] .monthly-keyboard-title{flex-basis:100%;margin:0;font-size:inherit;color:inherit}
-  #app[data-view="mensual"] .monthly-keyboard-help>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-  #app[data-view="mensual"] .monthly-keyboard-help img{display:block;flex:none;width:24px;height:26px}
-  #app[data-view="mensual"] .monthly-age-counts input{box-sizing:border-box;width:100%;min-width:0;max-width:none;height:27px;min-height:27px;padding:3px 5px;text-align:center;font-size:14px}
-  #app[data-view="mensual"] .monthly-number-control{display:flex;align-items:center;gap:2px;width:100%;max-width:94px;margin-inline:auto}
-  #app[data-view="mensual"] .monthly-number-control .monthly-step-button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:20px;height:22px;min-width:20px;min-height:22px;padding:0;border:1px solid #c4d2db;border-radius:5px;background:#f3f7f9;color:#31566c;font-size:15px;font-weight:600;line-height:1}
-  #app[data-view="mensual"] .monthly-number-control .monthly-step-button:hover:not(:disabled){background:#e4eef3;border-color:#8ba5b4;color:#193f55}
-  #app[data-view="mensual"] .monthly-number-control .monthly-step-button:disabled{background:#f7f8f9;border-color:#e4e9ec;color:#a5afb5;cursor:default}
-  #app[data-view="mensual"] .monthly-number-control input:focus-visible{outline:1px solid #245b7a;outline-offset:0}
-  #app[data-view="mensual"] .monthly-number-control input[type="number"]{-moz-appearance:textfield;appearance:textfield}
-  #app[data-view="mensual"] .monthly-number-control input[type="number"]::-webkit-inner-spin-button,
-  #app[data-view="mensual"] .monthly-number-control input[type="number"]::-webkit-outer-spin-button{margin:0;-webkit-appearance:none}
-  #app[data-view="mensual"] .monthly-block-totals{grid-column:2;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0}
-  #app[data-view="mensual"] .monthly-total-tile{display:flex;aspect-ratio:1;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px;border:1px solid #e2e9ed;border-radius:8px;text-align:center;background:#edf3f6;color:#24485e}
-  #app[data-view="mensual"] .monthly-beneficiary-total[data-match="ok"]{background:#eff7f1;border-color:#c7dfce;color:#246438}
-  #app[data-view="mensual"] .monthly-beneficiary-total[data-match="error"]{background:#fff4f1;border-color:#e5c7c0;color:#8b3227}
-  #app[data-view="mensual"] .monthly-total-tile>span{font-size:12px}
-  #app[data-view="mensual"] .monthly-total-tile>strong{font-size:24px;font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere}
-  #app[data-view="mensual"] .monthly-ages{gap:6px}
-  #app[data-view="mensual"] .monthly-ages label{grid-template-columns:minmax(0,1fr) 116px;gap:8px;padding:6px 9px;font-size:14px}
-  #app[data-view="mensual"] .monthly-ages input{height:29px;min-height:29px;padding:4px 7px}
-  #app[data-view="mensual"] .monthly-summary{display:flex;flex-direction:column;min-width:0;margin:0;padding:0;background:transparent;border:0}
-  #app[data-view="mensual"] .monthly-check{margin:8px 0 0;padding:7px 9px;font-size:12px;line-height:1.45}
-  #app[data-view="mensual"] .monthly-totals{grid-template-columns:1fr;gap:8px;margin:0}
-  #app[data-view="mensual"] .monthly-totals>div{gap:4px;padding:12px;text-align:center;background:#edf3f6}
-  #app[data-view="mensual"] .monthly-summary:has(.monthly-check[data-check="ok"]) .monthly-totals>div,
-  #app[data-view="mensual"] .monthly-summary:has(.monthly-check[data-check="empty"]) .monthly-totals>div{background:#f8fcf9;border-color:#d5e8da}
-  #app[data-view="mensual"] .monthly-summary:has(.monthly-check[data-check="error"]) .monthly-totals>div{background:#fff9f7;border-color:#efd7d1}
-  #app[data-view="mensual"] .monthly-totals strong{font-size:20px}
-  #app[data-view="mensual"] .monthly-totals span{font-size:12px}
   body:has(#app[data-view="mensual"]) .page-nav{display:none}
   #app[data-view="mensual"]>.excel-notice{position:fixed;z-index:60;right:20px;bottom:18px;width:min(560px,calc(100vw - 40px));max-height:30vh;overflow:auto;margin:0;box-shadow:0 4px 16px #193f5530}
 }
 @media screen and (max-width:650px){
   body:has(#app[data-view="mensual"]) main{padding:6px 8px}
-  #app[data-view="mensual"] .monthly-layout{grid-template-columns:minmax(0,1fr);gap:10px}
-  #app[data-view="mensual"]>.monthly-period{gap:8px;padding:7px}
-  #app[data-view="mensual"]>.monthly-page{padding:9px}
-  #app[data-view="mensual"] .monthly-grid{grid-template-columns:minmax(0,1fr);gap:8px}
-  #app[data-view="mensual"] .monthly-summary{padding:7px}
-  #app[data-view="mensual"] .monthly-check{margin-bottom:5px}
-  #app[data-view="mensual"] .monthly-totals{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #app[data-view="mensual"] .monthly-grid h3{font-size:14px}
-  #app[data-view="mensual"] .monthly-counts th,#app[data-view="mensual"] .monthly-counts td{padding:2px 4px}
-  #app[data-view="mensual"] .monthly-ages label{grid-template-columns:minmax(0,1fr) 94px;gap:5px;padding:4px 6px;font-size:12px;line-height:1.25}
-  #app[data-view="mensual"] .monthly-totals{gap:4px}
-  #app[data-view="mensual"] .monthly-totals>div{padding:5px}
-  #app[data-view="mensual"] .monthly-totals span{font-size:11px}
-}
-@media screen and (min-width:651px) and (max-width:800px){
-  #app[data-view="mensual"] .monthly-layout{grid-template-columns:minmax(0,1fr);gap:10px}
-  #app[data-view="mensual"] .monthly-totals{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media screen and (max-height:680px){
   #app[data-view="reparto"] .monthly-period{padding-block:5px}
   body:has(#app[data-view="mensual"]) header{padding-top:2px;padding-bottom:2px}
   body:has(#app[data-view="mensual"]) #sectionNavigation{margin-top:2px;margin-bottom:0;padding-top:4px;padding-bottom:4px}
-  #app[data-view="mensual"]>.monthly-period{padding-block:5px}
-  #app[data-view="mensual"]>.monthly-page{padding-block:7px}
-  #app[data-view="mensual"] .monthly-entity{margin-bottom:4px}
-  #app[data-view="mensual"] .monthly-ages{gap:3px}
-  #app[data-view="mensual"] .monthly-ages label{padding-block:2px}
-  #app[data-view="mensual"] .monthly-check{margin:4px 0;padding:5px 8px}
-  #app[data-view="mensual"] .monthly-totals>div{padding-block:3px}
 }
 
 @media screen {
@@ -965,13 +863,6 @@ input[aria-invalid="true"]{border-color:#b00020;background:#fff8f8}
 }
 
 /* Recuento mensual a partir de las familias del listado de firmas. */
-.monthly-attendance-source{flex:none;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin:0 0 10px;padding:8px 12px;background:#edf3f6;border:1px solid #dbe3e8;border-radius:6px}
-.monthly-attendance-source p{margin:0;font-size:13px;color:#24485e;line-height:1.4}
-.monthly-attendance-source .actions{gap:6px;margin:0}
-.monthly-attendance-source button{min-height:30px;padding:5px 8px;font-size:12px}
-#app[data-view="mensual"] .monthly-number-control:has(input[readonly]) .monthly-step-button{display:none}
-#app[data-view="mensual"] .monthly-from-attendances .monthly-keyboard-help{display:none}
-.monthly-number-control input[readonly]{background:#edf3f6;color:#24485e}
 .attendance-page{border:1px solid #dbe3e8;box-shadow:none;padding:16px}
 .attendance-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
 .attendance-heading h2{margin:0;color:#193f55;font-size:23px}
@@ -1013,7 +904,6 @@ input[aria-invalid="true"]{border-color:#b00020;background:#fff8f8}
   #app[data-view="atenciones"] .attendance-table-wrap{flex:1;min-height:0;max-height:none}
 }
 @media(max-width:650px){.attendance-heading{flex-wrap:wrap}.attendance-heading h2{font-size:20px}.attendance-page{padding:10px}.attendance-summary{gap:6px}.attendance-summary>div{padding:7px}.attendance-summary strong{font-size:19px}.attendance-filters label{flex:1;min-width:140px}.attendance-date-help{font-size:11px}}
-@media print{.monthly-attendance-source{display:none!important}}
 
 /* El mes acompaña a la navegación en las tres pantallas mensuales. */
 #sectionNavigation .monthly-period{display:flex;align-items:center;gap:12px;margin:0 0 0 auto;padding:0;border:0;background:transparent;flex-wrap:wrap}
@@ -1025,14 +915,12 @@ input[aria-invalid="true"]{border-color:#b00020;background:#fff8f8}
 #sectionNavigation .month-picker-panel{left:auto;right:0}
 #sectionNavigation .month-picker-panel input{width:100%}
 #sectionNavigation .month-picker-grid button{margin:0;min-height:34px}
-.monthly-heading .monthly-export{margin:0 0 0 auto;min-height:34px;padding:6px 10px;font-size:13px}
 .attendance-table input[type="date"]{min-height:34px;padding:5px 7px;border:1px solid #b9c3ca;border-radius:5px;font:inherit;background:#fff;color:#202428}
 @media(max-width:650px){
   #sectionNavigation .monthly-period{flex:1 0 100%;margin-top:6px;gap:8px}
   #sectionNavigation .month-field{flex:1;min-width:160px}
   #sectionNavigation .monthly-period>label{flex:1;min-width:140px}
   #sectionNavigation .monthly-period select{width:100%}
-  .monthly-heading .monthly-export{margin:0 0 10px}
 }
 
 /* Controles de búsqueda y densidad de la tabla de atenciones. */
@@ -1076,7 +964,7 @@ input[aria-invalid="true"]{border-color:#b00020;background:#fff8f8}
 .active-families-table .active-family-holder{min-width:200px;white-space:normal}
 .active-families-table .active-family-holder strong{display:block;color:#193f55;line-height:1.4}
 .attendance-compact .active-families-table td{padding:6px 8px;vertical-align:middle;border-bottom:1px solid #dbe3e8}
-.active-families-table td:nth-child(3){min-width:110px}
-.active-families-table td:nth-child(4){white-space:normal;line-height:1.4;color:#52616c}
+.active-families-table .active-family-count{min-width:110px}
+.active-families-table .active-family-situation{white-space:normal;line-height:1.4;color:#52616c}
 .active-families-table .badge{font-size:11px;padding:3px 7px;white-space:nowrap}
 .active-families-table button{min-height:28px;padding:4px 8px;font-size:12px}

@@ -22,37 +22,20 @@
 .directory-situation,.record-situation{display:inline-flex;padding:4px 8px;border:1px solid #c9b66e;border-radius:5px;background:#fff6d9;color:#725719;font-size:12px;white-space:nowrap}
 .directory-situation[data-active="true"],.record-situation[data-active="true"]{border-color:#a6c7b0;background:#e5f2e9;color:#245d36}
 .family-detail-page{padding:0;min-height:0;overflow:hidden}
-.family-detail-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid #cbd8e1;background:#fff}
-.family-detail-heading h2{margin:12px 0 8px;color:#193f55;font-size:22px;line-height:1.35;overflow-wrap:anywhere}
-.family-detail-heading p{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:0;color:#52616c;font-size:13px}
-.family-detail-heading .actions{flex:none;flex-wrap:wrap;justify-content:flex-end;margin:0;max-width:390px}
-.family-detail-heading button{min-height:34px;padding:7px 10px;font-size:13px}
 .family-detail-readonly{margin:0;padding:9px 18px;border-radius:0;font-size:13px}
-#beneficiaryTable.family-detail-content{padding:18px;background:#f2f6f8;scroll-padding:16px}
-.family-detail-content .family-record{max-width:1120px;margin:0 auto;padding:20px;border:1px solid #cad8e1;border-radius:9px;background:#fff;font-size:15px}
-.record-shared-section>h3,.record-people-heading h3{margin:0;color:#193f55;font-size:18px}
-.record-shared-section>p{margin:7px 0 16px;color:#52616c;font-size:13px;line-height:1.5}
-.record-people-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:20px 0 12px;padding-top:16px;border-top:1px solid #dbe3e8}
-.record-people-heading button{min-height:34px;padding:6px 10px;font-size:13px}
+.record-people-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px}
 #beneficiaryTable .family-record .family-record-fields,#beneficiaryTable .family-record-fields tbody{display:block;width:100%;margin:0;border:0;table-layout:auto;font-size:inherit}
-#beneficiaryTable .family-record .record-person{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 18px;margin:0 0 14px;padding:16px;border:1px solid #dbe3e8;border-radius:7px;break-inside:avoid}
-#beneficiaryTable .family-record .record-common{grid-template-columns:repeat(2,minmax(0,1fr));padding:0;border:0}
-#beneficiaryTable .family-record .record-person[data-record-person-card]{border-color:#729bb5;border-left:4px solid #245b7a;background:#f7fbfe}
+#beneficiaryTable .family-record .record-person{display:grid;break-inside:avoid}
 #beneficiaryTable .family-record .record-person>td{display:block;width:auto;min-width:0;max-width:none;padding:0;border:0;background:transparent;box-shadow:none;white-space:normal;font-size:inherit;text-align:left}
 #beneficiaryTable .family-record .record-person>td[hidden]{display:none}
-#beneficiaryTable .family-record .record-person-heading{grid-column:1/-1;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#beneficiaryTable .family-record .record-person > .record-person-heading{grid-column:1/-1;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .record-person-heading h4{margin:0 0 5px;color:#193f55;font-size:16px;line-height:1.5}
 .record-person-heading p{margin:0;font-size:13px;line-height:1.45;color:#52616c}
 .record-person-heading button{min-height:32px;padding:5px 8px;font-size:12px}
 .record-selected-label{display:inline-block;margin-left:10px;padding:1px 7px;border-radius:4px;background:#dcebf5;color:#245b7a;font-size:11px;font-weight:500}
 .family-record .record-field-label{display:block;margin:0 0 6px;color:#3d5667;font-size:13px;font-weight:600;line-height:1.4}
 #beneficiaryTable .family-record input[data-list-field]{width:100%;min-width:0;max-width:100%;height:38px;min-height:34px;margin:0;padding:7px 9px;border:1px solid #a6b9c5;border-radius:5px;background:#fff;color:#203746;font:inherit;line-height:1.3}
-/* El ancho refleja el dato esperado sin limitar la longitud que puede guardarse. */
-#beneficiaryTable .family-record input[data-list-field="documento"]{width:160px}
-#beneficiaryTable .family-record input[data-list-field="nacimiento"],
-#beneficiaryTable .family-record input[data-list-field="derivacion"],
-#beneficiaryTable .family-record input[data-list-field="vigencia"],
-#beneficiaryTable .family-record input[data-list-field="proximaCita"]{width:120px;font-variant-numeric:tabular-nums}
+#beneficiaryTable .family-record :is(.record-field-nacimiento,.record-field-derivacion,.record-field-vigencia,.record-field-proximaCita) input{font-variant-numeric:tabular-nums}
 #beneficiaryTable .family-record input[data-list-field]:focus{outline-offset:1px;box-shadow:none}
 #beneficiaryTable .family-record input[data-list-field]:read-only{background:#f0f4f6;color:#52616c}
 #beneficiaryTable .family-record input[data-list-field]:disabled{background:#f3f5f6;color:#52616c;opacity:1}
@@ -77,7 +60,7 @@
 .family-record-footer p{margin:8px 0;color:#52616c;font-size:12px}
 .family-record-footer button{min-height:34px;padding:6px 10px;font-size:12px}
 .family-detail-footer{flex:none;justify-content:space-between;padding:9px 14px}
-.record-notes-section{grid-column:1/-1;min-width:0;padding-top:14px;border-top:1px solid #cbd8e1}
+.record-notes-section{min-width:0;padding-top:14px;border-top:1px solid #cbd8e1}
 .record-notes-section h3{margin:0;color:#193f55;font-size:16px}
 .record-notes-section p{margin:7px 0 10px;color:#52616c;font-size:12px;line-height:1.5}
 .record-notes-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
@@ -95,35 +78,7 @@
 #beneficiaryTable .record-note-remove{flex:none;width:32px;height:34px;min-height:34px;margin-top:21px;padding:6px}
 .record-notes-empty{padding:8px 0}
 .record-notes-print{display:none;white-space:pre-wrap;overflow-wrap:anywhere}
-@media screen{
-  .list-workspace-actions{flex-wrap:wrap}
-  .family-detail-page{flex:1;display:flex;flex-direction:column}
-}
-@media screen and (max-width:850px){
-  #beneficiaryTable .family-record .record-person{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .family-detail-heading,.list-workspace-heading{flex-wrap:wrap}
-  .family-detail-heading .actions{justify-content:flex-start;max-width:none}
-}
-@media screen and (max-width:560px){
-  .record-note-entry{flex-wrap:wrap;gap:8px}
-  .record-note-value{flex-basis:calc(100% - 40px)}
-  .record-note-time{order:3;flex-basis:150px}
-  #beneficiaryTable .record-note-remove{order:2}
-  body:has(#app[data-list-screen="ficha"]){height:auto;min-height:100dvh}
-  main:has(#app[data-list-screen="ficha"]){display:block}
-  #app[data-list-screen="ficha"]>.list-print-card{display:block;overflow:visible}
-  #app[data-list-screen="ficha"] #beneficiaryTable{flex:none;height:auto;min-height:0;overflow:visible;max-height:none}
-  .family-detail-heading{padding:12px}
-  .family-detail-heading h2{font-size:19px}
-  .family-detail-heading .actions{width:100%;min-width:0}
-  .family-detail-heading .actions button{max-width:100%;white-space:normal}
-  .family-detail-footer{position:static;justify-content:flex-start}
-  #beneficiaryTable.family-detail-content{padding:8px}
-  .family-detail-content .family-record{padding:12px}
-  #beneficiaryTable .family-record .record-person{grid-template-columns:minmax(0,1fr);padding:12px}
-  #beneficiaryTable .family-record .record-common{padding:0}
-  .record-people-heading{align-items:flex-start;flex-wrap:wrap}
-}
+@media screen{.list-workspace-actions{flex-wrap:wrap}}
 @page ficha-familia{size:A4 portrait;margin:14mm}
 @media print{
   #app[data-list-screen="ficha"]>.list-print-card{page:ficha-familia}
@@ -139,16 +94,14 @@
 }
 
 .directory-match-note{display:block;margin-top:4px;color:#6b5319;font-size:12px;font-weight:400;white-space:normal}
-.record-shared-section{--referral-bg:#edf7f0;--referral-border:#8bb69b;--referral-ink:#245d36;padding:18px;border:1px solid var(--referral-border);border-left:5px solid var(--referral-border);border-radius:8px;background:var(--referral-bg)}
+.record-shared-section{--referral-bg:#edf7f0;--referral-border:#8bb69b;--referral-ink:#245d36}
 .record-shared-section[data-referral-state="warn"],.record-shared-section[data-referral-state="incomplete"]{--referral-bg:#fff8e8;--referral-border:#c39a3a;--referral-ink:#755312}
 .record-shared-section[data-referral-state="expired"]{--referral-bg:#fdf0ef;--referral-border:#c68079;--referral-ink:#8b3430}
 .record-shared-section[data-referral-state="unknown"]{--referral-bg:#edf3f6;--referral-border:#c4d2db;--referral-ink:#52616c}
 .record-referral-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
-.record-referral-heading h3{margin:0;font-size:18px;color:var(--referral-ink)}
 .record-referral-status{padding:5px 9px;border:1px solid var(--referral-border);border-radius:5px;background:#fff;color:var(--referral-ink);font-size:13px;font-weight:600}
 .record-shared-section>[data-referral-description]{margin-bottom:6px;color:var(--referral-ink)}
 #beneficiaryTable .family-record .record-common>td.editable-cell{background:transparent;box-shadow:none}
-@media screen and (max-width:560px){.record-shared-section{padding:12px}}
 @media print{.record-shared-section{padding:10px;border:1px solid #aaa;background:#fff;color:#111}.record-referral-status{color:#111;background:#fff}}
 
 .inactive{background:#f8c9a8;color:#71330d}
@@ -163,12 +116,10 @@
 #beneficiaryTable td.cell-validity:has(.validity-days.inactive){background:#f8c9a8;color:#71330d;box-shadow:inset 3px 0 #c45d18}
 #beneficiaryTable td.cell-validity:has(.validity-days.inactive) input{background:transparent;color:#71330d}
 
-.active-families-table tr[data-status="baja"]>td,.active-family-card[data-status="baja"]{background:#fff0e5}
-.active-family-card[data-status="baja"] .active-card-state{background:#f8c9a8;color:#71330d}
+.active-families-table tr[data-status="baja"]>td{background:#fff0e5}
 
 #beneficiaryTable .directory-person[data-family-status="baja"]>td:first-child,
 .active-families-table tr[data-status="baja"]>td:first-child{box-shadow:inset 4px 0 #c45d18}
-#app[data-view="atenciones"] .active-family-card[data-status="baja"]{border-color:#e3a273;border-left-color:#c45d18}
 #beneficiaryTable .family-active-cell[data-family-status="baja"] .family-active-label{color:#71330d}
 
 /* En la ficha, los avisos de la tabla no deben teñir todo el bloque del campo. */
@@ -191,76 +142,159 @@
   #beneficiaryTable .directory-person[data-family-status="baja"]:hover>td{background:#e4eff5}
 }
 
-/* Ficha de edición: los datos compartidos acompañan a las tarjetas de miembros. */
-@media screen{
-  .family-detail-content .record-shared-section{background:#fff;border:1px solid #cbd8e1}
-  .family-detail-content .record-referral-heading h3{color:#193f55}
-  .family-detail-content .record-referral-status{background:var(--referral-bg)}
-  .family-detail-content .record-shared-section>[data-referral-description]{padding:9px;border:1px solid #bdccd7;border-radius:5px;background:#f7f9fb;color:#3e5363}
-  .record-person-tools{display:flex;align-items:center;flex:none;gap:5px}
-  .record-person-help{position:relative}
-  .record-person-help>summary{display:flex;align-items:center;justify-content:center;width:30px;height:30px;list-style:none;border:1px solid #c0ced8;border-radius:4px;background:#fff;color:#36566c;font-size:13px;font-weight:700;cursor:pointer}
-  .record-person-help>summary::-webkit-details-marker{display:none}
-  .record-person-help>summary:hover,.record-person-help[open]>summary{background:#e8f0f5;border-color:#7898ad}
-  .record-person-help>p{position:absolute;top:calc(100% + 5px);right:0;z-index:5;width:min(240px,65vw);padding:10px;border:1px solid #bdccd7;border-radius:5px;background:#fff;box-shadow:0 4px 12px #193f5526;color:#3e5363;font-size:12px;line-height:1.4}
+@media screen {
+  #app[data-view="listado"][data-list-screen="ficha"] { width: 100%; max-width: none; }
+  #app[data-list-screen="ficha"] > .family-detail-page {
+    --record-ink: #193f55;
+    --record-muted: #465966;
+    --record-line: #d5e0e7;
+    border: 1px solid var(--record-line);
+    border-radius: 10px;
+    background: #fff;
+  }
+  .family-detail-heading {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "back identity actions" "back identity save";
+    align-items: start;
+    gap: 6px 16px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--record-line);
+  }
+  .family-detail-heading .record-back { grid-area: back; justify-self: start; }
+  .family-detail-identity { grid-area: identity; min-width: 0; }
+  .family-detail-heading h2 { margin: 3px 0 8px; color: var(--record-ink); font-size: clamp(21px, 2.35vw, 30px); line-height: 1.2; overflow-wrap: anywhere; }
+  .record-context, .record-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 0; color: var(--record-muted); font-size: 13px; }
+  .record-context strong { color: var(--record-ink); }
+  .record-meta .record-situation { border: 0; border-radius: 999px; font-weight: 700; white-space: normal; }
+  .record-meta .record-situation[data-active="false"]:not([data-unknown="true"]) { background: #f9e7e4; color: #842e23; }
+  .family-detail-actions { grid-area: actions; display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+  .family-detail-heading > button, .family-detail-actions > button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+  .family-detail-actions .action-menu > summary { width: 36px; height: 36px; }
+  .record-save-state { grid-area: save; justify-self: end; align-self: end; max-width: 200px; color: var(--record-muted); font-size: 12px; text-align: right; overflow-wrap: anywhere; }
+  .record-save-state[data-status="saved"] { display: none; }
+  .record-save-state[data-status="error"] { color: #a52828; }
+  .record-save-state:is([data-status="pending"],[data-status="saving"]) { color: #815c00; }
+
+  #beneficiaryTable.family-detail-content { padding: 16px 18px; background: #f3f6f8; scroll-padding: 16px; }
+  #beneficiaryTable.family-detail-content .family-record { display: grid; align-items: start; gap: 16px; font-size: 14px; }
+  .record-people-section, .family-followup { min-width: 0; }
+  .record-people-heading h3, .record-referral-heading h3, .record-notes-heading h3 { margin: 0; color: var(--record-ink); font-size: 16px; }
+  .record-people-heading button { min-height: 36px; padding: 5px 10px; font-size: 13px; }
+  .record-people-section { container: miembros / inline-size; }
+  #beneficiaryTable .record-people-section .family-record-fields > tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 29rem;
+    align-items: start;
+    gap: 1rem;
+  }
+  @container miembros (min-width: 53rem) {
+    #beneficiaryTable .record-people-section .family-record-fields > tbody {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      max-width: 59rem;
+    }
+  }
+  #beneficiaryTable .family-record .record-person[data-record-person-card] {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) 32px;
+    grid-template-rows: 2.9rem 6.1rem 6.4rem;
+    gap: .55rem .7rem;
+    padding: .8rem .85rem 2.5rem;
+    border: 1px solid var(--record-line);
+    border-top-width: 3px;
+    border-radius: 8px;
+    background: #fff;
+  }
+  #beneficiaryTable .family-record .record-holder-person[data-record-person-card] { border-top: 3px solid #4f768e; }
+  #beneficiaryTable .family-record .record-person[data-selected-person="true"] { outline: 2px solid #4f768e; outline-offset: -2px; }
+  #beneficiaryTable .family-record .record-person > .record-person-heading { align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--record-line); }
+  .record-person-heading h4 { margin: 0; }
+  .record-selected-label { margin-block: 2px; }
+  .record-person-tools { display: flex; align-items: center; gap: 5px; margin-left: auto; }
+  .record-person-help { position: relative; }
+  .record-person-help > summary, .record-person-tools > button { display: grid; place-items: center; width: 32px; min-height: 32px; padding: 0; font-size: 13px; }
+  .record-person-help > summary { list-style: none; border: 1px solid #c0ced8; border-radius: 4px; background: #fff; color: #36566c; font-weight: 700; cursor: pointer; }
+  .record-person-help > summary::-webkit-details-marker { display: none; }
+  .record-person-help > summary:hover, .record-person-help[open] > summary { background: #edf3f6; }
+  .record-person-help > p { position: absolute; top: calc(100% + 5px); right: 0; z-index: 5; width: min(230px, 65vw); padding: 10px; border: 1px solid #bdccd7; border-radius: 5px; background: #fff; box-shadow: 0 4px 12px #193f5526; font-size: 12px; }
+  #beneficiaryTable .record-person[data-record-person-card] .record-field-apellidos { grid-column: 2 / -1; }
+  #beneficiaryTable .record-person[data-record-person-card] .record-field-nacimiento { grid-column: 2; }
+  #beneficiaryTable .record-person[data-record-person-card] .list-minor-toggle {
+    position: absolute;
+    inset-inline-start: 50%;
+    inset-inline-end: .65rem;
+    bottom: .65rem;
+    margin: 0;
+  }
+  #beneficiaryTable .record-person[data-record-person-card] .record-field-message {
+    max-height: 2.8em;
+    overflow: auto;
+  }
+  #beneficiaryTable .family-record .record-age .age-cell { padding: 7px 0; color: var(--record-ink); font-weight: 700; }
+  #beneficiaryTable .family-record input[data-list-field] { height: 34px; min-height: 34px; padding: 5px 8px; border-color: #7892a3; }
+  #beneficiaryTable .family-record :is(.record-field-nacimiento,.record-field-derivacion,.record-field-vigencia,.record-field-proximaCita) input[data-list-field] { max-width: 14ch; }
+  #beneficiaryTable .family-record input[data-list-field="documento"] { max-width: 19ch; }
+  #beneficiaryTable .family-record input[data-list-field="nombre"] { max-width: 19ch; }
+  #beneficiaryTable .family-record input[data-list-field="apellidos"] { max-width: 23ch; }
+  .family-record .record-field-label { margin-bottom: 4px; color: #354d5e; font-size: 12px; }
+  #beneficiaryTable .family-record [data-record-person-card] input[data-list-field] {
+    height: 2.5rem;
+    min-height: 2.5rem;
+    font-size: .9375rem;
+  }
+  #beneficiaryTable .family-record [data-record-person-card] input[data-list-field="nombre"] { max-width: 23ch; }
+  #beneficiaryTable .family-record [data-record-person-card] input[data-list-field="apellidos"] { max-width: 28ch; }
+  #beneficiaryTable .family-record [data-record-person-card] .record-field-label { font-size: .8125rem; }
+
+  .family-followup { display: grid; gap: 12px; }
+  .family-followup > section { min-width: 0; padding: 13px; border: 1px solid var(--record-line); border-radius: 8px; background: #fff; }
+  .record-referral-heading { gap: 7px; }
+  .record-referral-status { padding: 4px 8px; border: 0; border-radius: 999px; background: var(--referral-bg); font-size: 12px; }
+  .record-referral-help { margin: 8px 0 12px; }
+  .record-referral-help > summary { color: #245b7a; font-size: 12px; cursor: pointer; }
+  .record-referral-help p { margin: 8px 0 0; padding: 9px; border-radius: 5px; background: #f3f6f8; color: var(--record-muted); font-size: 12px; line-height: 1.5; }
+  #beneficiaryTable .family-record .record-common { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+  #beneficiaryTable .family-record .record-common > .services-origin-cell { grid-column: 1 / -1; padding-top: 9px; border-top: 1px solid var(--record-line); }
+  #beneficiaryTable .record-common .services-origin-cell .list-minor-toggle { margin-top: 4px; }
+  .family-followup .record-notes-heading { display: grid; gap: 10px; }
+  .family-followup .record-notes-add button { min-height: 32px; padding: 5px 7px; }
+  .family-followup .record-note-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; background: #f8fafb; }
+  .record-note-title { min-width: 0; }
+  .family-followup .record-note-value, .family-followup .record-note-time { grid-column: 1 / -1; }
+  .family-followup .record-note-time { max-width: 150px; }
+  #beneficiaryTable .family-followup .record-note-remove { grid-column: 2; grid-row: 1; margin: 0; }
+  .family-detail-footer { background: #fff; border-top: 1px solid var(--record-line); }
 }
-@media screen and (min-width:561px){
-  main:has(#app[data-list-screen="ficha"]){width:100%;max-width:1600px}
-  .family-detail-heading{padding:12px 16px}
-  .family-detail-heading h2{margin:10px 0 6px;font-size:20px}
-  #beneficiaryTable.family-detail-content{padding:12px;scroll-padding:12px}
-  #beneficiaryTable.family-detail-content .family-record{max-width:none;padding:0;border:0;border-radius:0;background:transparent;font-size:14px}
-  .family-detail-content .record-shared-section{min-width:0;padding:14px}
-  .family-detail-content .record-shared-section>p{margin:7px 0 10px;font-size:12px;line-height:1.4}
-  .family-detail-content .record-people-section{min-width:0}
-  .family-detail-content .record-people-heading{margin:14px 0 10px;padding:0;border:0}
-  .family-detail-content .record-people-heading h3{font-size:16px}
-  .family-detail-content .record-people-heading button{min-height:32px;padding:5px 9px;font-size:12px}
-  #beneficiaryTable .family-record .record-people-section .family-record-fields>tbody{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;align-items:stretch;gap:10px}
-  #beneficiaryTable .family-record .record-person[data-record-person-card]{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:auto auto 1fr;align-content:start;gap:7px 9px;margin:0;padding:8px;border:1px solid #c2d2dd;border-left:3px solid #91b0c3;background:#fff}
-  #beneficiaryTable .family-record .record-field-nombre{grid-column:1/span 3}
-  #beneficiaryTable .family-record .record-field-apellidos{grid-column:4/span 3}
-  #beneficiaryTable .family-record .record-field-documento{grid-column:1/span 3}
-  #beneficiaryTable .family-record .record-field-nacimiento{grid-column:4/span 2;max-width:128px}
-  #beneficiaryTable .family-record .record-age{grid-column:6}
-  #beneficiaryTable .family-record .record-age>.record-field-label{white-space:nowrap}
-  #beneficiaryTable .family-record .record-person[data-selected-person="true"]{border-color:#245b7a;box-shadow:0 0 0 1px #245b7a}
-  #beneficiaryTable .family-record .record-common{gap:10px 12px;margin:0}
-  #beneficiaryTable .family-record .record-person-heading{align-items:center;min-height:30px;gap:8px}
-  .family-detail-content .record-person-heading h4{margin:0;font-size:14px;line-height:1.35}
-  .family-detail-content .record-person-heading p{font-size:12px;line-height:1.35}
-  .family-detail-content .record-person-heading button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:30px;height:30px;min-height:30px;padding:0}
-  .family-detail-content .record-person-heading button .icon{width:16px;height:16px}
-  .family-detail-content .record-field-label{margin-bottom:3px;font-size:12px}
-  #beneficiaryTable .family-record input[data-list-field]{height:32px;min-height:32px;padding:5px 6px;font-size:13px}
-  #beneficiaryTable .family-record .list-minor-toggle{margin-top:6px;font-size:12px}
-  #beneficiaryTable .family-record .services-origin-cell .list-minor-toggle{margin-top:6px}
-  #beneficiaryTable .family-record .record-age .age-cell{padding:6px 0;font-size:14px}
-  .family-detail-content .record-field-message{margin-top:4px;font-size:11px}
-  .family-detail-content .record-selected-label{margin-left:6px;font-size:10px}
+@media screen and (min-width: 900px) {
+  #beneficiaryTable.family-detail-content .family-record { grid-template-columns: clamp(300px, 24%, 365px) minmax(0, 1fr); }
+  .family-followup { align-self: stretch; align-content: start; padding-inline-end: 16px; border-inline-end: 1px solid var(--record-line); }
 }
-@media screen and (min-width:980px){
-  #beneficiaryTable.family-detail-content .family-record{display:grid;grid-template-columns:minmax(340px,360px) minmax(0,1fr);align-items:start;gap:16px}
-  #beneficiaryTable.family-detail-content .family-record>.family-followup{grid-column:1;grid-row:1}
-  #beneficiaryTable.family-detail-content .family-record>.record-people-section{grid-column:2;grid-row:1}
-  .family-detail-content .record-referral-heading{align-items:flex-start;flex-direction:column;gap:8px}
-  .family-detail-content .record-referral-heading h3{font-size:16px}
-  .family-detail-content .record-referral-status{padding:4px 7px;font-size:12px}
-  #beneficiaryTable .family-record .record-common{grid-template-columns:minmax(0,1fr)}
-  #beneficiaryTable .family-record .record-field-vigencia .record-field-message{margin-top:10px}
-  .family-detail-content .record-people-section{padding-left:16px;border-left:1px solid #cbd8e1}
-  .family-detail-content .record-people-heading{margin-top:0}
-  .family-detail-content .family-record-footer{grid-column:1/-1;margin-top:0}
+@media screen and (max-width: 899px) {
+  .record-people-section { padding-top: 12px; border-top: 1px solid var(--record-line); }
 }
-@media screen and (min-width:1280px){
-  #beneficiaryTable .family-record .record-people-section .family-record-fields>tbody{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media screen and (min-width: 680px) and (max-width: 899px) {
+  .family-followup { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
-@media screen and (max-width:979px){
-  .family-detail-content .record-people-section{margin-top:12px;padding-top:12px;border-top:1px solid #cbd8e1}
-  .family-detail-content .record-people-heading{margin-top:0}
+@media screen and (max-width: 650px), screen and (max-height: 650px) {
+  #app[data-view="listado"][data-list-screen="ficha"] { display: block; }
+  #app[data-list-screen="ficha"] > .family-detail-page { display: block; overflow: visible; }
+  #app[data-list-screen="ficha"] #beneficiaryTable { height: auto; min-height: 0; overflow: visible; }
 }
+@media screen and (max-width: 650px) {
+  body:has(#app[data-view="listado"][data-list-screen="ficha"]) #sectionNavigation .quarter-period > .monthly-period { min-height: 0; }
+  body:has(#app[data-view="listado"][data-list-screen="ficha"]) #sectionNavigation .section-pages { flex-wrap: wrap; overflow: visible; }
+  .family-detail-heading { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "back actions" "identity identity"; gap: 8px; padding: 12px; }
+  .record-save-state { grid-area: auto; grid-column: 1 / -1; justify-self: start; max-width: none; text-align: left; }
+  #beneficiaryTable.family-detail-content { padding: 10px; }
+  #beneficiaryTable .family-record input[data-list-field] { height: 36px; min-height: 36px; }
+  .record-note-entry { gap: 6px; }
+}
+
 @media print{
-  .record-person-help{display:none}
+  .record-person-help,.record-save-state,.record-note-title,.record-referral-help>summary{display:none!important}
+  .record-referral-help:not([open])>p{display:block}
+  .record-referral-heading h3,.record-notes-heading h3{margin:10px 0;font-size:12pt}
   .family-open-record,.record-notes-entries,.record-notes-add,.record-notes-section>p{display:none!important}
   .record-notes-print{display:block}
 }

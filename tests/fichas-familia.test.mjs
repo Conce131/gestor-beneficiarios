@@ -2,7 +2,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { DOMParser } from '@xmldom/xmldom';
-import { iniciarSeguimiento, cambiarAlta } from '../src/actividad.mjs';
+import { iniciarSeguimiento, cambiarAlta, activarAltas } from '../src/actividad.mjs';
 import { agregarObservacion, editarObservacion } from '../src/observaciones-familia.mjs';
 
 const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false } });
@@ -141,12 +141,32 @@ test('la pantalla de ficha muestra una sola familia, datos comunes una vez y se�
   assert.equal(elementos(doc, 'input', 'data-list-field').length, 11);
   assert.ok(elementos(doc, 'input', 'data-list-field').every(el => el.getAttribute('data-family-id') === 'f1'));
   assert.equal(elementos(doc, 'input', 'data-list-origin').length, 1);
-  assert.equal(elementos(doc, 'input', 'data-list-minor').length, 1);
+  assert.equal(elementos(doc, 'input', 'data-list-minor').length, 0);
+  assert.equal(elementos(doc, 'select', 'data-list-tramo').length, 0);
   assert.equal(elementos(doc, 'input', 'data-list-field').filter(el => el.getAttribute('data-list-field') === 'derivacion').length, 1);
   assert.deepEqual(elementos(doc, 'tr', 'data-record-person-card').filter(el => el.getAttribute('data-selected-person') === 'true').map(el => el.getAttribute('data-row-person')), ['p2']);
   assert.match(doc.documentElement.textContent, /Debe tener 18 años o más/);
   assert.match(doc.documentElement.textContent, /Persona seleccionada/);
   assert.equal(elementos(doc, 'button', 'data-action').filter(el => el.getAttribute('data-action') === 'backToDirectory').length, 2);
+  const desdeListado = documento(fichaFamilia(familia, '2026-10', { hoy, personaSeleccionada: 'p1' }));
+  assert.doesNotMatch(desdeListado.documentElement.textContent, /Persona seleccionada/);
+  assert.ok(elementos(desdeListado, 'tr', 'data-record-person-card').every(el => el.getAttribute('data-selected-person') === 'false'));
+});
+
+test('los tramos se eligen en Edad cuando falta Nacimiento, con solo el tramo adulto en el titular', () => {
+  const sinFechas = structuredClone(familia);
+  for (const p of sinFechas.personas) p.nacimiento = '';
+  sinFechas.personas[1].tramosEdad = [{ tramo: '0-2', mes: '2026-10', fecha: '2026-10-23' }];
+  const doc = documento(fichaFamilia(sinFechas, '2026-10', { hoy }));
+  const [titular, miembro] = elementos(doc, 'select', 'data-list-tramo');
+  assert.match(miembro.parentNode.getAttribute('class'), /age-cell/);
+  assert.deepEqual([...titular.getElementsByTagName('option')].map(el => el.getAttribute('value')), ['', '18+']);
+  const opciones = [...miembro.getElementsByTagName('option')];
+  assert.deepEqual(opciones.map(el => el.getAttribute('value')), ['', '0-2', '3-17', '18+']);
+  assert.equal(opciones.find(el => el.hasAttribute('selected')).getAttribute('value'), '0-2');
+  const historica = documento(fichaFamilia(sinFechas, '2026-10', { hoy, soloLectura: true }));
+  assert.equal(elementos(historica, 'select', 'data-list-tramo').length, 0);
+  assert.match(historica.documentElement.textContent, /0–2 años/);
 });
 
 test('tabla y ficha editan los mismos campos y valores con etiquetas accesibles', () => {
@@ -244,12 +264,12 @@ test('el estado de derivación depende de sus fechas, sin mezclar datos personal
 test('los colores del directorio siguen el mismo recuento mensual, también en el límite de 90 días', async () => {
   const { paginaAltas } = await server.ssrLoadModule('/src/altas-view.js');
   const { crearMensual } = await import('../src/mensual.mjs');
-  const nueva = (id, vigencia) => iniciarSeguimiento({ ...structuredClone(familia), id, personas: familia.personas.map(p => ({ ...p, vigencia })) }, '2026-07');
-  const dia90 = nueva('dia90', '2026-08-02');
+  const nueva = (id, numero, vigencia) => iniciarSeguimiento({ ...structuredClone(familia), id, numero, personas: familia.personas.map(p => ({ ...p, vigencia })) }, '2026-07');
+  const dia90 = nueva('dia90', 2, '2026-08-02');
   dia90.seguimiento.versiones[0].personas[0].proximaCita = '2026-10-31';
-  const familias = [nueva('vigente', '2027-12-31'), dia90, nueva('dia91', '2026-08-01'), cambiarAlta(nueva('baja', '2027-12-31'), '2026-10', false)];
+  const familias = [nueva('vigente', 1, '2027-12-31'), dia90, nueva('dia91', 3, '2026-08-01'), cambiarAlta(nueva('baja', 4, '2027-12-31'), '2026-10', false)];
   const directorio = elementos(documento(directorioPersonas(familias, '2026-10', { hoy })), 'tr', 'data-directory-family');
-  const mensual = elementos(documento(paginaAltas(crearMensual('2026-10'), familias)), 'tr', 'data-active-row');
+  const mensual = elementos(documento(paginaAltas(activarAltas(crearMensual('2026-10'), familias), familias)), 'tr', 'data-active-row');
   const incluidos = filas => filas.map(fila => fila.getAttribute('data-included'));
   assert.deepEqual(incluidos(directorio), ['true', 'true', 'false', 'false']);
   assert.deepEqual(incluidos(directorio), incluidos(mensual));

@@ -1,0 +1,17 @@
+Gestor de beneficiarios · Guía rápida
+
+Instalar o actualizar en Windows
+Haz doble clic en GestorBeneficiarios-0.9.0-beta.3-Windows-setup.exe y sigue
+los pasos. Después, abre «Gestor de beneficiarios» desde el menú Inicio.
+
+Trabajar con la aplicación
+1. En «Inicio», comprueba el mes y el trimestre de trabajo.
+2. En «Trimestral» → «Listado», busca una familia por nombre o pulsa
+   «Añadir familia». Los cambios se guardan al salir de cada casilla.
+   Si tienes un listado completo en Excel, usa «Cargar Excel» y revisa
+   los avisos antes de confirmar.
+3. En «Mensual» → «Altas y bajas», registra los cambios del mes.
+4. En «Resumen mensual», revisa las cifras y pulsa «Generar Excel mensual».
+   Si vas a enviarlo por correo, pulsa «Preparar correo» y envíalo desde
+   tu correo. Una vez enviado, pulsa «Resumen enviado» para pasar de mes.
+5. Para guardar el listado del trimestre, pulsa «Excel» en «Listado».

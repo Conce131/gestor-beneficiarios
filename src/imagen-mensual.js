@@ -7,10 +7,12 @@ export async function generarImagenMensual(resumen, logo) {
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;pointer-events:none';
   host.setAttribute('aria-hidden', 'true');
   try {
-    host.innerHTML = imagenResumenMensual(resumen, logo);
+    // La imagen conserva su propia plantilla aunque cambie el diseño de la app.
+    const raiz = host.attachShadow({ mode: 'open' });
+    raiz.innerHTML = `<style>:host{all:initial}*{box-sizing:border-box}</style>${imagenResumenMensual(resumen, logo)}`;
     document.body.append(host);
-    await host.querySelector('img').decode();
-    const dataUrl = await toPng(host.firstElementChild, { pixelRatio: 2, backgroundColor: '#fff', skipFonts: true });
+    await raiz.querySelector('img').decode();
+    const dataUrl = await toPng(raiz.querySelector('article'), { pixelRatio: 2, backgroundColor: '#fff', skipFonts: true });
     return { dataUrl, bytes: pngBytes(dataUrl) };
   } finally { host.remove(); }
 }

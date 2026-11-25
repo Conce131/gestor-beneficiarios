@@ -1,5 +1,18 @@
 import { diaFecha } from './vigencia.mjs';
 import { tieneDatosBeneficiario } from './reparto.mjs';
+import { menorDeEdad, tramoEdad, TRAMOS_EDAD, validarTramosEdad } from './edad.mjs';
+
+export const MAX_MIEMBROS_MENSUAL = 10;
+
+export function personaParaRecuento(persona, referencia) {
+  const menor = !persona.titular && menorDeEdad(persona, referencia);
+  return {
+    nombre: [persona.nombre, persona.apellidos].filter(Boolean).join(' ').trim() || (menor ? 'Menor sin nombre' : 'Persona sin nombre'),
+    nacimiento: String(persona.nacimiento ?? ''),
+    menor,
+    ...(persona.tramosEdad ? { tramosEdad: validarTramosEdad(persona.tramosEdad) } : {}),
+  };
+}
 
 export function fechaParaAtenciones(mes, hoy) {
   if (hoy.slice(0, 7) === mes) return hoy;
@@ -23,7 +36,8 @@ export function validarAtenciones(mes, atenciones) {
       if (!p || typeof p.nombre !== 'string' || typeof p.nacimiento !== 'string' || typeof p.menor !== 'boolean') {
         throw new Error('Los miembros de una atención guardada no son válidos.');
       }
-      return { nombre: p.nombre, nacimiento: p.nacimiento, menor: p.menor };
+      return { nombre: p.nombre, nacimiento: p.nacimiento, menor: p.menor,
+        ...(p.tramosEdad === undefined ? {} : { tramosEdad: validarTramosEdad(p.tramosEdad) }) };
     });
     return { familiaId: a.familiaId, numero: a.numero, titular: a.titular, fecha: a.fecha, personas };
   });
@@ -39,14 +53,12 @@ export function registrarAtencion(datos, familia, fecha, { actualizar = false } 
   // Repetir una marca conserva tanto los miembros como la fecha de la primera.
   if (indice >= 0 && !actualizar) return { ...datos, atenciones };
   const titular = familia.personas.find(p => p.titular) ?? familia.personas[0];
-  const personas = familia.personas.filter(tieneDatosBeneficiario).map(p => ({
-    nombre: [p.nombre, p.apellidos].filter(Boolean).join(' ').trim() || (p.menor && !p.titular ? 'Menor sin nombre' : 'Persona sin nombre'),
-    nacimiento: String(p.nacimiento ?? ''), menor: Boolean(p.menor && !p.titular),
-  }));
+  const fechaGuardada = indice >= 0 ? atenciones[indice].fecha : fecha;
+  const personas = familia.personas.filter(tieneDatosBeneficiario).map(p => personaParaRecuento(p, fechaGuardada));
   if (!personas.length) throw new Error('Completa los miembros de esta familia antes de marcarla como atendida.');
   const atencion = { familiaId: familia.id, numero: familia.numero,
     titular: [titular?.nombre, titular?.apellidos].filter(Boolean).join(' ').trim() || 'Titular sin nombre',
-    fecha: indice >= 0 ? atenciones[indice].fecha : fecha, personas };
+    fecha: fechaGuardada, personas };
   if (indice >= 0) atenciones[indice] = atencion;
   else atenciones.push(atencion);
   return aplicarRecuentoAtenciones({ ...datos, atenciones: validarAtenciones(datos.mes, atenciones) });
@@ -58,20 +70,20 @@ export function quitarAtencion(datos, numero) {
 
 export function recuentoAtenciones(datos) {
   const atenciones = datos.atenciones ?? [];
-  const tamanos = Array(10).fill(0), edades = Array(4).fill(0), pendientes = [], fueraDeModelo = [];
+  const tamanos = Array(MAX_MIEMBROS_MENSUAL).fill(0), edades = Array(4).fill(0), pendientes = [], fueraDeModelo = [];
+  const tramos = Object.keys(TRAMOS_EDAD);
   let personas = 0;
   for (const a of atenciones) {
     personas += a.personas.length;
-    if (a.personas.length <= 10) tamanos[a.personas.length - 1]++;
+    if (a.personas.length <= MAX_MIEMBROS_MENSUAL) tamanos[a.personas.length - 1]++;
     else fueraDeModelo.push(a.numero);
     for (const p of a.personas) {
-      if (!Number.isFinite(diaFecha(p.nacimiento)) || p.nacimiento > a.fecha) {
+      const indice = tramos.indexOf(tramoEdad(p, a.fecha));
+      if (indice === -1) {
         pendientes.push({ numero: a.numero, nombre: p.nombre });
         continue;
       }
-      const edad = Number(a.fecha.slice(0, 4)) - Number(p.nacimiento.slice(0, 4))
-        - Number(p.nacimiento.slice(5) > a.fecha.slice(5));
-      edades[edad <= 2 ? 1 : edad <= 17 ? 2 : 3]++;
+      edades[indice + 1]++;
     }
   }
   return { familias: atenciones.length, personas, tamanos, edades, pendientes, fueraDeModelo };

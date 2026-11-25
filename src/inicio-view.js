@@ -1,4 +1,4 @@
-import { familiaEnMes, altasNoIncluidas } from './actividad.mjs';
+import { familiaEnMes, filasAltasMensuales, esAltaNoIncluida } from './actividad.mjs';
 import { nombreMes, resumenMensual, erroresExportacionMensual } from './mensual.mjs';
 import { miembrosContabilizados } from './reparto.mjs';
 import { esc } from './utils.js';
@@ -17,7 +17,8 @@ export function resumenInicio(familias, mensual, pendientes = [], duplicados = [
     beneficiarios: registradas.reduce((total, f) => total + miembrosContabilizados(f), 0),
     altas: actuales.filter(f => f.deAlta).length,
     bajas: actuales.filter(f => !f.deAlta).length,
-    altasNoIncluidas: altasNoIncluidas(registradas, mensual.mes).length,
+    altasNoIncluidas: mensual.recuentoDesdeAltas || mensual.recuentoDesdeAtenciones
+      ? filasAltasMensuales(mensual, familias).filter(esAltaNoIncluida).length : null,
     pendientes: idsPendientes.size,
     datosPendientes: new Set(pendientes.filter(p => p.tipo === 'datos').map(p => p.family.id)).size,
     duplicados: duplicados.length,
@@ -48,8 +49,8 @@ export function paginaInicio(familias, mensual, pendientes, duplicados, { caduca
     ${proximas ? `<section class="home-renewal-notice" aria-labelledby="homeRenewalTitle">${icon('calendar')}<div><h3 id="homeRenewalTitle">${proximas === 1 ? '1 familia con vigencia próxima a vencer' : `${proximas} familias con vigencia próxima a vencer`} sin cita concertada</h3><p>Vencen en los próximos 30 días desde hoy. Pide a las familias que soliciten cita para la renovación. El listado muestra todas las próximas a vencer, también las que ya tienen cita.</p></div>${enlace('Ver familias', 'listado', 'upcoming', '', `Ver ${proximas} ${proximas === 1 ? 'familia cuya vigencia vence' : 'familias cuyas vigencias vencen'} en los próximos 30 días`)}</section>` : ''}
     <div class="home-panels">
       <section class="home-panel home-panel-pending" data-clear="${r.pendientes === 0}" aria-labelledby="homePendingTitle"><div class="home-panel-heading">${icon('list')}<h3 id="homePendingTitle">Pendientes del listado</h3></div>${pendientesPrincipal}<ul class="home-task-list">${fila(caducadas, 'Vigencias caducadas', 'overdue')}${fila(citas, 'Citas vencidas', 'pastAppointment')}${fila(citasProximas, 'Citas próximas', 'upcomingAppointment')}${fila(r.datosPendientes, 'Datos incompletos', 'incomplete')}${r.duplicados ? fila(r.duplicados, 'Posibles duplicados', 'duplicates') : ''}</ul>${r.pendientes ? '<p class="home-panel-note">Cada familia cuenta una vez, aunque tenga varias tareas.</p>' : ''}${enlace('Ver listado completo', 'listado', '', 'home-panel-footer')}</section>
-      <section class="home-panel home-panel-active" aria-labelledby="homeActiveTitle"><div class="home-panel-heading">${icon('switch')}<h3 id="homeActiveTitle">Altas y bajas</h3></div><div class="home-pair" role="group" aria-label="Situación de las familias">${situacion(r.altas, 'De alta', 'altas')}${situacion(r.bajas, 'De baja', 'bajas')}${situacion(r.altasNoIncluidas, 'Altas no incluidas', 'altas-no-incluidas')}</div><p class="home-panel-note">El mensual comprueba la vigencia.</p>${enlace('Gestionar altas y bajas', 'atenciones', '', 'home-panel-footer')}</section>
-      <section class="home-panel home-panel-monthly" aria-labelledby="homeMonthlyTitle"><div class="home-panel-heading">${icon('calendar')}<h3 id="homeMonthlyTitle">Resumen mensual</h3></div><dl class="home-pair">${cifra(r.mensual.familias, 'Familias')}${cifra(r.mensual.personas, 'Beneficiarios')}</dl><p class="home-panel-note">${mensual.recuentoDesdeAltas ? 'Recuento automático al cierre.' : mensual.recuentoDesdeAtenciones ? 'Recuento desde atenciones.' : 'Recuento manual guardado.'}</p>${r.erroresMensual.length ? avisoMensual(mensual) : ''}${enlace('Abrir resumen mensual', 'mensual', '', 'home-panel-footer')}</section>
+      <section class="home-panel home-panel-active" aria-labelledby="homeActiveTitle"><div class="home-panel-heading">${icon('switch')}<h3 id="homeActiveTitle">Altas y bajas</h3></div><div class="home-pair" role="group" aria-label="Situación de las familias">${situacion(r.altas, 'De alta', 'altas')}${situacion(r.bajas, 'De baja', 'bajas')}${r.altasNoIncluidas === null ? '' : situacion(r.altasNoIncluidas, 'Altas no incluidas', 'altas-no-incluidas')}</div>${enlace('Gestionar altas y bajas', 'atenciones', '', 'home-panel-footer')}</section>
+      <section class="home-panel home-panel-monthly" aria-labelledby="homeMonthlyTitle"><div class="home-panel-heading">${icon('calendar')}<h3 id="homeMonthlyTitle">Resumen mensual</h3></div><dl class="home-pair">${cifra(r.mensual.familias, 'Familias')}${cifra(r.mensual.personas, 'Beneficiarios')}</dl><p class="home-panel-note">${mensual.cerrado ? 'Cifras conservadas.' : mensual.recuentoDesdeAltas ? 'Recuento automático al cierre.' : mensual.recuentoDesdeAtenciones ? 'Recuento desde atenciones.' : 'Recuento manual guardado.'}</p>${r.erroresMensual.length ? avisoMensual(mensual) : ''}${enlace('Abrir resumen mensual', 'mensual', '', 'home-panel-footer')}</section>
     </div>
     <nav class="home-shortcuts" aria-label="Accesos directos">${enlace(`${icon('list')} Listado trimestral`, 'listado')}${enlace(`${icon('grid')} Resumen trimestral`, 'resumen')}${enlace(`${icon('excel')} Cargar Excel`, 'importar')}${enlace(`${icon('switch')} Reparto de alimentos`, 'reparto')}</nav>
   </div>`;

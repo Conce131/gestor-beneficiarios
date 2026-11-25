@@ -1,6 +1,6 @@
 import { numeroParaRestaurar } from './numeracion.mjs';
 
-const campos = ['nombre', 'apellidos', 'documento', 'nacimiento', 'derivacion', 'vigencia', 'proximaCita', 'menor', 'serviciosSociales', 'serviciosSocialesConfigurado'];
+const campos = ['nombre', 'apellidos', 'documento', 'nacimiento', 'tramosEdad', 'derivacion', 'vigencia', 'proximaCita', 'menor', 'serviciosSociales', 'serviciosSocialesConfigurado'];
 const igual = (a, b) => Object.is(a, b);
 const mismosDatos = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const datosFamilia = f => [f.numero, f.personas, f.observaciones, f.deAlta];
@@ -22,7 +22,8 @@ export class HistorialCeldas {
         const nueva = despues.personas.find(p => p.id === persona.id);
         if (!nueva) continue;
         for (const campo of campos) {
-          if (!igual(persona[campo], nueva[campo])) cambios.push({ personaId: persona.id, campo, antes: persona[campo], despues: nueva[campo] });
+          const comparar = campo === 'tramosEdad' ? mismosDatos : igual;
+          if (!comparar(persona[campo], nueva[campo])) cambios.push({ personaId: persona.id, campo, antes: persona[campo], despues: nueva[campo] });
         }
       }
       if (!mismosDatos(antes.observaciones, despues.observaciones)) cambios.push({ campo: 'observaciones', antes: structuredClone(antes.observaciones), despues: structuredClone(despues.observaciones) });
@@ -70,7 +71,7 @@ export class HistorialCeldas {
     }
     for (const dato of cambio.cambios) {
       const persona = dato.personaId ? copia.personas.find(p => p.id === dato.personaId) : copia;
-      const comparar = dato.campo === 'observaciones' ? mismosDatos : igual;
+      const comparar = ['observaciones', 'tramosEdad'].includes(dato.campo) ? mismosDatos : igual;
       if (!persona || !comparar(persona[dato.campo], rehacer ? dato.antes : dato.despues)) {
         throw new Error('Los datos han cambiado desde esta edición. No se puede recuperar ese cambio.');
       }

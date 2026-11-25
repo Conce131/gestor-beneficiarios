@@ -1,9 +1,9 @@
 import { erroresFamilia } from './validacion.mjs';
 import { vigenciaAplicada, diaFecha, diaHoy, DIAS_PRORROGA, errorProximaCita, tieneCitaValida } from './vigencia.mjs';
 
-export function estado(f, hoy = new Date()) {
+export function estado(f, hoy = new Date(), opciones) {
   if (f.deAlta === false) return ['inactive', 'De baja'];
-  const errores = erroresFamilia(f, hoy);
+  const errores = erroresFamilia(f, hoy, opciones);
   if (errores.some(error => error.campo !== 'proximaCita')) return ['incomplete', 'Sin completar'];
   const titular = f.personas.find(p => p.titular);
   const vigencia = vigenciaAplicada(titular);
@@ -18,8 +18,8 @@ export function estado(f, hoy = new Date()) {
   return ['ok', 'Correcta'];
 }
 
-export function descripcionEstado(f, hoy = new Date()) {
-  const [, etiqueta] = estado(f, hoy);
+export function descripcionEstado(f, hoy = new Date(), opciones) {
+  const [, etiqueta] = estado(f, hoy, opciones);
   if (etiqueta === 'De baja') return 'Familia de baja. La vigencia y la próxima cita se conservan como datos históricos y no requieren renovación. Su participación en el trimestre se conserva.';
   if (etiqueta === 'Sin completar') return 'Completa los datos resaltados para poder revisar la situación de la familia.';
   const titular = f.personas.find(p => p.titular);

@@ -59,57 +59,6 @@
   .family-row-actions-dialog:focus{outline:none}
   .family-row-actions-dialog h3{margin:0 0 12px;font-size:15px}
   .family-row-actions-dialog button{display:flex;justify-content:flex-start;gap:8px;width:100%;min-height:36px;margin-top:6px;padding:8px;font-size:13px}
-  .family-detail-heading{align-items:center;padding:16px 18px;gap:14px;overflow:visible}
-  .family-detail-identity{display:flex;align-items:flex-start;gap:16px;min-width:0}
-  .family-detail-heading h2{margin:0 0 8px;font-size:21px}
-  .family-detail-heading .record-back{flex:none;min-height:34px;padding:7px 9px;background:#f4f7f9;border-color:#d3dfe6}
-  .family-detail-heading p{gap:10px;font-size:12px}
-  .family-detail-actions{display:flex;align-items:center;gap:12px;flex:none}
-  .record-save-state{max-width:220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#637480;font-size:12px}
-  .record-save-state[data-status="error"]{color:#a52828}
-  .record-save-state[data-status="pending"],.record-save-state[data-status="saving"]{color:#815c00}
-  #beneficiaryTable.family-detail-content{padding:18px;background:#f4f7f9}
-  #beneficiaryTable.family-detail-content .family-record{display:grid;grid-template-columns:minmax(310px,340px) minmax(0,1fr);gap:20px;align-items:start;max-width:none;padding:0;border:0;background:transparent}
-  .family-detail-content .record-people-section{min-width:0;margin:0;padding:0;border:0}
-  .family-detail-content .record-people-heading{margin:0 0 12px;padding:0;border:0}
-  .family-detail-content .record-people-heading h3,.family-followup>h3{margin:0;font-size:16px;color:#193f55}
-  .family-detail-content .record-people-heading button{min-height:34px;padding:6px 9px;border-color:#c3d4df;background:#fff;font-size:12px}
-  #beneficiaryTable .family-record .record-people-section .family-record-fields>tbody{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;grid-auto-rows:auto}
-  #beneficiaryTable .family-record .record-person[data-record-person-card]{padding:14px;border:1px solid #d7e2e9;border-left:3px solid #c4d4df;border-radius:7px;background:#fff}
-  #beneficiaryTable .family-record .record-holder-person[data-record-person-card]{border-left-color:#245b7a;background:#fff}
-  #beneficiaryTable .family-record .record-person[data-selected-person="true"]{border-color:#245b7a;box-shadow:0 0 0 1px #245b7a}
-  .family-followup{display:grid;gap:14px;min-width:0;padding:14px;border:1px solid #d7e2e9;border-radius:8px;background:#fff}
-  .family-detail-content .family-followup .record-shared-section{padding:0;border:0;border-radius:0;background:transparent}
-  .family-detail-content .record-referral-heading{align-items:center;flex-direction:row;gap:8px}
-  .record-referral-heading h4,.record-notes-heading h4{margin:0;color:#36566c;font-size:14px}
-  .family-detail-content .record-referral-status{font-size:11px;padding:3px 6px}
-  .record-referral-help{margin:8px 0 14px}
-  .record-referral-help>summary{cursor:pointer;font-size:12px;color:#637480}
-  .record-referral-help p{margin:8px 0 0;padding:9px;border-radius:5px;background:#f5f8fa;color:#52616c;font-size:12px;line-height:1.5}
-  #beneficiaryTable .family-record .record-common{grid-template-columns:minmax(0,1fr);gap:14px;margin:0;padding:0;border:0}
-  #beneficiaryTable.family-detail-content .record-field-vigencia .validity-days{display:table;margin:8px 0 0}
-  #beneficiaryTable.family-detail-content .record-field-vigencia .record-field-message{margin-top:10px}
-  .family-followup .record-notes-section{padding-top:14px;border-top:1px solid #e1e8ed}
-  .family-followup .record-notes-heading{display:grid;gap:10px}
-  .family-followup .record-notes-add{gap:5px}
-  .family-followup .record-notes-add button{min-height:30px;padding:5px 7px;font-size:11px}
-  .family-followup .record-notes-add .icon{width:14px;height:14px}
-  .family-followup .record-notes-section>p{font-size:11px;color:#637480}
-  .family-followup .record-note-entry{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:9px;padding:10px;border:1px solid #e1e8ed;background:#fafcfd}
-  .family-followup .record-note-title{grid-column:1;grid-row:1;min-width:0}
-  .family-followup .record-note-value{grid-column:1/-1;grid-row:2;min-width:0}
-  .family-followup .record-note-time{grid-column:1/-1;grid-row:3;max-width:140px}
-  #beneficiaryTable .family-followup .record-note-remove{grid-column:2;grid-row:1;order:0;width:30px;height:30px;min-height:30px;margin:0;padding:6px;color:#9b5555;background:transparent;border-color:#e1d9d9}
-  #beneficiaryTable .family-followup .record-note-label-input{min-height:30px;height:30px;padding:5px 7px;font-size:12px;background:#fff}
-  .family-detail-footer{background:#fff;border-top:1px solid #dbe3e8}
-}
-@media screen and (min-width:1380px){
-  #beneficiaryTable .family-record .record-people-section .family-record-fields>tbody{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media screen and (max-width:979px){
-  #beneficiaryTable.family-detail-content .family-record{grid-template-columns:minmax(0,1fr)}
-  .family-followup{margin-top:4px}
-  .family-followup .record-notes-entries{max-width:none}
 }
 @media screen and (max-width:650px){
   #app[data-view="listado"] .list-controls.list-tools-redesigned{padding:12px;gap:10px}
@@ -119,22 +68,15 @@
   #app[data-view="listado"] .list-tools-redesigned .list-workspace-action-buttons{width:100%}
   #app[data-view="listado"] .list-tools-redesigned .list-filters{flex-basis:100%;min-width:0}
   .action-menu-panel{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-width:none}
-  .family-detail-heading{padding:12px;align-items:flex-start}
-  .family-detail-identity{gap:10px;flex-wrap:wrap}
-  .family-detail-heading h2{font-size:18px}
-  .family-detail-actions{width:100%;justify-content:space-between}
-  #beneficiaryTable.family-detail-content{padding:10px}
-}
-@media print{
-  .action-menu,.record-save-state,.record-note-title,.family-followup>h3,.record-referral-help>summary{display:none!important}
-  .family-followup{display:block;border:0;padding:0;background:#fff}
-  .record-referral-help:not([open])>p{display:block}
-  .record-referral-heading h4,.record-notes-heading h4{margin:10px 0;font-size:12pt}
 }
 
 /* Prueba de diseño del listado: agrupación familiar y vigencia con alta/baja.
    Acotada a la tabla de edición para poder retirarla sin afectar a las fichas. */
 @media screen {
+  /* La cabecera opaca se desplaza como una pieza, sin huecos entre bordes. */
+  #beneficiaryTable .list-table-design{border-collapse:separate;border-spacing:0}
+  #beneficiaryTable .list-table-design>thead{position:sticky;top:0;z-index:14;background:#e8eef2;box-shadow:0 -1px 0 #e8eef2,0 1px 0 #bdcbd3}
+  #beneficiaryTable .list-table-design>thead th{position:static;box-shadow:none}
   #beneficiaryTable .list-table-design .family-group-number{
     background:#e3edf4;color:#173f57;border-right:1px solid #c2d2df;
     vertical-align:top;padding:5px 8px;
@@ -178,4 +120,69 @@
   #beneficiaryTable .list-table-design input[data-list-field],
   #beneficiaryTable .list-table-design input[data-list-field]:hover,
   #beneficiaryTable .list-table-design input[data-list-field]:focus{border:0;border-radius:0;outline:none;box-shadow:none}
+  /* Cuando la celda solo tiene un campo de edición, el propio campo ocupa todo su interior. */
+  #beneficiaryTable .list-table-design td.editable-cell:has(> input[data-list-field]:last-child) {
+    position: relative;
+    min-width: var(--list-field-min-width, 94px);
+    height: 28px;
+    padding: 0;
+  }
+  #beneficiaryTable .list-table-design td:has(> input[data-list-field="nombre"]) { --list-field-min-width: 130px; }
+  #beneficiaryTable .list-table-design td:has(> input[data-list-field="apellidos"]) { --list-field-min-width: 175px; }
+  #beneficiaryTable .list-table-design td:has(> input[data-list-field="documento"]) { --list-field-min-width: 112px; }
+  #beneficiaryTable .list-table-design td.editable-cell > input[data-list-field]:last-child {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding-inline: 7px;
+  }
 }
+
+/* Acceso a la ficha junto al número, conservando la altura compacta. */
+@media screen {
+  #beneficiaryTable .list-table-design .family-group-number {min-width:150px;padding:5px 8px}
+  #beneficiaryTable .list-table-design .family-cell-info {display:flex;flex-direction:row;align-items:center;gap:10px;min-width:132px}
+  #beneficiaryTable .list-table-design .family-cell-info .family-number {display:flex;align-items:center;justify-content:center;flex:0 0 42px;width:42px;min-width:42px;margin:0;padding:0;line-height:28px;text-align:center;font-variant-numeric:tabular-nums}
+  #beneficiaryTable .list-table-design .family-cell-info .family-open-record {width:auto;height:32px;min-height:32px;margin:0 0 0 auto;padding:5px 9px;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
+  #beneficiaryTable .list-table-design .family-open-record .icon {width:18px;height:18px}
+  #beneficiaryTable .list-table-design .family-open-record:focus-visible {outline:3px solid #245b7a;outline-offset:2px}
+}
+
+/* Familias fuera del trimestre: el detalle flota sin cambiar la altura de la barra. */
+@media screen {
+  #app[data-view="listado"] .quarter-departures {position:relative}
+  .quarter-departures>summary {cursor:pointer;line-height:1.5}
+  .quarter-departures-panel {position:absolute;top:calc(100% + 8px);right:0;z-index:50;width:440px;max-width:calc(100vw - 32px);max-height:50dvh;overflow:auto;overscroll-behavior:contain;padding:16px;border:1px solid #d8c58c;border-radius:8px;background:#fffaf0;color:#594819;box-shadow:0 8px 24px #193f5526;text-align:left;line-height:1.5}
+  .quarter-departures-panel p {margin:0 0 12px}
+  .quarter-departures-panel ul {margin:0;padding-left:20px}
+  .quarter-departures-panel li+li {margin-top:8px}
+}
+@media screen and (max-width:650px) {
+  .quarter-departures-panel {position:fixed;top:auto;bottom:12px;left:12px;right:12px;width:auto;max-width:none;max-height:60dvh}
+}
+
+@media screen {
+  #beneficiaryTable .list-table-design td.editable-cell:has(input[data-list-field]:not(:disabled):not([readonly])) {cursor:text}
+  .list-age-select {
+    width: 5.4rem;
+    max-width: 100%;
+    min-height: 26px;
+    padding: 2px 4px;
+    border: 1px solid #a6b9c5;
+    border-radius: 4px;
+    background: #fff;
+    color: #203746;
+    font: inherit;
+    font-size: 12px;
+  }
+  #beneficiaryTable .list-table-design .age-cell .list-age-select:focus {
+    outline: none;
+  }
+  #beneficiaryTable .list-table-design .age-cell .list-age-select:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+@media print { .list-age-select { display: none; } }

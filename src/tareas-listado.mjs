@@ -3,7 +3,7 @@ import { familiaEnMes } from './actividad.mjs';
 import { miembrosContabilizados } from './reparto.mjs';
 import { vigenciaProxima, vigenciaAplicada, motivoExclusion, vigenciaFueraDePlazo, citaVencida, diaFecha, diaHoy, tieneCitaValida } from './vigencia.mjs';
 
-export function tareasListado(familias, etiquetas, hoy = new Date()) {
+export function tareasListado(familias, etiquetas, hoy = new Date(), opciones) {
   const tareas = [];
   for (const family of familias) {
     const titular = family.personas.find(p => p.titular) ?? family.personas[0];
@@ -13,7 +13,7 @@ export function tareasListado(familias, etiquetas, hoy = new Date()) {
     const vencida = diaFecha(vigenciaAplicada(titular)) < diaHoy(hoy);
     const citaPasada = citaVencida(titular, hoy);
     const faltaCita = !fueraDePlazo && vencida && !String(titular?.proximaCita ?? '').trim();
-    for (const pendiente of datosPendientesFamilia(family, hoy)) {
+    for (const pendiente of datosPendientesFamilia(family, hoy, opciones)) {
       // La cita del titular tiene su propia tarea; no repetirla como dato incompleto.
       const campos = pendiente.campos.filter(campo => campo !== 'proximaCita'
         || (!fueraDePlazo && !(pendiente.persona === titular && (faltaCita || citaPasada))));

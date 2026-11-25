@@ -1,5 +1,7 @@
 import { unzipSync, strFromU8 } from "fflate";
 import { erroresFamilia } from './validacion.mjs';
+import { actualizarTramoEdad, edadCumplida, fechaLocal, TRAMOS_EDAD } from './edad.mjs';
+import { diaFecha } from './vigencia.mjs';
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -60,7 +62,7 @@ function cellValue(cell, sharedStrings) {
   return raw;
 }
 
-export function importWorkbook(bytes, { hoy = new Date() } = {}) {
+export function importWorkbook(bytes, { hoy = new Date(), mes = fechaLocal(hoy).slice(0, 7) } = {}) {
   let files;
   try { files = unzipSync(new Uint8Array(bytes)); }
   catch { throw new Error("No se pudo abrir el Excel. Selecciona un archivo .xlsx válido."); }
@@ -107,13 +109,17 @@ export function importWorkbook(bytes, { hoy = new Date() } = {}) {
   let current = null;
   let familiaOmitida = '';
   const seenNumbers = new Set();
+  const tieneTramos = headerCells.get('S') === 'tramo de edad';
+  const tieneConfirmacion = headerCells.get('T') === 'confirmación del tramo';
+  const fechaActual = fechaLocal(hoy);
   for (const row of rows) {
     const rowNumber = Number(row.getAttribute("r"));
     if (rowNumber < 2) continue;
     const values = new Map(Array.from(row.getElementsByTagNameNS(NS, "c"), cell => [columnIndex(cell.getAttribute("r")), cellValue(cell, sharedStrings)]));
     const numberValue = values.get(0)?.trim();
     const referencia = { familia: numberValue || current?.numero || familiaOmitida, nombre: values.get(2)?.trim() ?? '', apellidos: values.get(3)?.trim() ?? '' };
-    const hasData = [1, 2, 3, 4, 5, 7, 8, 11].some(index => values.get(index)?.trim())
+    const textoTramo = tieneTramos ? values.get(18)?.trim() || '' : '';
+    const hasData = [1, 2, 3, 4, 5, 7, 8, 11].some(index => values.get(index)?.trim()) || textoTramo
       || ['sí', 'si'].includes(values.get(15)?.trim().toLocaleLowerCase('es'));
     if (!hasData && !numberValue) continue;
     if (numberValue) {
@@ -166,6 +172,16 @@ export function importWorkbook(bytes, { hoy = new Date() } = {}) {
       continue;
     }
     const birthDate = parsedDates[0] || '';
+    const tramo = birthDate ? '' : Object.keys(TRAMOS_EDAD).find(clave => TRAMOS_EDAD[clave] === textoTramo);
+    if (!birthDate && textoTramo && !tramo) {
+      warnings.push({ ...referencia, row: rowNumber, reason: 'el tramo de edad indicado no es válido y queda pendiente de confirmar' });
+    }
+    if (!current.personas.length && tramo && tramo !== '18+') {
+      issues.push({ ...referencia, row: rowNumber, reason: 'la persona titular debe tener 18 años o más' });
+      familiaOmitida = current.numero;
+      current = null;
+      continue;
+    }
     if (!current.personas.length && birthDate) {
       const errores = erroresFamilia({ personas: [{ titular: true, nacimiento: birthDate }] }, hoy, { permitirIncompletos: true });
       if (errores.length) {
@@ -175,9 +191,11 @@ export function importWorkbook(bytes, { hoy = new Date() } = {}) {
         continue;
       }
     }
-    const minor = Boolean(current.personas.length) && (esMenor(birthDate, hoy)
-      || (!birthDate && nombre.toLocaleUpperCase('es') === 'MENOR')
-      || ['sí', 'si'].includes(values.get(15)?.trim().toLocaleLowerCase('es')));
+    const edad = edadCumplida(birthDate, fechaActual);
+    const menorAnterior = nombre.toLocaleUpperCase('es') === 'MENOR'
+      || ['sí', 'si'].includes(values.get(15)?.trim().toLocaleLowerCase('es'));
+    const minor = Boolean(current.personas.length) && (birthDate
+      ? edad !== null && edad < 18 : tramo ? tramo !== '18+' : menorAnterior);
     const nombreGuardado = minor && nombre.toLocaleUpperCase('es') === 'MENOR' ? '' : nombre;
     const missing = [!nombre && !minor && "nombre", !apellidos && !minor && "apellidos", !documento && !current.personas.length && "documento"].filter(Boolean);
     if (missing.length) {
@@ -197,6 +215,12 @@ export function importWorkbook(bytes, { hoy = new Date() } = {}) {
       vigencia: parsedDates[2] || "",
       proximaCita: parsedDates[3] || "",
     };
+    if (tramo) {
+      const [mesGuardado, fechaGuardada, tramoGuardado] = (tieneConfirmacion ? values.get(19) ?? '' : '').split('|');
+      const confirmada = tramoGuardado === tramo && mesBajaExcel(mesGuardado ?? '') === mesGuardado
+        && Number.isFinite(diaFecha(fechaGuardada));
+      actualizarTramoEdad(person, tramo, confirmada ? mesGuardado : mes, confirmada ? fechaGuardada : fechaActual);
+    }
     const servicesHeader = headerCells.get('M') ?? '';
     if (servicesHeader.startsWith('no procede de servicios sociales')) {
       // Libros 1.8/1.9 guardaban «Sí» para indicar que NO procedía.
@@ -221,12 +245,4 @@ export function importWorkbook(bytes, { hoy = new Date() } = {}) {
   Object.defineProperty(validFamilies, "issues", { value: issues });
   Object.defineProperty(validFamilies, "warnings", { value: warnings });
   return validFamilies;
-}
-
-function esMenor(value, hoy = new Date()) {
-  if (!value) return false;
-  const nacimiento = new Date(`${value}T00:00:00`);
-  let edad = hoy.getFullYear() - nacimiento.getFullYear();
-  if (hoy.getMonth() < nacimiento.getMonth() || (hoy.getMonth() === nacimiento.getMonth() && hoy.getDate() < nacimiento.getDate())) edad--;
-  return edad >= 0 && edad < 18;
 }

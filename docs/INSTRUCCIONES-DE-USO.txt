@@ -1,13 +1,16 @@
 Gestor de beneficiarios · Guía rápida
 
 Instalar o actualizar en Windows
-Haz doble clic en GestorBeneficiarios-0.9.0-beta.3-Windows-setup.exe y sigue
-los pasos. Después, abre «Gestor de beneficiarios» desde el menú Inicio.
+Haz doble clic en el instalador que te corresponde y sigue los pasos.
+Después, abre «Gestor de beneficiarios» desde el menú Inicio.
 
 Trabajar con la aplicación
 1. En «Inicio», comprueba el mes y el trimestre de trabajo.
 2. En «Trimestral» → «Listado», busca una familia por nombre o pulsa
    «Añadir familia». Los cambios se guardan al salir de cada casilla.
+   En la vista «Tabla», arrastra el borde derecho de un encabezado para
+   ajustar el ancho de esa columna. El ajuste se guarda en este equipo.
+   Usa «Restablecer anchos» al pie del listado para recuperar el original.
    Si tienes un listado completo en Excel, usa «Cargar Excel» y revisa
    los avisos antes de confirmar.
 3. En «Mensual» → «Altas y bajas», registra los cambios del mes.
@@ -15,3 +18,11 @@ Trabajar con la aplicación
    Si vas a enviarlo por correo, pulsa «Preparar correo» y envíalo desde
    tu correo. Una vez enviado, pulsa «Resumen enviado» para pasar de mes.
 5. Para guardar el listado del trimestre, pulsa «Excel» en «Listado».
+   Si ves un aviso por nombres y apellidos iguales, abre «Ver coincidencias»
+   y pulsa «Comparar personas». Confirma «Son personas distintas» tras revisar.
+
+Edición Reparto
+En el listado trimestral, guarda el documento del titular y pulsa «Asignar»
+en «N.º de reparto» para introducir el número de la derivación. También
+puedes asignarlo en la ficha. Para buscar el número 104, escribe @104.
+Los números quedan reservados a su documento aunque se borre la familia.

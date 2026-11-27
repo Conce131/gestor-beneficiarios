@@ -8,6 +8,7 @@ import { importWorkbook } from '../src/excel-import.mjs';
 import { editarPersona } from '../src/edicion-listado.mjs';
 import { vigenciaAplicada } from '../src/vigencia.mjs';
 import { AVISO_RECUENTO_REPARTO, resumen } from '../src/reparto.mjs';
+import { incorporarImportacion } from '../src/actividad.mjs';
 import { sheetBytes } from './helpers/workbook.mjs';
 
 globalThis.DOMParser = DOMParser;
@@ -251,27 +252,35 @@ test('la plantilla 2.0 conserva menores, citas de miembros y el recuento tras im
   }
 });
 
-test('exporta e importa el tramo confirmado sin rellenar el nacimiento y usa los tres tramos en Resumen', async () => {
+test('el modelo calcula edades por nacimiento y conserva el tramo de la ficha al volver a importar', async () => {
   const plantilla = await readFile(new URL('../Modelo  listado v(2.0).xlsx', import.meta.url));
   const confirmacion = { mes: '2026-10', fecha: '2026-11-23', tramo: '0-2' };
-  const familia = { numero: 7, personas: [
+  const familia = { id: 'f7', numero: 7, personas: [
     { ...person, titular: true, nombre: 'Ana', nacimiento: '2008-10-01' },
-    { nacimiento: '', tramosEdad: [confirmacion] },
+    { documento: 'FICTICIO-MENOR', nacimiento: '', tramosEdad: [confirmacion] },
   ] };
   const bytes = buildWorkbook(plantilla, [familia], undefined, { trimestre: '2026-10' });
   const output = unzipSync(bytes);
   const listado = cells(sheetBytes(output, 'Listado'));
   assert.equal(listado.get('F3').textContent, '');
-  assert.equal(listado.get('S3').textContent, '0–2 años');
-  assert.equal(listado.get('T3').textContent, '2026-10|2026-11-23|0-2');
+  assert.equal(listado.get('S1')?.textContent ?? '', '');
+  assert.equal(listado.get('S3')?.textContent ?? '', '');
+  assert.equal(listado.get('T3')?.textContent ?? '', '');
   assert.equal(listado.get('C3').textContent, 'MENOR');
+  assert.equal(listado.get('P3').textContent, 'Sí');
   const resumen = cells(sheetBytes(output, 'Resumen'));
-  assert.match(formulaFila(resumen, 'E5'), /"<=17".*Listado!\$S\$2:\$S\$2999,D5/);
-  assert.match(formulaFila(resumen, 'E6'), /">=18".*Listado!\$S\$2:\$S\$2999,D6/);
-  assert.doesNotMatch(formulaFila(resumen, 'E6'), /<=100/);
+  for (const [ref, edad] of [['E4', '"<=2"'], ['E5', '"<=17"'], ['E6', '">=18"']]) {
+    const formula = formulaFila(resumen, ref);
+    assert.ok(formula.includes(edad));
+    assert.ok(formula.includes('$U$2:$U$2999,">0"'));
+    assert.doesNotMatch(formula, /Listado!|#REF!/);
+  }
+  assert.doesNotMatch(strFromU8(sheetBytes(output, 'Listado')), /#REF!/);
   const [importada] = importWorkbook(bytes, { hoy: new Date(2026, 10, 23) });
   assert.equal(importada.personas[1].nacimiento, '');
-  assert.deepEqual(importada.personas[1].tramosEdad, [confirmacion]);
+  assert.equal(importada.personas[1].menor, true);
+  const [actualizada] = incorporarImportacion([familia], [importada], '2026-10');
+  assert.deepEqual(actualizada.personas[1].tramosEdad, [confirmacion]);
 });
 
 test('importar Servicios Sociales vacío equivale a Sí y utiliza la vigencia manual', async () => {

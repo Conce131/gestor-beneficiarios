@@ -33,12 +33,21 @@
   #app[data-view="listado"] .history-hint>[data-action="activateWorkingQuarter"]{min-height:30px;padding:5px 9px;border:1px solid #365b7d;background:#fff;color:#24485e;font-size:12px;font-weight:600}
   #app[data-view="listado"] .list-bottom-bar #counter{font-size:13px;font-weight:700;color:#193f55}
   #app[data-view="listado"] .quarter-cleanup{min-height:30px;padding:5px 8px;border:1px solid #b6c4d1;background:#fff;color:#334155;font-size:12px}
-  .quarter-cleanup-dialog{width:640px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border:1px solid #a6bbc9;border-radius:8px;color:#193f55}
-  .quarter-cleanup-dialog::backdrop{background:#193f5570}
-  .quarter-cleanup-dialog h2{margin:0 0 12px;font-size:21px}
-  .quarter-cleanup-dialog p{font-size:14px;line-height:1.5}
+  :is(.quarter-cleanup-dialog,.duplicate-review-dialog){width:640px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border:1px solid #a6bbc9;border-radius:8px;color:#193f55}
+  :is(.quarter-cleanup-dialog,.duplicate-review-dialog)::backdrop{background:#193f5570}
+  :is(.quarter-cleanup-dialog,.duplicate-review-dialog) h2{margin:0 0 12px;font-size:21px}
+  :is(.quarter-cleanup-dialog,.duplicate-review-dialog) p{font-size:14px;line-height:1.5}
   .quarter-cleanup-families{max-height:32dvh;overflow:auto;padding:10px 10px 10px 30px;border:1px solid #dbe3e8;border-radius:6px;background:#f5f8fa;font-size:14px;line-height:1.6}
-  .quarter-cleanup-dialog .actions{justify-content:flex-end}
+  :is(.quarter-cleanup-dialog,.duplicate-review-dialog) .actions{justify-content:flex-end}
+  .duplicate-review-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;margin:16px 0}
+  .duplicate-review-person{padding:12px;border:1px solid #dbe3e8;border-radius:6px;background:#f5f8fa;overflow-wrap:anywhere}
+  .duplicate-review-person h3{margin:0 0 6px;font-size:13px}
+  .duplicate-review-person p{margin:0}
+  .duplicate-review-person dl{margin:10px 0 0;font-size:13px}
+  .duplicate-review-person dt{color:#52616c}
+  .duplicate-review-person dd{margin:0 0 6px;font-weight:600}
+  .duplicate-review-person dd:last-child{margin-bottom:0}
+  .duplicate-review-dialog button:disabled{opacity:.55;cursor:not-allowed}
 
   /* Contraste en la selección, sin aumentar la altura del menú. */
   #sectionNavigation .section-groups button{border:1px solid #b6c4d1;background:#fff;color:#334155}

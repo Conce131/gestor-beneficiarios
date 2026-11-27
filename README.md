@@ -8,8 +8,8 @@ El [modelo de listado 2.0](docs/LISTADO-2.0.md) documenta sus cálculos y difere
 con el Excel exportado; el [inventario](docs/LISTADO-2.0-INVENTARIO.md) recoge las
 fórmulas, formatos condicionales y validaciones exactos de la plantilla actual.
 
-La versión de pruebas actual es **0.9.0-beta.3**. El instalador para Windows de
-64 bits se entrega como `GestorBeneficiarios-0.9.0-beta.3-Windows-setup.exe`.
+La versión de pruebas actual es **0.9.0-beta.4**. El instalador para Windows de
+64 bits se entrega como `GestorBeneficiarios-0.9.0-beta.4-Windows-setup.exe`.
 Consulta las [instrucciones breves de instalación y uso](docs/INSTRUCCIONES-DE-USO.txt).
 
 ## Primera sesión con una entidad
@@ -151,7 +151,7 @@ La [guía de fórmulas y reglas del Excel y la app](GUIA-EXCEL-2.0.md) recoge la
 - La exportación utiliza `Modelo  listado v(2.0).xlsx` con las columnas de origen y vigencia
   aplicada; contiene Listado y Resumen, sin Reparto, y conserva la vigencia manual al importar de nuevo. Se siguen aceptando los Excel de la plantilla anterior.
 - En el Excel, Servicios Sociales con Sí o vacío usa la vigencia manual; No activa
-  el máximo de tres meses sin ampliar una vigencia más corta. Se conservan las citas de todos los miembros y el tramo confirmado cuando falta la fecha de nacimiento.
+  el máximo de tres meses sin ampliar una vigencia más corta. Se conservan las citas de todos los miembros y el desglose por edades se calcula con la fecha de nacimiento.
   El reparto mensual está en un [Excel independiente](GUIA-RESUMEN-MENSUAL.md).
   La pantalla Reparto usa las cifras del resumen mensual seleccionado.
 - Las bajas muestran **De baja** en amarillo en la app y no generan tareas de renovación.
@@ -789,6 +789,55 @@ mediante el Excel generado por la aplicación. El instalador NSIS de Windows de 
 está habilitado, con pantallas en español e instalación para la cuenta actual.
 Si WebView2 no está instalado, el instalador lo descarga: ese caso requiere Internet
 durante la instalación. La aplicación funciona sin conexión una vez instalada.
+
+### Edición Reparto
+
+Las dos ediciones se compilan desde la misma rama. La general se genera con el
+comando habitual. Usa esta configuración para generar el instalador que se entrega
+a la entidad. En Windows se puede omitir `--runner cargo-xwin --target x86_64-pc-windows-msvc`.
+
+```sh
+npm run tauri build -- --config src-tauri/tauri.reparto.conf.json --runner cargo-xwin --target x86_64-pc-windows-msvc -- --offline
+```
+
+Guarda el instalador con «Reparto» en el nombre antes de volver a compilar la
+edición general. Las dos ediciones actualizan la misma instalación en Windows y
+usan la misma carpeta de datos. Para probar la interfaz en el navegador, usa
+`npm run dev -- --mode reparto`.
+
+En **Trimestral → Listado**, guarda el documento del titular y pulsa **Asignar**
+en **N.º de reparto** para introducir el número de su derivación. También puedes
+asignarlo desde la ficha. Busca con `@104`, por ejemplo. El número se vincula al
+documento, se conserva entre trimestres y sigue reservado aunque se archive o
+se borre la familia. Si corriges el número, el anterior también queda reservado
+para ese documento. Para trasladar estas asignaciones a otro equipo, incluye el
+archivo local `numeros-reparto.json` en la copia de los datos de escritorio.
+
+#### Pendiente para la semana del 30 de noviembre de 2026
+
+- Añadir **Importar números de reparto** en la edición Reparto. Usar el Excel
+  trimestral original y el documento del titular para localizar la familia ya
+  cargada. Guardar el código en el expediente de esa familia. Antes de guardar,
+  mostrar cuántos códigos se añadirán y qué filas necesitan revisión por
+  duplicados, valores no válidos, documentos sin coincidencia única o conflictos
+  con asignaciones existentes. La operación solo actualiza el registro de reparto.
+- Confirmar con la entidad en qué hoja y columna está el código y qué rangos ya
+  están usados o reservados, incluidos los números que no figuren en el Excel.
+  Mostrar el primer número libre a partir del inicio acordado y pedir confirmación
+  antes de activar la asignación automática.
+- Asignar el siguiente número libre a cada familia nueva al guardar el documento
+  del titular, tras comprobar si corresponde a un expediente existente. Conservar
+  el código al reactivar una familia y saltar los rangos reservados y los números
+  ya asignados, incluidos los de familias archivadas.
+- Conservar el número al corregir el documento de la misma persona en el mismo
+  expediente. Actualizar el documento que se usa para las coincidencias y dejar
+  constancia de la corrección. Si el documento corregido figura en otro
+  expediente, pedir revisión antes de vincular o asignar números. Comprobar que
+  una importación posterior con el documento antiguo deja intacta la asignación.
+- Revisar cómo trasladar las asignaciones actuales, guardadas por documento, a
+  sus expedientes cuando haya una única coincidencia. Mostrar para revisión las
+  asignaciones sin coincidencia clara. Confirmar con la entidad si un cambio de
+  titular conserva el número del mismo expediente.
 
 El paquete de prueba `GestorBeneficiarios-instalador-Windows.zip` contiene el instalador,
 el Excel de 20 personas ficticias y las instrucciones. La instalación y ejecución

@@ -1,0 +1,19 @@
+{
+  "build": {
+    "beforeDevCommand": "npm run dev -- --mode reparto",
+    "beforeBuildCommand": "npm run build -- --mode reparto --outDir dist-reparto",
+    "frontendDist": "../dist-reparto"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Gestor de beneficiarios · Edición Reparto",
+        "width": 1180,
+        "height": 800,
+        "minWidth": 640,
+        "minHeight": 480
+      }
+    ]
+  }
+}

@@ -197,7 +197,9 @@ export function buildWorkbook(templateBytes, familias, reparto, opciones = {}) {
     .sort((a, b) => Number(a.situacion.deAlta === false) - Number(b.situacion.deAlta === false) || a.family.numero - b.family.numero);
   for (const { family, situacion } of ordenadas) {
     for (const [index, person] of family.personas.entries()) {
-      const menor = tieneTramos ? index > 0 && menorDeEdad(person, referenciaEdad) : Boolean(person.menor);
+      const menor = tieneOrigen || tieneTramos
+        ? index > 0 && menorDeEdad(person, referenciaEdad)
+        : Boolean(person.menor);
       write(`A${row}`, index === 0 ? family.numero : null);
       write(`B${row}`, beneficiary++);
       write(`C${row}`, menor && !String(person.nombre ?? "").trim() ? "MENOR" : excelName(person.nombre), true);

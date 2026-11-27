@@ -9,6 +9,7 @@ import { menorDeEdad } from './edad.mjs';
 import { esc, fmt } from './utils.js';
 import { icon } from './icons.js';
 import { entradasObservaciones, tiposObservacion, textoObservaciones } from './observaciones-familia.mjs';
+import { controlNumeroReparto } from './numero-reparto-view.js';
 
 const nombrePersona = p => [p?.nombre, p?.apellidos].filter(Boolean).join(' ') || (p?.menor && !p?.titular ? 'Menor sin nombre' : 'Persona sin nombre');
 
@@ -34,8 +35,8 @@ export function selectorVistaListado(vista) {
   return `<div class="list-view-switch" role="group" aria-label="Vista del listado"><button type="button" class="secondary" data-action="listView" data-mode="tabla" aria-pressed="${vista === 'tabla'}">${icon('list')} Tabla</button><button type="button" class="secondary" data-action="listView" data-mode="ficha" aria-pressed="${vista === 'ficha'}">${icon('grid')} Familias</button></div>`;
 }
 
-export function directorioPersonas(familias, mes, { hoy = new Date(), coincide = () => false, orden = { columna: 'numero', direccion: 1 } } = {}) {
-  const columnas = [['numero', 'Familia'], ['nombre', 'Titular'], ['miembros', 'Miembros'], ['edad', 'Edad'], ['vigencia', 'Vigencia'], ['estado', 'Estado'], ['alta', 'Situación']];
+export function directorioPersonas(familias, mes, { hoy = new Date(), coincide = () => false, orden = { columna: 'numero', direccion: 1 }, numeroDeReparto = null } = {}) {
+  const columnas = [['numero', 'Familia'], ...(numeroDeReparto ? [['numeroReparto', 'N.º de reparto']] : []), ['nombre', 'Titular'], ['miembros', 'Miembros'], ['edad', 'Edad'], ['vigencia', 'Vigencia'], ['estado', 'Estado'], ['alta', 'Situación']];
   const cabecera = columnas.map(([campo, etiqueta]) => {
     const activa = campo && orden.columna === campo;
     return `<th scope="col" ${campo ? `aria-sort="${activa ? orden.direccion === 1 ? 'ascending' : 'descending' : 'none'}"` : ''}>${campo ? `<button type="button" class="column-sort" data-action="sortColumn" data-column="${campo}" aria-pressed="${Boolean(activa)}">${etiqueta} <span aria-hidden="true">${activa ? orden.direccion === 1 ? '↑' : '↓' : '↕'}</span></button>` : etiqueta}</th>`;
@@ -49,7 +50,8 @@ export function directorioPersonas(familias, mes, { hoy = new Date(), coincide =
     const otros = coincidencias.filter(persona => !persona.titular);
     const [clase, texto] = estado(f, hoy, { referenciaEdad: finMes(mes) });
     const miembros = miembrosContabilizados(f);
-    return `<tr class="directory-person ${incluida ? 'attendance-marked' : ''} ${coincidencias.length ? 'directory-match' : ''}" data-directory-person="${esc(seleccionada.id)}" data-directory-family="${esc(f.id)}" data-family-status="${f.deAlta === false ? 'baja' : 'alta'}" data-included="${incluida}" data-action="openFamilyRecord" data-id="${esc(f.id)}" data-person-id="${esc(seleccionada.id)}"><td class="attendance-family-number">#${f.numero}</td><td class="directory-name active-family-holder"><strong>${esc(nombrePersona(p))}</strong><small>${esc(p.documento || 'Sin documento')}</small>${otros.length ? `<small class="directory-match-note">Coincide con: ${otros.map(persona => esc(nombrePersona(persona))).join(', ')}</small>` : ''}</td><td class="attendance-members" aria-label="${miembros} ${miembros === 1 ? 'miembro' : 'miembros'}">${miembros}</td><td>${edadListado(f, p, finMes(mes), true)}</td><td>${esc(fmt(vigenciaAplicada(titular)) || '—')}</td><td><span class="badge ${clase}" title="${esc(descripcionEstado(f, hoy))}">${texto}</span></td><td><span class="directory-situation" data-active="${!desconocida && f.deAlta !== false}" data-unknown="${desconocida}">${desconocida ? 'Sin historial' : f.deAlta === false ? `De baja${f.mesBaja ? ` · ${nombreMes(f.mesBaja)}` : ''}` : 'De alta'}</span></td><td><button type="button" class="secondary directory-open" data-action="openFamilyRecord" data-id="${esc(f.id)}" data-person-id="${esc(seleccionada.id)}" aria-label="Ver ficha de la familia ${f.numero}, ${esc(nombrePersona(p))}">Ver ficha ${icon('back')}</button></td></tr>`;
+    const reparto = numeroDeReparto ? `<td class="distribution-number">${numeroDeReparto(titular) ?? '—'}</td>` : '';
+    return `<tr class="directory-person ${incluida ? 'attendance-marked' : ''} ${coincidencias.length ? 'directory-match' : ''}" data-directory-person="${esc(seleccionada.id)}" data-directory-family="${esc(f.id)}" data-family-status="${f.deAlta === false ? 'baja' : 'alta'}" data-included="${incluida}" data-action="openFamilyRecord" data-id="${esc(f.id)}" data-person-id="${esc(seleccionada.id)}"><td class="attendance-family-number">#${f.numero}</td>${reparto}<td class="directory-name active-family-holder"><strong>${esc(nombrePersona(p))}</strong><small>${esc(p.documento || 'Sin documento')}</small>${otros.length ? `<small class="directory-match-note">Coincide con: ${otros.map(persona => esc(nombrePersona(persona))).join(', ')}</small>` : ''}</td><td class="attendance-members" aria-label="${miembros} ${miembros === 1 ? 'miembro' : 'miembros'}">${miembros}</td><td>${edadListado(f, p, finMes(mes), true)}</td><td>${esc(fmt(vigenciaAplicada(titular)) || '—')}</td><td><span class="badge ${clase}" title="${esc(descripcionEstado(f, hoy))}">${texto}</span></td><td><span class="directory-situation" data-active="${!desconocida && f.deAlta !== false}" data-unknown="${desconocida}">${desconocida ? 'Sin historial' : f.deAlta === false ? `De baja${f.mesBaja ? ` · ${nombreMes(f.mesBaja)}` : ''}` : 'De alta'}</span></td><td><button type="button" class="secondary directory-open" data-action="openFamilyRecord" data-id="${esc(f.id)}" data-person-id="${esc(seleccionada.id)}" aria-label="Ver ficha de la familia ${f.numero}, ${esc(nombrePersona(p))}">Ver ficha ${icon('back')}</button></td></tr>`;
   }).join('');
   return `<table class="person-directory attendance-table active-families-table"><thead><tr>${cabecera}<th scope="col">Acciones</th></tr></thead><tbody>${filas}</tbody></table>`;
 }
@@ -85,7 +87,7 @@ export function actualizarEstadoDerivacion(contenedor, f, hoy = new Date(), opci
   bloque.querySelector('[data-referral-description]').textContent = descripcion;
 }
 
-export function fichaFamilia(f, mes, { soloLectura = false, sinHistorial = false, personaSeleccionada = null, hoy = new Date(), logo = '', trimestre = '' } = {}) {
+export function fichaFamilia(f, mes, { soloLectura = false, sinHistorial = false, personaSeleccionada = null, hoy = new Date(), logo = '', trimestre = '', numeroDeReparto = null } = {}) {
   const titular = f.personas.find(p => p.titular) ?? f.personas[0];
   const referenciaEdad = finMes(mes);
   const pendientes = datosPendientesFamilia(f, hoy, { referenciaEdad });
@@ -105,6 +107,7 @@ export function fichaFamilia(f, mes, { soloLectura = false, sinHistorial = false
         <p class="record-meta">
           <span class="record-situation" data-active="${!sinHistorial && f.deAlta !== false}" data-unknown="${sinHistorial}">${sinHistorial ? 'Sin historial' : f.deAlta === false ? `De baja${f.mesBaja ? ` · ${nombreMes(f.mesBaja)}` : ''}` : 'De alta'}</span>
           <span data-record-members>${miembros} ${miembros === 1 ? 'miembro' : 'miembros'}</span>
+          ${numeroDeReparto ? `<span class="record-distribution-number">N.º de reparto <span data-distribution-number>${controlNumeroReparto(f, titular, numeroDeReparto(titular), soloLectura)}</span></span>` : ''}
         </p>
       </div>
       <div class="family-detail-actions">

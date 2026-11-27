@@ -103,8 +103,12 @@
   #beneficiaryTable .list-table-design .list-row-actions .secondary:hover{background:#e8f0f6;border-color:#b3c7d5;color:#173f57}
   #beneficiaryTable .list-table-design .list-row-actions .danger{background:transparent;border-color:transparent;color:#a34b45}
   #beneficiaryTable .list-table-design .list-row-actions .danger:hover{background:#fff0ee;border-color:#dfa9a2;color:#8e2921}
-  #beneficiaryTable .list-table-design .table-validity-layout{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  #beneficiaryTable .list-table-design .table-validity-data{white-space:nowrap}
+  #beneficiaryTable .list-table-design td.cell-validity{padding-inline:0}
+  #beneficiaryTable .list-table-design .table-validity-layout{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;padding-inline:6px;
+  }
+  #beneficiaryTable .list-table-design .table-validity-data{display:flex;align-items:center;gap:4px;white-space:nowrap}
+  #beneficiaryTable .list-table-design .table-validity-data .validity-days{margin-inline:0}
   #beneficiaryTable .list-table-design .cell-validity .cell-print,
   #beneficiaryTable .list-table-design .cell-validity input[data-list-field="vigencia"],
   #beneficiaryTable .list-table-design .cell-validity .validity-days{font-weight:700}
@@ -186,3 +190,65 @@
   }
 }
 @media print { .list-age-select { display: none; } }
+
+#beneficiaryTable :is(.list-table-design,.person-directory)>thead th,
+#beneficiaryTable :is(.list-table-design,.person-directory)>thead .column-sort {
+  text-align:center;
+}
+.validity-days .validity-short {display:none}
+.list-heading-short {display:none}
+
+@media screen {
+  #beneficiaryTable .list-table-design>thead th[data-list-col] {position:relative}
+  #beneficiaryTable .list-table-design>thead th:has(.column-heading) {padding-inline:8px}
+  .list-table-design th .column-heading {display:flex;justify-content:center}
+  .list-table-design .list-column-resize {
+    position:absolute;inset:0 -4px 0 auto;z-index:2;width:12px;min-width:0;min-height:0;
+    padding:0;border:0;border-radius:0;background:transparent;cursor:col-resize;touch-action:none
+  }
+  .list-column-resize::after {content:"";position:absolute;inset:5px 4px;width:1px;background:#a7bac7}
+  #beneficiaryTable .list-column-resize:hover, #beneficiaryTable .list-column-resize:focus-visible {background:#cfdfeb;outline-offset:-2px}
+  .list-table-design[data-resizing-columns] {cursor:col-resize;user-select:none}
+  #beneficiaryTable .list-table-design[data-custom-widths] {table-layout:fixed;width:var(--list-table-width);min-width:0}
+  .list-table-design[data-custom-widths] col {width:var(--list-column-width)}
+  #beneficiaryTable .list-table-design[data-custom-widths] td {overflow:hidden}
+  .list-table-design[data-custom-widths] .column-sort {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  #beneficiaryTable .list-table-design .column-sort :is(.list-heading-full,.list-heading-short) {font:inherit}
+  .list-heading-arrow {flex:none}
+  .list-table-design th[data-compact-heading] .list-heading-full {display:none}
+  .list-table-design th[data-compact-heading] .list-heading-short {display:inline;white-space:nowrap}
+  #beneficiaryTable .list-table-design.list-column-measure {
+    position:fixed;inset:0 auto auto 0;width:max-content;visibility:hidden;pointer-events:none;
+  }
+  #beneficiaryTable .list-table-design.list-column-measure td {width:auto}
+  /* El ancho fijo permite consultar la celda sin alterar su tamaño automático. */
+  #beneficiaryTable .list-table-design[data-custom-widths] .table-validity-layout {
+    container:vigencia / inline-size;gap:clamp(3px,calc(10% - 12px),10px);
+    padding-inline:clamp(3px,calc(5% - 5px),6px);
+  }
+  #beneficiaryTable .list-table-design[data-custom-widths] .table-validity-data {min-width:0;gap:clamp(2px,2cqi,4px)}
+  #beneficiaryTable .list-table-design[data-custom-widths] input[data-list-field="vigencia"] {
+    flex:none;width:clamp(76px,50cqi,94px);min-width:0;padding-inline:clamp(2px,2cqi,4px);
+  }
+  .list-table-design[data-custom-widths] .table-validity-data .validity-days {
+    min-width:0;padding-inline:clamp(2px,calc(6cqi - 7px),6px);white-space:normal;overflow-wrap:anywhere;
+  }
+  @container vigencia (max-width:185px) {
+    .validity-days .validity-unit {display:none}
+  }
+  @container vigencia (max-width:160px) {
+    .validity-days .validity-full {display:none}
+    .validity-days .validity-short {display:inline}
+  }
+}
+
+.distribution-number, .distribution-number-button {font-variant-numeric:tabular-nums;font-weight:700}
+.list-table-design .distribution-number-cell {text-align:center}
+.list-print-card .distribution-number-button {min-height:26px;padding:2px 8px;font-size:12px}
+.record-distribution-number {display:inline-flex;align-items:center;gap:5px}
+@media screen { .record-distribution-number .cell-print {display:none} }
+@media print {
+  .list-table-design colgroup, .list-column-resize, .distribution-number-button {display:none!important}
+  #beneficiaryTable :is(.list-table-design,.person-directory) .column-sort {margin-inline:auto}
+  #beneficiaryTable .list-table-design .column-sort .list-heading-full {display:inline;font:inherit}
+}

@@ -19,6 +19,17 @@ const otra = { ...familia, id: 'f2', numero: 25, deAlta: false, personas: [{ ...
 const documento = html => new DOMParser().parseFromString(`<html><body>${html}</body></html>`, 'text/html');
 const elementos = (doc, tag, atributo) => [...doc.getElementsByTagName(tag)].filter(el => el.hasAttribute(atributo));
 
+test('la edición de reparto ofrece el número del titular en su ficha y en el directorio', () => {
+  const f = { ...familia, personas: [{ ...familia.personas[0], documento: '00123456A' }, familia.personas[1]] };
+  const opciones = { hoy, numeroDeReparto: p => p.titular ? 104 : undefined };
+  assert.match(directorioPersonas([f], '2026-10', opciones), /<td class="distribution-number">104<\/td>/);
+  assert.doesNotMatch(directorioPersonas([f], '2026-10', { hoy }), /N\.º de reparto/);
+  assert.match(fichaFamilia(f, '2026-10', opciones), /data-action="editDistributionNumber"[^>]*>104<\/button>/);
+  const historica = fichaFamilia(f, '2026-10', { ...opciones, soloLectura: true });
+  assert.match(historica, /class="distribution-number"[^>]*>104<\/span>/);
+  assert.doesNotMatch(historica, /data-action="editDistributionNumber"/);
+});
+
 test('el selector ofrece dos vistas y marca la activa', () => {
   for (const modo of ['tabla', 'ficha']) {
     const botones = elementos(documento(selectorVistaListado(modo)), 'button', 'data-mode');

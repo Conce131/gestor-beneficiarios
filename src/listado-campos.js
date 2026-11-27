@@ -22,11 +22,13 @@ export function edadListado(f, p, referencia, soloLectura) {
 }
 
 export function diasVigencia(fecha, hoy = new Date(), deBaja = false) {
-  if (deBaja) return '<span class="validity-days inactive">No aplica · de baja</span>';
+  if (deBaja) return '<span class="validity-days inactive" title="No aplica · de baja" aria-label="No aplica · de baja"><span class="validity-full">No aplica · de baja</span><span class="validity-short">Baja</span></span>';
   const dias = diaFecha(fecha) - diaHoy(hoy);
   if (!Number.isFinite(dias)) return '<span class="validity-days" hidden></span>';
-  const texto = dias < 0 ? `Hace ${Math.abs(dias)} ${dias === -1 ? 'día' : 'días'}` : dias === 0 ? 'Vence hoy' : `${dias} ${dias === 1 ? 'día' : 'días'}`;
-  const titulo = dias < 0 ? `Caducada desde hace ${Math.abs(dias)} días` : dias === 0 ? 'La vigencia vence hoy' : `Quedan ${dias} días de vigencia`;
+  const unidad = Math.abs(dias) === 1 ? 'día' : 'días';
+  const sufijo = ` <span class="validity-unit">${unidad}</span>`;
+  const texto = dias < 0 ? `Hace ${Math.abs(dias)}${sufijo}` : dias === 0 ? 'Vence hoy' : `${dias}${sufijo}`;
+  const titulo = dias < 0 ? `Caducada desde hace ${Math.abs(dias)} ${unidad}` : dias === 0 ? 'La vigencia vence hoy' : `${dias === 1 ? 'Queda' : 'Quedan'} ${dias} ${unidad} de vigencia`;
   return `<span class="validity-days ${dias < 0 ? 'expired' : dias <= 60 ? 'warn' : 'ok'}" title="${titulo}" aria-label="${titulo}">${texto}</span>`;
 }
 

@@ -6,11 +6,17 @@ import "./fichas-familia.css";
 import "./listado-ux.css";
 import { prepararPasoResumen, guardarPasoResumen } from './flujo-mensual.mjs';
 import { herramientasListado } from './listado-herramientas.js';
+import { columnasAjustables, habilitarAnchosListado, tiradorAncho } from './anchos-listado.js';
+import { controlNumeroReparto } from './numero-reparto-view.js';
+import { documentoReparto, numeroRepartoValido } from './numeros-reparto.mjs';
+import { borrarNumerosReparto, cargarNumerosReparto, guardarNumeroReparto } from './numeros-reparto-storage.js';
 import { etiquetasListado as listLabels, listCell, celdaOrigen, diasVigencia, controlEdad, edadListado } from './listado-campos.js';
 import { directorioPersonas, fichaFamilia, actualizarEstadoDerivacion, botonFichaFamilia, observacionesFamilia } from './fichas-familia.js';
 import { entradasObservaciones, agregarObservacion, editarObservacion, quitarObservacion, textoObservaciones } from './observaciones-familia.mjs';
 import { loadImportReport, saveImportReport } from "./import-report.js";
 import { erroresFamilia, datosPendientesFamilia } from "./validacion.mjs";
+import { COINCIDENCIA_DOCUMENTO, COINCIDENCIA_NOMBRE, detectarDuplicados } from './duplicados.mjs';
+import { cargarRevisionesDuplicados, guardarRevisionesDuplicados } from './duplicados-storage.js';
 import { tareasListado, idsFamiliasPorRevisar, tieneCitaProxima } from "./tareas-listado.mjs";
 import { bajasTrimestreAnterior, prepararLimpiezaTrimestral } from "./limpieza-trimestral.mjs";
 import { numeroLibre } from "./numeracion.mjs";
@@ -75,6 +81,7 @@ let modoAltas = 'tabla';
 try { if (localStorage.getItem('gestor-beneficiarios-vista-altas') === 'cuadricula') modoAltas = 'cuadricula'; } catch { /* La preferencia es opcional. */ }
 function familiasEnListado() { return familias.filter(f => visibleEnTrimestre(f, mesListado) || (verArchivadas && (f.seguimiento?.inicio ?? mesListado) <= mesListado)).map(f => familiaEnMes(f, mesListado) ?? f); }
 function resumenDelTrimestre() { return resumenTrimestral(familias, mesListado); }
+function listadoTrimestralParaExportar() { return familiasParaExportar(familiasRecuentoTrimestral(familias, mesListado)); }
 function historialListado() { return !mismoTrimestre(mesListado, mesTrabajo); }
 function mesEdicion() { return ['mensual', 'atenciones', 'reparto'].includes(vista) ? mensual.mes : mesTrabajo; }
 function guardarSeleccionPeriodos(cambios = {}) { return guardarPeriodos({ mesTrabajo, mesListado, mesMensual: mensual.mes, ...cambios }); }
@@ -98,16 +105,27 @@ let ultimaTrimestral = 'listado';
 let ultimaMensual = 'atenciones';
 const camposMensualesInvalidos = '[data-month-count][aria-invalid="true"], [data-food-amount][aria-invalid="true"], [data-food-name][aria-invalid="true"], [data-month-entity][aria-invalid="true"]';
 let ultimoInforme = null, avisoExcel = "", edicionListado = true;
+const edicionReparto = import.meta.env.MODE === 'reparto';
+let numerosReparto;
+const numeroDeReparto = persona => numerosReparto?.porDocumento.get(documentoReparto(persona?.documento));
+const columnasListado = [
+  ['numero', 'Familia', 'F.'], ['miembros', 'Miembros', 'M.'], ['acciones', 'Acciones'],
+  ['nombre', 'Nombre', 'N.'], ['apellidos', 'Apellidos', 'A.'], ['documento', 'Documento', 'D.'],
+  ...(edicionReparto ? [['numeroReparto', 'N.º de reparto', 'N.R.']] : []),
+  ['nacimiento', 'Nacimiento', 'N.'], ['edad', 'Edad', 'E.'], ['derivacion', 'Derivación', 'D.'],
+  ['serviciosSociales', 'Servicios sociales', 'S.S.'], ['vigencia', 'Vigencia', 'V.'],
+  ['proximaCita', 'Próxima cita', 'P.C.'], ['estado', 'Estado', 'E.'],
+];
 const ordenListado = { familias: { columna: "numero", direccion: 1 }, personas: { columna: "numero", direccion: 1 } };
 const comparadorListado = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
 function encabezadosListado(columnas) {
   const orden = ordenListado[modoListado];
   const flecha = columna => orden.columna === columna ? (orden.direccion === 1 ? '↑' : '↓') : '↕';
-  return '<tr>' + columnas.map(([columna, texto]) => {
-    if (columna === 'acciones') return '<th class="list-actions-column" scope="col"><span class="visually-hidden">Acciones</span></th>';
+  return '<tr>' + columnas.map(([columna, texto, abreviatura]) => {
+    if (columna === 'acciones') return '<th class="list-actions-column" scope="col" data-list-col="acciones"><span class="visually-hidden">Acciones</span></th>';
     const activa = orden.columna === columna;
     const clase = columna === 'serviciosSociales' ? 'services-column' : columna === 'numero' ? 'family-number-column' : columna === 'miembros' ? 'family-members-column' : columna === 'alta' ? 'family-active-column' : '';
-    return `<th class="${clase}" aria-sort="${activa ? (orden.direccion === 1 ? 'ascending' : 'descending') : 'none'}"><div class="column-heading"><button type="button" class="column-sort" data-action="sortColumn" data-column="${columna}" aria-pressed="${activa}" title="${activa ? `Orden actual por ${texto}: ${orden.direccion === 1 ? 'ascendente' : 'descendente'}. Pulsa para invertirlo.` : `Ordenar por ${texto}`}">${texto} <span aria-hidden="true">${flecha(columna)}</span></button></div></th>`;
+    return `<th class="${clase}" scope="col" data-list-col="${columna}" aria-sort="${activa ? (orden.direccion === 1 ? 'ascending' : 'descending') : 'none'}"><div class="column-heading"><button type="button" class="column-sort" data-action="sortColumn" data-column="${columna}" aria-label="${texto}" aria-pressed="${activa}" title="${activa ? `Orden actual por ${texto}: ${orden.direccion === 1 ? 'ascendente' : 'descendente'}. Pulsa para invertirlo.` : `Ordenar por ${texto}`}"><span class="list-heading-full" aria-hidden="true">${texto}</span><span class="list-heading-short" aria-hidden="true">${abreviatura}</span><span class="list-heading-arrow" aria-hidden="true">${flecha(columna)}</span></button></div>${tiradorAncho(columna, texto)}</th>`;
   }).join('') + '</tr>';
 }
 function ordenarListado(list, valor) {
@@ -123,6 +141,8 @@ let familias = [], vista = "inicio", editando = null;
 const dateDrafts = new Map();
 let posicionListado = null;
 let familiasCoincidencia = null;
+let coincidenciasRevisadas = null, gruposVisiblesDuplicados = [];
+const avisoDuplicadosExcel = 'Revisa los posibles duplicados antes de generar el Excel trimestral.';
 let zoomListado = 100;
 function aplicarZoomListado(valor) {
   zoomListado = Math.min(150, Math.max(70, Number(valor) || 100));
@@ -546,9 +566,6 @@ function renderPendingActions() {
   actualizarSeleccionPendientes();
   list.innerHTML = grupos || '<p>No hay acciones pendientes.</p>';
 }
-function normalizeDuplicateKey(value) {
-  return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es").replace(/[^\p{L}\p{N}]/gu, "");
-}
 function findDuplicateGroups(fuente = familiasEnListado()) {
   const borradores = new Map();
   for (const input of listDrafts.values()) {
@@ -557,49 +574,20 @@ function findDuplicateGroups(fuente = familiasEnListado()) {
     datos[input.dataset.listField] = input.value.trim();
     borradores.set(input.dataset.personId, datos);
   }
-  const people = fuente.flatMap(family => family.personas.map((guardada, index) => {
-    const person = { ...guardada, ...borradores.get(guardada.id) };
-    return {
-    family,
-    person,
-    key: `${family.id}:${index}`,
-    name: `${person.nombre} ${person.apellidos}`.trim(),
-    };
-  }));
-  const groups = new Map();
-  for (const [label, valueOf] of [
-    ["Nombre y apellidos", item => {
-      if (!String(item.person.nombre ?? "").trim() || !String(item.person.apellidos ?? "").trim()) return "";
-      return normalizeDuplicateKey(`${item.person.nombre} ${item.person.apellidos}`);
-    }],
-    ["Documento", item => normalizeDuplicateKey(item.person.documento)],
-  ]) {
-    const byValue = new Map();
-    for (const item of people) {
-      const value = valueOf(item);
-      if (!value) continue;
-      if (!byValue.has(value)) byValue.set(value, []);
-      byValue.get(value).push(item);
-    }
-    for (const matches of byValue.values()) {
-      if (matches.length < 2) continue;
-      const groupKey = matches.map(item => item.key).sort().join("|");
-      const group = groups.get(groupKey) ?? { people: matches, reasons: [] };
-      group.reasons.push(label);
-      groups.set(groupKey, group);
-    }
-  }
-  return [...groups.values()].sort((a, b) => a.people[0].family.numero - b.people[0].family.numero);
+  const listado = borradores.size ? fuente.map(family => ({ ...family, personas: family.personas.map(person =>
+    borradores.has(person.id) ? { ...person, ...borradores.get(person.id) } : person) })) : fuente;
+  return detectarDuplicados(listado, coincidenciasRevisadas ?? undefined);
 }
 function renderDuplicateAlert() {
   const alertBox = document.getElementById("duplicateAlert");
   if (!alertBox) return;
   if (!['listado', 'formulario'].includes(vista)) {
     alertBox.hidden = true;
+    gruposVisiblesDuplicados = [];
     return;
   }
   const desplegadas = alertBox.querySelector('details')?.open ?? false;
-  const groups = findDuplicateGroups();
+  const groups = gruposVisiblesDuplicados = findDuplicateGroups();
   actualizarMarcasDuplicadas(groups);
   alertBox.hidden = groups.length === 0;
   if (!groups.length) {
@@ -610,27 +598,104 @@ function renderDuplicateAlert() {
   alertBox.innerHTML = `<div class="duplicate-alert-heading"><span class="duplicate-alert-icon" aria-hidden="true">!</span><div><strong>Posibles duplicados</strong><p>${groups.length} coincidencia${groups.length === 1 ? "" : "s"} en ${count} registros. Revisa los datos de las personas implicadas.</p></div></div><details ${desplegadas ? 'open' : ''}><summary><span class="duplicate-show-label">Ver coincidencias</span><span class="duplicate-hide-label">Ocultar coincidencias</span><span class="duplicate-count">${groups.length}</span></summary><ul>${groups.map((group, index) => {
     const participantes = group.people.map(item => `<span class="duplicate-person"><span class="duplicate-family-badge">Familia ${esc(item.family.numero)}</span><span>${esc(item.name || "Persona sin nombre")}</span></span>`).join("");
     const numeros = [...new Set(group.people.map(item => item.family.numero))].join(" y ");
-    return `<li><div class="duplicate-match"><strong class="duplicate-reason">Coincidencia en ${group.reasons.map(reason => reason.toLowerCase()).join(" y ")}</strong><div class="duplicate-people">${participantes}</div></div><button type="button" class="duplicate-family-link" data-duplicate-group="${index}" aria-label="Filtrar familias ${esc(numeros)} de la coincidencia ${index + 1}">Revisar familias <span aria-hidden="true">→</span></button></li>`;
+    const comparar = group.motivo === COINCIDENCIA_NOMBRE
+      ? `<button type="button" class="secondary duplicate-review-link" data-duplicate-review="${index}">Comparar personas</button>` : '';
+    return `<li><div class="duplicate-match"><strong class="duplicate-reason">Coincidencia en ${group.motivo.toLowerCase()}</strong><div class="duplicate-people">${participantes}</div></div><div class="duplicate-actions">${comparar}<button type="button" class="duplicate-family-link" data-duplicate-group="${index}" aria-label="Filtrar familias ${esc(numeros)} de la coincidencia ${index + 1}">Revisar familias <span aria-hidden="true">→</span></button></div></li>`;
   }).join("")}</ul></details>`;
 }
 function actualizarMarcasDuplicadas(groups = findDuplicateGroups()) {
   const marcas = new Map();
   for (const group of groups) {
-    const campos = group.reasons.flatMap(reason => reason === 'Documento' ? ['documento'] : ['nombre', 'apellidos']);
+    const campos = group.motivo === COINCIDENCIA_DOCUMENTO ? ['documento'] : ['nombre', 'apellidos'];
     for (const item of group.people) {
       for (const campo of campos) {
-        const otras = group.people.filter(other => other.person.id !== item.person.id).map(other => `familia ${other.family.numero}`).join(', ');
-        marcas.set(`${item.person.id}:${campo}`, `Posible duplicado de ${group.reasons.join(' y ')}. Coincide con ${otras}. Revisa los datos antes de eliminar una persona.`);
+        const clave = `${item.person.id}:${campo}`;
+        if (!marcas.has(clave)) marcas.set(clave, { motivo: group.motivo, familias: new Set() });
+        for (const otra of group.people) {
+          if (otra !== item) marcas.get(clave).familias.add(`familia ${otra.family.numero}`);
+        }
       }
     }
   }
   app.querySelectorAll('[data-list-field]').forEach(input => {
     const cell = input.closest('td');
-    const mensaje = marcas.get(`${input.dataset.personId}:${input.dataset.listField}`);
-    cell.classList.toggle('cell-duplicate', Boolean(mensaje));
-    input.dataset.duplicateWarning = mensaje || '';
+    const marca = marcas.get(`${input.dataset.personId}:${input.dataset.listField}`);
+    cell.classList.toggle('cell-duplicate', Boolean(marca));
+    input.dataset.duplicateWarning = marca
+      ? `Posible duplicado de ${marca.motivo.toLowerCase()}. Coincide con ${[...marca.familias].join(', ')}. Revisa los datos antes de eliminar una persona.` : '';
     actualizarAvisoCampo(input);
   });
+}
+
+function compararCoincidencia(group, mes, focoAnterior) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'duplicate-review-dialog';
+  dialog.setAttribute('aria-labelledby', 'duplicateReviewTitle');
+  dialog.setAttribute('aria-describedby', 'duplicateReviewInstructions');
+  const fichas = group.people.map(({ family, person, name }) => `
+    <section class="duplicate-review-person"><h3>Familia #${esc(family.numero)} · ${person.titular ? 'Titular' : `Miembro ${family.personas.indexOf(person) + 1}`}</h3>
+      <p><strong>${esc(name)}</strong></p>
+      <dl><dt>Documento</dt><dd>${esc(person.documento || 'Sin indicar')}</dd>
+      <dt>Fecha de nacimiento</dt><dd>${esc(displayDate(person.nacimiento) || 'Sin indicar')}</dd></dl>
+    </section>`).join('');
+  const instruccion = group.revision ? 'Compara los datos antes de confirmar.'
+    : 'Para confirmar, comprueba que los documentos son distintos. Si falta alguno, comprueba que las fechas de nacimiento son distintas.';
+  dialog.innerHTML = `<h2 id="duplicateReviewTitle">Comparar personas</h2><p id="duplicateReviewInstructions">${instruccion}</p>
+    <div class="duplicate-review-people">${fichas}</div>
+    <p role="status" hidden></p>
+    <div class="actions"><button type="button" class="secondary" data-duplicate-cancel autofocus>Cancelar</button>
+      <button type="button" class="primary" data-duplicate-confirm ${group.revision ? '' : 'disabled'}>Son personas distintas</button></div>`;
+  const cancelar = dialog.querySelector('[data-duplicate-cancel]');
+  const confirmar = dialog.querySelector('[data-duplicate-confirm]');
+  const status = dialog.querySelector('[role="status"]');
+  let guardando = false;
+  cancelar.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', event => { if (guardando) event.preventDefault(); });
+  confirmar.addEventListener('click', async () => {
+    if (guardando || guardandoAlta || !group.revision) return;
+    const vigente = mesListado === mes && findDuplicateGroups().some(item =>
+      item.key === group.key && item.motivo === COINCIDENCIA_NOMBRE && item.revision === group.revision);
+    if (!vigente) {
+      status.hidden = false;
+      status.textContent = 'Los datos han cambiado. Vuelve a abrir la comparación.';
+      confirmar.disabled = true;
+      return;
+    }
+    guardando = true;
+    cancelar.disabled = confirmar.disabled = true;
+    status.hidden = false;
+    status.textContent = 'Guardando la revisión…';
+    try {
+      const anteriores = coincidenciasRevisadas ?? await cargarRevisionesDuplicados();
+      const revisiones = new Set(anteriores).add(group.revision);
+      await guardarRevisionesDuplicados(revisiones);
+      coincidenciasRevisadas = revisiones;
+    } catch (error) {
+      console.error(error);
+      status.textContent = 'No se pudo guardar la revisión. Vuelve a intentarlo.';
+      cancelar.disabled = confirmar.disabled = guardando = false;
+      return;
+    }
+    guardando = false;
+    dialog.close();
+    if (vista === 'listado' && !fichaAbierta && ['pending', 'duplicates'].includes(filtroEstado)) filterTable();
+    renderPendingActions();
+    renderDuplicateAlert();
+    if (avisoExcel === avisoDuplicadosExcel && !findDuplicateGroups(listadoTrimestralParaExportar()).length) {
+      avisoExcel = '';
+      renderExcelNotice();
+    }
+    listNotice('Revisión guardada. Las dos personas siguen en el listado.');
+  });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    const alerta = document.getElementById('duplicateAlert');
+    const foco = focoAnterior.isConnected ? focoAnterior : !alerta.hidden
+      ? alerta.querySelector('summary') : app.querySelector('[data-action="exportExcel"], [data-action="backToDirectory"]');
+    foco?.focus({ preventScroll: true });
+  }, { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 function updatePageNav() {
@@ -1044,6 +1109,14 @@ async function guardarCelda(input) {
       });
     }
     if (campo === 'nacimiento') actualizarEdadListado(input, copia.personas.find(p => p.id === input.dataset.personId));
+    if (edicionReparto && campo === 'documento') {
+      const titular = copia.personas.find(p => p.titular);
+      if (titular?.id === input.dataset.personId) {
+        const contenedor = app.querySelector(fichaAbierta ? '[data-distribution-number]'
+          : `[data-row-person="${CSS.escape(titular.id)}"] [data-distribution-number]`);
+        if (contenedor) contenedor.innerHTML = controlNumeroReparto(copia, titular, numeroDeReparto(titular));
+      }
+    }
     const referenciaEdad = finMes(mesListado);
     const pendientesDatos = datosPendientesFamilia(copia, new Date(), { referenciaEdad });
     app.querySelectorAll('[data-row-family]').forEach(row => {
@@ -1276,7 +1349,7 @@ function renderFicha() {
     return;
   }
   const version = familiaEnMes(original, mesListado);
-  app.innerHTML = fichaFamilia(version ?? original, mesListado, { soloLectura: historialListado() || !version, sinHistorial: !version, personaSeleccionada: personaFichaId, logo: companyLogo, trimestre: etiquetaTrimestre() });
+  app.innerHTML = fichaFamilia(version ?? original, mesListado, { soloLectura: historialListado() || !version, sinHistorial: !version, personaSeleccionada: personaFichaId, logo: companyLogo, trimestre: etiquetaTrimestre(), numeroDeReparto: edicionReparto ? numeroDeReparto : null });
   const guardado = document.getElementById('saveState');
   const indicadorFicha = app.querySelector('[data-record-save-state]');
   if (guardado && indicadorFicha) { indicadorFicha.textContent = guardado.textContent; indicadorFicha.title = guardado.title; indicadorFicha.dataset.status = guardado.dataset.status; }
@@ -1291,10 +1364,10 @@ function renderListado() {
   app.dataset.listScreen = fichaAbierta ? 'ficha' : 'listado';
   if (fichaAbierta) { renderFicha(); return; }
   const bajasAnteriores = historialListado() ? [] : bajasTrimestreAnterior(familias, mesListado);
-  app.innerHTML = `<section class="card list-print-card" aria-label="Listado de beneficiarios">${herramientasListado({ trimestre: etiquetaTrimestre(), mes: mesListado, numero: numeroLibre(familias), consulta: busqueda || (numeroFamilia ? `#${numeroFamilia.replace(/^#/, '')}` : ''), vista: presentacionListado, ocultarBajas, verArchivadas, soloLectura: historialListado(), bajasAnteriores: bajasAnteriores.length, avisoArchivadas: avisoCambioTrimestre() })}
+  app.innerHTML = `<section class="card list-print-card" aria-label="Listado de beneficiarios">${herramientasListado({ trimestre: etiquetaTrimestre(), mes: mesListado, numero: numeroLibre(familias), consulta: busqueda || (numeroFamilia ? `#${numeroFamilia.replace(/^#/, '')}` : ''), vista: presentacionListado, ocultarBajas, verArchivadas, soloLectura: historialListado(), bajasAnteriores: bajasAnteriores.length, avisoArchivadas: avisoCambioTrimestre(), edicionReparto })}
   <div class="list-print-heading"><img src="${companyLogo}" alt="Banco de Alimentos de Tenerife"><h2 id="listPrintTitle">Listado de beneficiarios · ${etiquetaTrimestre()}</h2><p id="listPrintFilters"></p></div>
-  <div class="table-wrap" id="beneficiaryTable" tabindex="0" aria-label="Tabla de beneficiarios"><table class="list-table-design"><thead id="listHead"><tr><th class="list-actions-column">Acciones</th><th>N.º</th><th>Nombre</th><th>Apellidos</th><th>Documento</th><th>Nacimiento</th><th>Edad</th><th>Derivación</th><th>Vigencia</th><th>Próxima cita</th><th>Estado</th></tr></thead><tbody id="rows"></tbody></table></div>
-  <div class="list-bottom-bar"><p id="counter" class="list-counter" role="status"></p><div class="list-edit-history" role="group" aria-label="Historial de edición"><button type="button" class="secondary" data-action="undoListEdit" title="Deshacer último cambio (Ctrl+Z)" disabled>↶ Deshacer</button><button type="button" class="secondary" data-action="redoListEdit" title="Rehacer último cambio (Ctrl+Mayús+Z o Ctrl+Y)" disabled>↷ Rehacer</button></div><div class="list-table-navigation"><button class="secondary table-nav-button" data-action="tableStart" title="Ir al inicio de la tabla">↑ Inicio</button><button class="secondary table-nav-button" data-action="tableEnd" title="Ir al final de la tabla">↓ Final</button></div><div class="list-zoom-controls" role="group" aria-label="Zoom del listado"><button type="button" class="secondary" data-action="resetListZoom" title="Restablecer tamaño al 100 %" aria-label="Restablecer zoom al 100 %"><output id="listZoomValue">${zoomListado}%</output></button><button type="button" class="secondary" data-action="changeListZoom" data-zoom-step="-10" aria-label="Reducir zoom">−</button><input type="range" min="70" max="150" step="10" value="${zoomListado}" data-list-zoom aria-label="Zoom del listado" aria-describedby="listZoomValue"><button type="button" class="secondary" data-action="changeListZoom" data-zoom-step="10" aria-label="Aumentar zoom">+</button></div></div></section>`;
+  <div class="table-wrap" id="beneficiaryTable" tabindex="0" aria-label="Tabla de beneficiarios"><table class="list-table-design">${columnasAjustables(columnasListado)}<thead id="listHead"></thead><tbody id="rows"></tbody></table></div>
+  <div class="list-bottom-bar"><p id="counter" class="list-counter" role="status"></p><div class="list-edit-history" role="group" aria-label="Historial de edición"><button type="button" class="secondary" data-action="undoListEdit" title="Deshacer último cambio (Ctrl+Z)" disabled>↶ Deshacer</button><button type="button" class="secondary" data-action="redoListEdit" title="Rehacer último cambio (Ctrl+Mayús+Z o Ctrl+Y)" disabled>↷ Rehacer</button></div><div class="list-table-navigation"><button class="secondary table-nav-button" data-action="tableStart" title="Ir al inicio de la tabla">↑ Inicio</button><button class="secondary table-nav-button" data-action="tableEnd" title="Ir al final de la tabla">↓ Final</button></div><div class="list-zoom-controls" role="group" aria-label="Tamaño de la tabla">${presentacionListado === 'tabla' ? '<button type="button" class="secondary" data-reset-column-widths disabled title="Restaurar anchos originales de las columnas">Restablecer anchos</button>' : ''}<button type="button" class="secondary" data-action="resetListZoom" title="Restablecer tamaño al 100 %" aria-label="Restablecer zoom al 100 %"><output id="listZoomValue">${zoomListado}%</output></button><button type="button" class="secondary" data-action="changeListZoom" data-zoom-step="-10" aria-label="Reducir zoom">−</button><input type="range" min="70" max="150" step="10" value="${zoomListado}" data-list-zoom aria-label="Zoom del listado" aria-describedby="listZoomValue"><button type="button" class="secondary" data-action="changeListZoom" data-zoom-step="10" aria-label="Aumentar zoom">+</button></div></div></section>`;
   aplicarZoomListado(zoomListado);
   app.querySelector('.list-intro').textContent = presentacionListado === 'ficha'
     ? 'Cada fila muestra al titular de una familia. Puedes buscar por cualquier miembro y abrir su ficha.'
@@ -1344,7 +1417,9 @@ function filterTable() {
   actualizarFiltrosRapidos();
   busqueda = (document.getElementById("search")?.value || "").trim();
   const consulta = analizarBusquedaListado(busqueda);
-  const q = consulta.texto.toLowerCase();
+  const buscarPorReparto = edicionReparto && /^@\d+$/.test(busqueda);
+  const repartoBuscado = buscarPorReparto ? numeroRepartoValido(busqueda.slice(1)) : null;
+  const q = buscarPorReparto ? '' : consulta.texto.toLowerCase();
   numeroFamilia = consulta.numero;
   const hayFiltros = Boolean(ocultarBajas || verArchivadas || familiasCoincidencia || numeroFamilia || busqueda || filtroEstado);
   app.querySelector('.family-search')?.classList.toggle('filter-active', Boolean(numeroFamilia));
@@ -1355,10 +1430,15 @@ function filterTable() {
     const listado = familiasEnListado();
     const idsRevision = ['pending', 'duplicates'].includes(filtroEstado) ? familiasPorRevisarListado(filtroEstado, listado) : null;
     const all = listado.flatMap(f => f.personas.map(p => ({ f, p })));
-    const grupos = ordenarListado(listado.filter(f => (!ocultarBajas || f.deAlta !== false) && (!familiasCoincidencia || familiasCoincidencia.has(f.id)) && coincideEstado(f, idsRevision) && coincideNumeroFamilia(f.numero, numeroFamilia) && (!q || f.personas.some(p => coincideBusquedaPersona(p, q)))), (f, col) => {
+    const visibles = listado.filter(f => (!ocultarBajas || f.deAlta !== false)
+      && (!familiasCoincidencia || familiasCoincidencia.has(f.id)) && coincideEstado(f, idsRevision)
+      && coincideNumeroFamilia(f.numero, numeroFamilia) && (!q || f.personas.some(p => coincideBusquedaPersona(p, q)))
+      && (!buscarPorReparto || numeroDeReparto(f.personas.find(p => p.titular)) === repartoBuscado));
+    const grupos = ordenarListado(visibles, (f, col) => {
       const titular = f.personas.find(p => p.titular) ?? f.personas[0];
       if (col === 'numero') return f.numero;
       if (col === 'miembros') return miembrosContabilizados(f);
+      if (col === 'numeroReparto') return numeroDeReparto(titular);
       if (col === 'alta') return f.deAlta !== false ? 1 : 0;
       if (col === 'edad') return edadCumplida(titular?.nacimiento, finMes(mesListado)) ?? '';
     if (col === 'vigencia') return vigenciaAplicada(titular);
@@ -1370,14 +1450,14 @@ function filterTable() {
       const contenedor = document.getElementById('beneficiaryTable');
       contenedor.classList.add('person-directory-wrap');
       contenedor.setAttribute('aria-label', 'Listado de familias por titular de la derivación. Abre una familia para consultar sus miembros.');
-      contenedor.innerHTML = grupos.length ? directorioPersonas(grupos, mesListado, { coincide: p => Boolean(q && coincideBusquedaPersona(p, q)), orden: ordenListado[modoListado] })
+      contenedor.innerHTML = grupos.length ? directorioPersonas(grupos, mesListado, { coincide: p => Boolean(q && coincideBusquedaPersona(p, q)), orden: ordenListado[modoListado], numeroDeReparto: edicionReparto ? numeroDeReparto : null })
         : listadoVacio(hayFiltros);
       document.getElementById('counter').textContent = `Mostrando ${grupos.length} de ${listado.length} familias visibles · ${grupos.reduce((n, f) => n + f.personas.length, 0)} personas en los resultados`;
       actualizarMarcasDuplicadas();
       return;
     }
     const list = grupos.flatMap((f, grupo) => [...f.personas].sort((a, b) => Number(Boolean(b.titular)) - Number(Boolean(a.titular))).map(p => ({ f, p, grupo })));
-    document.getElementById('listHead').innerHTML = encabezadosListado([['numero', 'Familia'], ['miembros', 'Miembros'], ['acciones', 'Acciones'], ['nombre', 'Nombre'], ['apellidos', 'Apellidos'], ['documento', 'Documento'], ['nacimiento', 'Nacimiento'], ['edad', 'Edad'], ['derivacion', 'Derivación'], ['serviciosSociales', 'Servicios sociales'], ['vigencia', 'Vigencia'], ['proximaCita', 'Próxima cita'], ['estado', 'Estado']]);
+    document.getElementById('listHead').innerHTML = encabezadosListado(columnasListado);
     const referenciaEdad = finMes(mesListado);
     document.getElementById('rows').innerHTML = list.map(({ f, p, grupo }, index) => {
       const primero = index === 0 || list[index - 1].f.id !== f.id;
@@ -1394,15 +1474,19 @@ function filterTable() {
           ? `<div class="table-validity-actions" data-family-status="${situacion}">${cambiarSituacion}</div>` : '',
       });
       const [cl, tx] = p.titular ? estadoListado(f) : ['', ''];
-      const match = q && coincideBusquedaPersona(p, q);
+      const match = buscarPorReparto ? p.titular : q && coincideBusquedaPersona(p, q);
+      const numeroCelda = !edicionReparto ? '' : p.titular
+        ? `<td class="distribution-number-cell" data-distribution-number>${controlNumeroReparto(f, p, numeroDeReparto(p), historialListado())}</td>`
+        : '<td aria-hidden="true"></td>';
       const acciones = primero
         ? `<button type="button" class="secondary family-more-actions" data-action="openFamilyActions" data-id="${esc(f.id)}" title="Más acciones de la familia ${f.numero}" aria-label="Más acciones de la familia ${f.numero}">${icon('more')}</button>`
         : '';
       const eliminar = !p.titular
         ? `<button type="button" class="danger" data-action="deleteMember" data-id="${esc(f.id)}" data-person-id="${esc(p.id)}" aria-label="Borrar miembro de la familia ${f.numero}" title="Borrar esta persona">${icon('trash')}</button>`
         : '';
-      return `<tr data-row-family="${esc(f.id)}" data-row-person="${esc(p.id)}" class="family-group ${grupo % 2 ? 'group-tinted' : ''} ${primero ? 'family-start' : ''} ${ultimo ? 'family-end' : ''} ${p.titular ? 'titular-row' : ''} ${match ? 'search-match' : ''}">${primero ? `<td class="family-group-number ${f.personas.length === 1 ? 'family-single' : ''}" rowspan="${f.personas.length}"><div class="family-cell-layout"><div class="family-cell-info"><span class="family-number">#${f.numero}</span>${botonFichaFamilia(f, p)}</div></div></td><td class="family-group-members" rowspan="${f.personas.length}"><span data-family-member-count="${esc(f.id)}" aria-label="${miembrosContabilizados(f)} miembros en la familia ${f.numero}">${miembrosContabilizados(f)}</span></td>` : ''}<td class="list-actions-column"><div class="list-row-actions" role="group" aria-label="Acciones de ${p.titular ? 'la persona titular' : 'este miembro'} de la familia ${f.numero}">${acciones}${eliminar}</div></td>${celda('nombre')}${celda('apellidos')}${celda('documento')}${celda('nacimiento')}<td class="age-cell">${edadListado(f, p, referenciaEdad, historialListado())}</td>${celda('derivacion')}${celdaOrigen(f, p)}${celda('vigencia')}${celda('proximaCita')}<td data-person-status>${tx ? `<span class="badge ${cl}" title="${esc(p.titular || f.deAlta === false ? descripcionEstado(f) : 'Completa los datos resaltados de esta persona.')}">${tx}</span>` : ''}</td></tr>`;
-    }).join('') || `<tr><td colspan="13" class="empty">${listadoVacio(hayFiltros)}</td></tr>`;
+      return `<tr data-row-family="${esc(f.id)}" data-row-person="${esc(p.id)}" class="family-group ${grupo % 2 ? 'group-tinted' : ''} ${primero ? 'family-start' : ''} ${ultimo ? 'family-end' : ''} ${p.titular ? 'titular-row' : ''} ${match ? 'search-match' : ''}">${primero ? `<td class="family-group-number ${f.personas.length === 1 ? 'family-single' : ''}" rowspan="${f.personas.length}"><div class="family-cell-layout"><div class="family-cell-info"><span class="family-number">#${f.numero}</span>${botonFichaFamilia(f, p)}</div></div></td><td class="family-group-members" rowspan="${f.personas.length}"><span data-family-member-count="${esc(f.id)}" aria-label="${miembrosContabilizados(f)} miembros en la familia ${f.numero}">${miembrosContabilizados(f)}</span></td>` : ''}<td class="list-actions-column"><div class="list-row-actions" role="group" aria-label="Acciones de ${p.titular ? 'la persona titular' : 'este miembro'} de la familia ${f.numero}">${acciones}${eliminar}</div></td>${celda('nombre')}${celda('apellidos')}${celda('documento')}${numeroCelda}${celda('nacimiento')}<td class="age-cell">${edadListado(f, p, referenciaEdad, historialListado())}</td>${celda('derivacion')}${celdaOrigen(f, p)}${celda('vigencia')}${celda('proximaCita')}<td data-person-status>${tx ? `<span class="badge ${cl}" title="${esc(p.titular || f.deAlta === false ? descripcionEstado(f) : 'Completa los datos resaltados de esta persona.')}">${tx}</span>` : ''}</td></tr>`;
+    }).join('') || `<tr><td colspan="${columnasListado.length}" class="empty">${listadoVacio(hayFiltros)}</td></tr>`;
+    aplicarAnchosListado();
     if (historialListado()) app.querySelectorAll('[data-list-field], [data-list-origin], [data-list-tramo], [data-action="addFamilyPerson"], [data-action="deleteFamily"], [data-action="deleteMember"], [data-action="changeListedFamily"]').forEach(el => el.disabled = true);
     actualizarMarcasDuplicadas();
     document.getElementById('counter').textContent = `Mostrando ${grupos.length} de ${listado.length} familias visibles · ${list.length} de ${all.length} personas`;
@@ -1774,6 +1858,7 @@ function reportError(error) {
 }
 
 const app = document.getElementById("app");
+const aplicarAnchosListado = habilitarAnchosListado(app, () => zoomListado / 100);
 document.getElementById('retryMonthlySave').addEventListener('click', async event => {
   const boton = event.currentTarget;
   if (guardadosMensuales) return;
@@ -1915,7 +2000,7 @@ if (!isTauri()) {
 }
 
 const versionLabel = document.getElementById("appVersion");
-if (versionLabel) versionLabel.textContent = `v${appVersion}`;
+if (versionLabel) versionLabel.textContent = `v${appVersion}${edicionReparto ? ' · Edición Reparto' : ''}`;
 const headerLogo = document.querySelector("header .company-logo");
 if (headerLogo) headerLogo.title = `Gestor de beneficiarios · versión ${appVersion}`;
 const actions = {
@@ -1972,6 +2057,27 @@ const actions = {
       } else app.querySelector('#familyDetailTitle')?.focus({ preventScroll: true });
     });
   },
+  editDistributionNumber: async target => {
+    if (!edicionReparto || historialListado()) return;
+    const f = familias.find(f => f.id === target.dataset.id);
+    const titular = f?.personas.find(p => p.titular);
+    if (!documentoReparto(titular?.documento)) return;
+    numerosReparto = await cargarNumerosReparto();
+    const anterior = numeroDeReparto(titular);
+    const aviso = anterior ? '\nEl número anterior seguirá reservado a este documento.' : '';
+    const numero = await prompt(`N.º de reparto para el documento ${titular.documento}.${aviso}`, anterior ?? '');
+    if (numero === null) return;
+    numerosReparto = await guardarNumeroReparto(titular.documento, numero, anterior);
+    if (vista === 'listado') {
+      if (fichaAbierta && familiaFichaId === f.id) {
+        const control = app.querySelector('[data-distribution-number]');
+        if (control) control.innerHTML = controlNumeroReparto(f, titular, numeroDeReparto(titular));
+      } else if (!fichaAbierta) filterTable();
+      const nuevoBoton = app.querySelector(`[data-action="editDistributionNumber"][data-id="${CSS.escape(f.id)}"]`);
+      (nuevoBoton ?? app.querySelector('[data-search]'))?.focus({ preventScroll: true });
+    }
+    setSaveState('Número de reparto guardado.', 'saved');
+  },
   addFamilyNote: target => modificarCamposObservaciones(target),
   removeFamilyNote: target => modificarCamposObservaciones(target, true),
   backToDirectory: volverAlDirectorio,
@@ -2010,9 +2116,13 @@ const actions = {
     try {
       setSaveState('Borrando todos los datos…', 'saving');
       await resetDB();
+      await guardarRevisionesDuplicados(new Set());
+      coincidenciasRevisadas = new Set();
       await resetReparto();
       await resetMensuales();
       await saveImportReport(null);
+      await borrarNumerosReparto();
+      if (edicionReparto) numerosReparto = await cargarNumerosReparto();
       familias = [];
       fichaAbierta = false;
       familiasCoincidencia = null;
@@ -2346,8 +2456,8 @@ const actions = {
       target = app.querySelector('[data-action="exportExcel"]') ?? target;
     }
     if (historialIncompleto(familias, mesesTrimestre(mesListado)[2])) { avisoExcel = 'No hay historial suficiente para reconstruir ese trimestre. Conserva el Excel anterior.'; renderExcelNotice(); return; }
-    const listadoExportar = familiasParaExportar(familiasRecuentoTrimestral(familias, mesListado));
-    if (findDuplicateGroups(listadoExportar).length) { avisoExcel = 'Revisa los posibles duplicados antes de generar el Excel trimestral.'; renderExcelNotice(); return; }
+    const listadoExportar = listadoTrimestralParaExportar();
+    if (findDuplicateGroups(listadoExportar).length) { avisoExcel = avisoDuplicadosExcel; renderExcelNotice(); return; }
     const incompletas = listadoExportar.flatMap(f => erroresFamilia(f, new Date(), { referenciaEdad: finMes(mesesTrimestre(mesListado)[2]) })
       .filter(e => e.campo !== 'proximaCita')
       .map(e => {
@@ -2553,30 +2663,43 @@ document.addEventListener('click', event => {
   if (details?.open && !details.contains(event.target)) details.open = false;
 });
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape') return;
+  if (event.key !== 'Escape' || event.target.closest('dialog')) return;
   const details = document.querySelector('.quarter-departures[open], .action-menu[open], .workflow-help[open], .count-settings[open], .month-history[open], .monthly-status-details[open], .monthly-section-help[open], .status-legend[open], #pendingActions[open]');
   if (!details) return;
   details.open = false;
   details.querySelector('summary').focus({ preventScroll: true });
   event.preventDefault();
 });
-document.getElementById("duplicateAlert").addEventListener("click", event => {
+const alertaDuplicados = document.getElementById('duplicateAlert');
+alertaDuplicados.addEventListener('mousedown', event => {
+  // Guardar la casilla desde el clic evita que el aviso se redibuje antes de pulsar el botón.
+  if (event.button === 0 && listDrafts.size && event.target.closest('[data-duplicate-group], [data-duplicate-review]')) event.preventDefault();
+});
+alertaDuplicados.addEventListener('click', async event => {
   if (guardandoAlta) return;
-  const target = event.target.closest('[data-duplicate-group]');
+  const target = event.target.closest('[data-duplicate-group], [data-duplicate-review]');
   if (!target) return;
-  const group = findDuplicateGroups()[Number(target.dataset.duplicateGroup)];
+  const revisar = target.hasAttribute('data-duplicate-review');
+  const group = gruposVisiblesDuplicados[Number(revisar ? target.dataset.duplicateReview : target.dataset.duplicateGroup)];
   if (!group) return;
-  const ids = new Set(group.people.map(item => item.family.id));
-  listoParaSalirListado().then(listo => {
-    if (!listo) return;
-    familiasCoincidencia = ids;
+  const mes = mesListado;
+  try {
+    if (!await listoParaSalirListado() || mesListado !== mes || !['listado', 'formulario'].includes(vista)) return;
+    const pendiente = findDuplicateGroups().find(item => item.key === group.key);
+    if (!pendiente) return;
+    if (revisar) {
+      if (pendiente.motivo === COINCIDENCIA_NOMBRE && !document.querySelector('dialog[open]')) compararCoincidencia(pendiente, mes, target);
+      return;
+    }
+    familiasCoincidencia = new Set(pendiente.people.map(item => item.family.id));
     fichaAbierta = false;
     vista = 'listado'; modoListado = 'personas';
+    ocultarBajas = false;
     numeroFamilia = ''; busqueda = ''; filtroEstado = '';
     render();
     document.getElementById('beneficiaryTable').scrollTop = 0;
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }).catch(reportError);
+  } catch (error) { reportError(error); }
 });
 app.addEventListener('click', event => {
   const target = event.target.closest('[data-pending-families]');
@@ -2937,11 +3060,14 @@ app.addEventListener("focusout", event => {
 async function init() {
   try {
     familias = await loadDB();
+    if (edicionReparto) numerosReparto = await cargarNumerosReparto();
     let seguimientoNuevo = false;
     familias = familias.map(f => { if (f.seguimiento) { validarSeguimiento(f.seguimiento); return f; } seguimientoNuevo = true; return iniciarSeguimiento(f, todayISO().slice(0, 7), 'migracion'); });
     if (seguimientoNuevo) await guardarListadoDB(familias);
     try { ultimoInforme = await loadImportReport(); }
     catch (error) { console.error('No se pudo recuperar el informe de importación.', error); }
+    try { coincidenciasRevisadas = await cargarRevisionesDuplicados(); }
+    catch (error) { console.error('No se pudieron recuperar las revisiones de duplicados.', error); }
     mensuales = await loadMensuales();
     // Conservar primero los recuentos existentes antes de activar la ficha única.
     const mesesProtegidos = Object.fromEntries(Object.entries(mensuales).map(([mes, dato]) => [mes, { ...dato, cerrado: dato.cerrado ?? true }]));

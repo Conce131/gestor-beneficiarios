@@ -94,9 +94,13 @@
   #beneficiaryTable .list-table-design .family-open-record .icon{width:16px;height:16px;margin:0}
   #beneficiaryTable .list-table-design .list-actions-column{width:34px;min-width:34px;max-width:34px}
   #beneficiaryTable .list-table-design .family-group-members span{line-height:26px}
-  #beneficiaryTable .list-table-design .family-group>td:not(.family-group-number):not(.family-group-members):not([data-person-status]):not(.cell-validity):not(.cell-missing):not(.cell-invalid):not(.cell-expired){background:#e7eef4}
-  #beneficiaryTable .list-table-design .family-group:not(.titular-row)>td:not(.family-group-number):not(.family-group-members):not([data-person-status]):not(.cell-validity):not(.cell-missing):not(.cell-invalid):not(.cell-expired){background:#fff}
-  #beneficiaryTable .list-table-design .titular-row>td:not(.family-group-number):not(.family-group-members):not([data-person-status]):not(.cell-validity):not(.cell-missing):not(.cell-invalid):not(.cell-expired){background:#f9fcff}
+  #beneficiaryTable .list-table-design .family-group>td:not(.family-group-number):not(.family-group-members):not([data-person-status]):not(.cell-validity):not(.cell-missing):not(.cell-invalid):not(.cell-expired){background-color:#e7eef4}
+  #beneficiaryTable .list-table-design .family-group:not(.titular-row)>td:not(.family-group-number):not(.family-group-members):not([data-person-status]):not(.cell-validity):not(.cell-missing):not(.cell-invalid):not(.cell-expired){background-color:#fff}
+  #beneficiaryTable .list-table-design .titular-row>td:not(.family-group-number):not(.family-group-members):not([data-person-status]):not(.cell-validity):not(.cell-missing):not(.cell-invalid):not(.cell-expired){background-color:#f9fcff}
+  /* El fondo de cada celda tapa el de la fila. Teñir las celdas conserva los colores de estado. */
+  #beneficiaryTable .list-table-design .family-group:hover>td{
+    background-image:linear-gradient(#245b7a1f,#245b7a1f);
+  }
   #beneficiaryTable .list-table-design .family-start:not(:first-child)>td{border-top:4px solid #c5d2dc}
   #beneficiaryTable .list-table-design td{border-bottom-color:#e4eaf0}
   #beneficiaryTable .list-table-design .list-row-actions .secondary{background:transparent;border-color:transparent;color:#526c7e}

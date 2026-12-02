@@ -28,6 +28,7 @@ src-tauri/gen/schemas/
 
 # Archivos locales de trabajo, configuración privada y temporales.
 /Ignorar carpeta/
+/docs/maqueta-*.html
 /.aws/
 /.codex/
 /.agents/

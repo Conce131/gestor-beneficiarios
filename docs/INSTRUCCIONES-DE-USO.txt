@@ -25,4 +25,7 @@ Edición Reparto
 En el listado trimestral, guarda el documento del titular y pulsa «Asignar»
 en «N.º de reparto» para introducir el número de la derivación. También
 puedes asignarlo en la ficha. Para buscar el número 104, escribe @104.
+En «Altas y bajas» también puedes ver el número y buscarlo con @104 o 104.
 Los números quedan reservados a su documento aunque se borre la familia.
+Pulsa «Desvincular n.º de reparto» en el listado para liberar un número y
+asignarlo al DNI nuevo o corregido.

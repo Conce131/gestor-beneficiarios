@@ -207,10 +207,10 @@ test('el contador y el aviso mensual permiten abrir las altas excluidas del mes'
       assert.doesNotMatch(filtrado, /data-active-row="incluida"|data-active-row="baja"/);
     }
     assert.match(paginaMensual(datos, {}, familias), /1 familia de alta fuera del recuento/);
-    assert.match(paginaMensual(datos, {}, familias), /data-action="reviewExcludedActiveFamilies"/);
-    assert.doesNotMatch(paginaMensual(datos, {}, [familias[1]]), /data-action="reviewExcludedActiveFamilies"/);
+    assert.match(paginaMensual(datos, {}, familias), /data-action="openExcludedActiveListing" aria-describedby="monthlyExcludedNotice">.*Revisar en el listado/);
+    assert.doesNotMatch(paginaMensual(datos, {}, [familias[1]]), /data-action="openExcludedActiveListing"/);
     const manual = crearMensual('2026-10', 'Entidad');
-    assert.doesNotMatch(paginaMensual(manual, {}, familias), /familias? de alta fuera del recuento|data-action="reviewExcludedActiveFamilies"/);
+    assert.doesNotMatch(paginaMensual(manual, {}, familias), /familias? de alta fuera del recuento|data-action="openExcludedActiveListing"/);
   } finally { await server.close(); }
 });
 
@@ -281,5 +281,38 @@ test('Altas y bajas respeta las atenciones guardadas y los totales manuales', as
     assert.match(excluidas, /data-active-row="f-3"/);
     assert.match(excluidas, /Fuera del modelo/);
     assert.equal(resumenMensual(automatico).puedeRepartir, false);
+  } finally { await server.close(); }
+});
+
+test('la edición Reparto muestra el número después de la situación y permite buscarlo en ambas vistas', async () => {
+  const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false } });
+  try {
+    const { paginaAltas } = await server.ssrLoadModule('/src/altas-view.js');
+    const crear = (id, numero, documento) => iniciarSeguimiento({ id, numero, personas: [
+      { titular: true, nombre: 'Ana', documento, nacimiento: '1980-01-01', vigencia: '2027-01-01' },
+    ] }, '2026-10');
+    const familias = [cambiarAlta(crear('con-reparto', 1, 'AA123456'), '2026-11', false), crear('sin-reparto', 104, 'BB123456')];
+    const datos = activarAltas(crearMensual('2026-11'), familias);
+    const numeroDeReparto = persona => persona.documento === 'AA123456' ? 104 : undefined;
+    const opciones = { numeroDeReparto };
+    const lista = paginaAltas(datos, familias, '', '', opciones);
+    assert.match(lista, /<th>Situación al cierre<\/th><th[^>]*>N.º de reparto<\/th><th>Acciones<\/th>/);
+    assert.match(lista, /data-active-row="con-reparto"[^>]+data-status="baja".*>104<\/td><td>/);
+    assert.match(lista, /data-active-row="sin-reparto".*>—<\/td><td>/);
+    assert.match(paginaAltas(datos, familias, '@999', '', opciones), /colspan="6"/);
+    assert.match(paginaAltas(crearMensual('2026-11'), [], '', '', opciones), /colspan="5"/);
+    assert.doesNotMatch(paginaAltas(datos, familias), /N.º de reparto|active-family-distribution/);
+
+    for (const modo of ['tabla', 'cuadricula']) {
+      const ver = consulta => paginaAltas(datos, familias, consulta, '', { ...opciones, modo, soloResultados: true });
+      assert.match(ver('00104'), /data-active-row="con-reparto"/);
+      assert.match(ver('104'), /data-active-row="sin-reparto"/);
+      assert.match(ver('@104'), /data-active-row="con-reparto"/);
+      assert.doesNotMatch(ver('@104'), /data-active-row="sin-reparto"/);
+      assert.match(ver('#104'), /data-active-row="sin-reparto"/);
+      assert.doesNotMatch(ver('#104'), /data-active-row="con-reparto"/);
+      assert.doesNotMatch(ver('@10'), /data-active-row=/);
+    }
+    assert.match(paginaAltas(datos, familias, '@104', 'bajas', { ...opciones, modo: 'cuadricula' }), /Reparto <strong>104<\/strong>/);
   } finally { await server.close(); }
 });

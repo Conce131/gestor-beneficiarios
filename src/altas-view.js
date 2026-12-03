@@ -1,6 +1,7 @@
 import { filasAltasMensuales, finMes, visibleEnTrimestre, esAltaNoIncluida } from './actividad.mjs';
 import { nombreMes, resumenMensual } from './mensual.mjs';
 import { miembrosContabilizados } from './reparto.mjs';
+import { numeroRepartoValido } from './numeros-reparto.mjs';
 import { esc, fmt } from './utils.js';
 import { desplazarMes } from './periodos-trabajo.mjs';
 import { icon } from './icons.js';
@@ -28,15 +29,16 @@ function accionesFamilia(f, mes, desconocida) {
   return `<div class="active-family-actions">${cambiar}${ver}</div>`;
 }
 
-function prepararFila(fila, automatico) {
+function prepararFila(fila, automatico, numeroDeReparto) {
   const { familia, registro, incluida, desconocida } = fila;
   const t = familia?.personas.find(p => p.titular) ?? familia?.personas[0];
   const titular = [t?.nombre, t?.apellidos].filter(Boolean).join(' ').trim() || 'Titular sin nombre';
+  const documento = !registro || registro.titular === titular ? t?.documento : '';
   const situacion = situacionCierre(fila, automatico);
   return { ...fila,
     id: familia?.id ?? registro.familiaId, numero: registro?.numero ?? familia.numero,
     nombre: registro?.titular ?? titular,
-    documento: !registro || registro.titular === titular ? t?.documento : '',
+    documento, reparto: documento ? numeroDeReparto?.(t) : undefined,
     miembros: registro?.personas.length ?? miembrosContabilizados(familia),
     estado: desconocida ? 'desconocida' : familia.deAlta === false ? 'baja' : 'alta',
     situacion, detalle: (automatico || desconocida) && fila.motivo ? fila.motivo : situacion,
@@ -45,7 +47,7 @@ function prepararFila(fila, automatico) {
 }
 
 function tarjetaFamilia(fila, mes, automatico) {
-  const { familia, id, numero, nombre, documento, miembros, incluida, desconocida, estado, situacion, detalle } = fila;
+  const { familia, id, numero, nombre, documento, reparto, miembros, incluida, desconocida, estado, situacion, detalle } = fila;
   let etiqueta = fila.etiquetaRecuento;
   if (!incluida && !fila.fueraDeModelo) {
     if (desconocida) etiqueta = 'Sin historial';
@@ -55,7 +57,7 @@ function tarjetaFamilia(fila, mes, automatico) {
   const personas = `${miembros} ${miembros === 1 ? 'miembro' : 'miembros'}`;
   return `<li class="active-family-card" data-active-row="${esc(id)}" data-included="${incluida}" data-status="${estado}">
     <div class="active-card-heading"><span class="active-card-number">Familia #${numero}</span><span class="active-card-inclusion" title="${esc(detalle)}">${esc(etiqueta)}</span></div>
-    <div class="active-card-identity"><strong class="active-card-holder">${esc(nombre)}</strong><div class="active-card-document"><span>Documento</span><span>${esc(documento || '—')}</span></div></div>
+    <div class="active-card-identity"><strong class="active-card-holder">${esc(nombre)}</strong><div class="active-card-document"><span>Documento</span><span>${esc(documento || '—')}</span>${reparto ? `<span class="active-card-distribution">Reparto <strong>${esc(reparto)}</strong></span>` : ''}</div></div>
     <div class="active-card-footer"><span class="active-card-members">${personas}</span>${accionesFamilia(familia, mes, desconocida)}</div>
   </li>`;
 }
@@ -64,14 +66,16 @@ function botonRecuento(total, etiqueta, valor, filtro) {
   return `<button type="button" class="monthly-total-tile" data-action="filterActiveFamilies" data-filter="${valor}" aria-pressed="${filtro === valor}"><span>${etiqueta}</span><strong>${total}</strong></button>`;
 }
 
-export function paginaAltas(datos, familias, consulta = '', filtro = '', { modo = 'tabla', soloResultados = false } = {}) {
+export function paginaAltas(datos, familias, consulta = '', filtro = '', { modo = 'tabla', soloResultados = false, numeroDeReparto = null } = {}) {
   const cuadricula = modo === 'cuadricula';
   const tieneDetalle = datos.recuentoDesdeAltas || datos.recuentoDesdeAtenciones;
   const automatico = datos.recuentoDesdeAltas && !datos.cerrado;
-  const estados = filasAltasMensuales(datos, familias).map(fila => prepararFila(fila, automatico));
+  const estados = filasAltasMensuales(datos, familias).map(fila => prepararFila(fila, automatico, numeroDeReparto));
   if (!tieneDetalle && ['incluidas', 'excluidas', 'altas-no-incluidas'].includes(filtro)) filtro = '';
   const q = consulta.trim().toLocaleLowerCase('es');
   const numero = /^#\d+$/.test(q) ? Number(q.slice(1)) : null;
+  const buscarSoloReparto = numeroDeReparto && /^@\d+$/.test(q);
+  const repartoBuscado = numeroDeReparto ? numeroRepartoValido(buscarSoloReparto ? q.slice(1) : q) : null;
   const alcanceCompleto = ['registradas', 'altas', 'bajas', 'altas-no-incluidas', 'incluidas', 'excluidas'].includes(filtro);
   const coincideFiltro = {
     'altas-no-incluidas': esAltaNoIncluida,
@@ -84,17 +88,23 @@ export function paginaAltas(datos, familias, consulta = '', filtro = '', { modo 
     const { familia, registro, nombre, numero: numeroFila } = fila;
     if (!alcanceCompleto && !registro && !visibleEnTrimestre(familia, datos.mes)) return false;
     if (coincideFiltro && !coincideFiltro(fila)) return false;
+    const coincideReparto = repartoBuscado !== null && fila.reparto === repartoBuscado;
+    if (buscarSoloReparto) return coincideReparto;
+    if (numero !== null) return numeroFila === numero;
+    if (!q || coincideReparto) return true;
     const personas = familia?.personas.map(p => `${p.nombre ?? ''} ${p.apellidos ?? ''} ${p.documento ?? ''}`).join(' ') ?? '';
     const texto = `${numeroFila} ${nombre} ${personas}`.toLocaleLowerCase('es');
-    return !q || (numero !== null ? numeroFila === numero : texto.includes(q));
+    return texto.includes(q);
   }).sort((a, b) => a.numero - b.numero);
   const vacio = `<div class="empty-state"><strong>${consulta || filtro ? 'No hay coincidencias' : 'No hay familias para este mes'}</strong><p>${consulta || filtro ? 'Prueba otra búsqueda o selecciona «Todas (incluye archivadas)» en Mostrar.' : 'Añade las familias o carga tu Excel desde el listado trimestral.'}</p>${!consulta && !filtro ? '<div class="actions"><button class="secondary" data-action="section" data-view="listado">Ir al listado</button></div>' : ''}</div>`;
+  const columnas = 4 + (tieneDetalle ? 1 : 0) + (numeroDeReparto ? 1 : 0);
   const resultados = cuadricula
     ? (filas.length ? `<ul class="active-family-grid" role="list">${filas.map(fila => tarjetaFamilia(fila, datos.mes, automatico)).join('')}</ul>` : vacio)
-    : `<table class="attendance-table active-families-table"><thead><tr><th>Familia</th><th>Titular</th>${tieneDetalle ? '<th>Recuento</th>' : ''}<th>Situación al cierre</th><th>Acciones</th></tr></thead><tbody>${filas.map(({ familia, id, numero, nombre, documento, incluida, desconocida, estado, situacion, detalle, etiquetaRecuento }) => {
+    : `<table class="attendance-table active-families-table"${numeroDeReparto ? ' data-distribution' : ''}><thead><tr><th>Familia</th><th>Titular</th>${tieneDetalle ? '<th>Recuento</th>' : ''}<th>Situación al cierre</th>${numeroDeReparto ? '<th class="active-family-distribution" scope="col">N.º de reparto</th>' : ''}<th>Acciones</th></tr></thead><tbody>${filas.map(({ familia, id, numero, nombre, documento, reparto, incluida, desconocida, estado, situacion, detalle, etiquetaRecuento }) => {
       const tono = incluida ? 'ok' : desconocida ? 'unknown' : estado === 'baja' ? 'inactive' : 'warn';
-      return `<tr data-active-row="${esc(id)}" data-status="${estado}" class="${incluida ? 'attendance-marked' : ''}" data-included="${incluida}"><td class="attendance-family-number">#${numero}</td><td class="active-family-holder"><strong>${esc(nombre)}</strong>${documento ? `<small>${esc(documento)}</small>` : ''}</td>${tieneDetalle ? `<td class="active-family-count"><span class="badge ${tono}">${etiquetaRecuento}</span></td>` : ''}<td class="active-family-situation" title="${esc(detalle)}">${esc(situacion)}</td><td>${accionesFamilia(familia, datos.mes, desconocida)}</td></tr>`;
-    }).join('') || `<tr><td colspan="${tieneDetalle ? 5 : 4}" class="empty">${vacio}</td></tr>`}</tbody></table>`;
+      const celdaReparto = numeroDeReparto ? `<td class="active-family-distribution distribution-number">${esc(reparto ?? '—')}</td>` : '';
+      return `<tr data-active-row="${esc(id)}" data-status="${estado}" class="${incluida ? 'attendance-marked' : ''}" data-included="${incluida}"><td class="attendance-family-number">#${numero}</td><td class="active-family-holder"><strong>${esc(nombre)}</strong>${documento ? `<small>${esc(documento)}</small>` : ''}</td>${tieneDetalle ? `<td class="active-family-count"><span class="badge ${tono}">${etiquetaRecuento}</span></td>` : ''}<td class="active-family-situation" title="${esc(detalle)}">${esc(situacion)}</td>${celdaReparto}<td>${accionesFamilia(familia, datos.mes, desconocida)}</td></tr>`;
+    }).join('') || `<tr><td colspan="${columnas}" class="empty">${vacio}</td></tr>`}</tbody></table>`;
   if (soloResultados) return resultados;
 
   const prevision = datos.mes === '9999-12' ? '' : nombreMes(desplazarMes(datos.mes, 1));
@@ -120,7 +130,7 @@ export function paginaAltas(datos, familias, consulta = '', filtro = '', { modo 
     <button type="button" class="monthly-total-tile" data-action="reviewExcludedActiveFamilies" data-warning="${altasFuera > 0}" aria-pressed="${filtro === 'altas-no-incluidas'}" aria-label="Altas no incluidas: ${altasFuera} familias. Filtrar para revisar."><span>Altas no incluidas</span><strong>${altasFuera}</strong></button>` : ''}
   </div>
   <div class="attendance-filters">
-    <label>Buscar familia<span class="clearable-field"><input type="search" data-active-search value="${esc(consulta)}" placeholder="Número, nombre o documento"><button type="button" class="field-clear" data-clear-field aria-label="Limpiar búsqueda" ${consulta ? '' : 'hidden'}>×</button></span></label>
+    <label>Buscar familia<span class="clearable-field"><input type="search" data-active-search value="${esc(consulta)}" ${numeroDeReparto ? 'placeholder="Familia, @reparto, nombre o documento" title="Ejemplo de búsqueda por número de reparto: @104"' : 'placeholder="Número, nombre o documento"'}><button type="button" class="field-clear" data-clear-field aria-label="Limpiar búsqueda" ${consulta ? '' : 'hidden'}>×</button></span></label>
     <label>Mostrar<select data-active-filter><option value="">Del trimestre</option><option value="registradas" ${filtro === 'registradas' ? 'selected' : ''}>Todas (incluye archivadas)</option><option value="altas" ${filtro === 'altas' ? 'selected' : ''}>De alta</option><option value="bajas" ${filtro === 'bajas' ? 'selected' : ''}>De baja (incluye archivadas)</option>${tieneDetalle ? `<option value="altas-no-incluidas" ${filtro === 'altas-no-incluidas' ? 'selected' : ''}>Altas no incluidas</option><option value="incluidas" ${filtro === 'incluidas' ? 'selected' : ''}>Incluidas en el mensual</option><option value="excluidas" ${filtro === 'excluidas' ? 'selected' : ''}>Fuera del mensual</option>` : ''}</select></label>
     ${tieneDetalle ? `<button type="button" class="secondary active-list-action" data-action="openExcludedActiveListing" ${abrirListado ? '' : 'disabled'} title="${abrirListado ? `Abrir todas las altas no incluidas de ${esc(nombreMes(datos.mes))} en el listado` : 'Selecciona Altas no incluidas para abrirlas en el listado'}">${icon('edit')} Ver en listado</button>` : ''}
     <div class="active-view-switch" role="group" aria-label="Vista de familias"><button type="button" class="secondary" data-action="activeView" data-mode="tabla" aria-pressed="${!cuadricula}">${icon('list')} Lista</button><button type="button" class="secondary" data-action="activeView" data-mode="cuadricula" aria-pressed="${cuadricula}">${icon('grid')} Cuadrícula</button></div>

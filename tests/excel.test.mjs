@@ -252,17 +252,36 @@ test('la plantilla 2.0 conserva menores, citas de miembros y el recuento tras im
   }
 });
 
-test('el modelo calcula edades por nacimiento y conserva el tramo de la ficha al volver a importar', async () => {
+test('el modelo muestra el tramo confirmado en Edad y conserva el cálculo por nacimiento y la ficha al reimportar', async () => {
   const plantilla = await readFile(new URL('../Modelo  listado v(2.0).xlsx', import.meta.url));
   const confirmacion = { mes: '2026-10', fecha: '2026-11-23', tramo: '0-2' };
   const familia = { id: 'f7', numero: 7, personas: [
-    { ...person, titular: true, nombre: 'Ana', nacimiento: '2008-10-01' },
+    { ...person, titular: true, nombre: 'Ana', nacimiento: '', tramosEdad: [{ mes: '2026-07', fecha: '2026-07-23', tramo: '18+' }] },
     { documento: 'FICTICIO-MENOR', nacimiento: '', tramosEdad: [confirmacion] },
+    { documento: 'FICTICIO-MENOR2', nacimiento: '', tramosEdad: [{ ...confirmacion, tramo: '3-17' }] },
+    { ...person, documento: 'FICTICIO-ADULTO', tramosEdad: [{ ...confirmacion, tramo: '18+' }] },
+    { ...person, documento: 'FICTICIO-SIN-TRAMO', nacimiento: '', tramosEdad: [{ mes: '2026-07', fecha: '2026-07-23', tramo: '3-17' }] },
   ] };
   const bytes = buildWorkbook(plantilla, [familia], undefined, { trimestre: '2026-10' });
   const output = unzipSync(bytes);
   const listado = cells(sheetBytes(output, 'Listado'));
   assert.equal(listado.get('F3').textContent, '');
+  const cierre = (Date.UTC(2026, 11, 31) - Date.UTC(1899, 11, 30)) / 86400000;
+  const valorEdad = fila => listado.get(`G${fila}`).getElementsByTagNameNS(NS, 'v')[0]?.textContent;
+  for (const [fila, tramo] of [[2, '18+'], [3, '0–2'], [4, '3–17']]) {
+    const edad = listado.get(`G${fila}`);
+    assert.equal(edad.getAttribute('t'), 'str');
+    assert.equal(valorEdad(fila), tramo);
+    assert.equal(formulaFila(listado, `G${fila}`), `IF(F${fila}="", "${tramo}", DATEDIF(F${fila}, ${cierre}, "Y"))`);
+    assert.equal(edad.getElementsByTagNameNS(NS, 'f')[0].hasAttribute('si'), false);
+  }
+  for (const fila of [5, 6, 65, 66, 67]) {
+    assert.equal(formulaFila(listado, `G${fila}`), `IF(F${fila}="", "", DATEDIF(F${fila}, ${cierre}, "Y"))`);
+  }
+  assert.equal(valorEdad(6), '');
+  const anchoEdad = celdas => [...celdas.get('G1').ownerDocument.getElementsByTagNameNS(NS, 'col')]
+    .find(col => Number(col.getAttribute('min')) <= 7 && Number(col.getAttribute('max')) >= 7).getAttribute('width');
+  assert.equal(anchoEdad(listado), anchoEdad(cells(sheetBytes(unzipSync(plantilla), 'Listado'))));
   assert.equal(listado.get('S1')?.textContent ?? '', '');
   assert.equal(listado.get('S3')?.textContent ?? '', '');
   assert.equal(listado.get('T3')?.textContent ?? '', '');

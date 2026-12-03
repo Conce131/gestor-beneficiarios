@@ -193,6 +193,7 @@ export function buildWorkbook(templateBytes, familias, reparto, opciones = {}) {
   }
 
   let row = 2, beneficiary = 1;
+  const tramosEnEdad = new Map();
   const ordenadas = familias.map(family => ({ family, situacion: opciones.trimestre && family.seguimiento ? familiaEnMes(family, opciones.trimestre) ?? family : family }))
     .sort((a, b) => Number(a.situacion.deAlta === false) - Number(b.situacion.deAlta === false) || a.family.numero - b.family.numero);
   for (const { family, situacion } of ordenadas) {
@@ -218,15 +219,40 @@ export function buildWorkbook(templateBytes, familias, reparto, opciones = {}) {
         for (const col of ['Q', 'R']) cells.get(`${col}${row}`).setAttribute('s', cells.get(`E${row}`).getAttribute('s'));
 
       }
-      if (tieneTramos && !person.nacimiento) {
+      if ((tieneOrigen || tieneTramos) && !person.nacimiento) {
         const confirmado = confirmacionTramo(person, referenciaEdad);
         if (confirmado?.tramo) {
-          write(`S${row}`, TRAMOS_EDAD[confirmado.tramo], true);
-          write(`T${row}`, `${confirmado.mes}|${confirmado.fecha}|${confirmado.tramo}`, true);
+          if (tieneTramos) {
+            write(`S${row}`, TRAMOS_EDAD[confirmado.tramo], true);
+            write(`T${row}`, `${confirmado.mes}|${confirmado.fecha}|${confirmado.tramo}`, true);
+          } else tramosEnEdad.set(`G${row}`, confirmado.tramo.replace('-', '–'));
         }
       }
       // Las fórmulas de edad, alerta y miembros siguen disponibles al editar el Excel.
       row++;
+    }
+  }
+  if (tramosEnEdad.size) {
+    const celdasEdad = [...cells].filter(([ref]) => /^G\d+$/.test(ref))
+      .map(([ref, celda]) => ({ ref, celda, formula: celda.getElementsByTagNameNS(NS, 'f')[0] }));
+    const grupos = new Set(celdasEdad.filter(({ ref, formula }) => tramosEnEdad.has(ref) && formula?.getAttribute('t') === 'shared')
+      .map(({ formula }) => formula.getAttribute('si')));
+    // Cada grupo afectado necesita fórmulas independientes, incluida su fila maestra.
+    for (const { ref, celda, formula } of celdasEdad) {
+      const tramo = tramosEnEdad.get(ref);
+      if (!tramo && !grupos.has(formula?.getAttribute('si'))) continue;
+      if (!formula) {
+        write(ref, tramo, true);
+        continue;
+      }
+      for (const atributo of ['t', 'ref', 'si']) formula.removeAttribute(atributo);
+      const nacimiento = `F${ref.slice(1)}`;
+      formula.textContent = `IF(${nacimiento}="", "${tramo ?? ''}", DATEDIF(${nacimiento}, TODAY(), "Y"))`;
+      if (tramo) {
+        celda.setAttribute('t', 'str');
+        const valor = celda.getElementsByTagNameNS(NS, 'v')[0] ?? celda.appendChild(sheet.createElementNS(NS, 'v'));
+        valor.textContent = tramo;
+      }
     }
   }
   // La plantilla trae un nodo workbookProtection vacío. Excel puede interpretarlo
@@ -311,6 +337,7 @@ export function buildWorkbook(templateBytes, familias, reparto, opciones = {}) {
       const doc = parse(files[path]);
       for (const cell of Array.from(doc.getElementsByTagNameNS(NS, 'c'))) {
         if (!cell.getElementsByTagNameNS(NS, 'f').length) continue;
+        if (path === listadoPath && tramosEnEdad.has(cell.getAttribute('r'))) continue;
         for (const value of Array.from(cell.getElementsByTagNameNS(NS, 'v'))) value.textContent = '';
       }
       files[path] = strToU8(serializer.serializeToString(doc));

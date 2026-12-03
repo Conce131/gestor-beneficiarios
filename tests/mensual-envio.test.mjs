@@ -92,7 +92,7 @@ test('el resumen muestra las acciones directas y el correo del almacén sin desc
     pendientes.recuentoDesdeAtenciones = true;
     pendientes.atenciones = [{ familiaId: 'f1', numero: 1, titular: 'Ana', fecha: '2026-10-31', personas: [{ nombre: 'Menor', nacimiento: '', menor: true }] }];
     const conPendientes = paginaMensual(pendientes, {});
-    assert.match(conPendientes, /data-action="reviewMonthlyFamilies">Revisar familias \(1\)/);
+    assert.match(conPendientes, /data-action="reviewMonthlyFamilies" aria-describedby="monthlyStatusNotice">.*Revisar en el listado/);
     pendientes.tamanos[0] = 2;
     pendientes.edades[1] = 1;
     const conDiferencia = paginaMensual(pendientes, {});

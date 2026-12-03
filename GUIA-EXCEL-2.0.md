@@ -204,7 +204,7 @@ Para cambiar el margen de 90 días habría que revisar conjuntamente las fórmul
 El resumen trimestral conserva actualmente el filtro de vigencia y los 90 días de margen. Esto no es un registro de asistencia durante el trimestre: la selección por atenciones reales necesitaría esos datos. Al generar una copia, la aplicación:
 
 - Escribe el origen en M del titular y conserva I como vigencia manual. N mantiene su fórmula automática. Importar Sí o vacío en M equivale a Servicios Sociales; No limita la vigencia a un máximo de tres meses sin ampliar una fecha indicada anterior.
-- Conserva las citas de todos los miembros en L y usa la fecha de nacimiento para el desglose por edades. La importación también acepta los tramos de Excel anteriores que incluían esas columnas.
+- Conserva las citas de todos los miembros en L. Cuando falta el nacimiento, muestra en **Edad (G)** el tramo confirmado en la aplicación (0–2, 3–17 o 18+). El desglose de **Resumen** utiliza las fechas de nacimiento. La importación acepta los tramos de Excel anteriores que incluían columnas específicas para confirmarlos.
 - Exporta únicamente Listado y Resumen; Reparto está en el archivo mensual independiente.
 - Solicita recálculo al abrir y elimina resultados de fórmulas guardados previamente y la cadena de cálculo antigua.
 

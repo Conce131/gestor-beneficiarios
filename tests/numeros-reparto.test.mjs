@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { asignarNumeroReparto, documentoReparto, numeroRepartoValido, registroReparto } from '../src/numeros-reparto.mjs';
+import { asignarNumeroReparto, desvincularNumeroReparto, documentoReparto, numeroRepartoValido, registroReparto } from '../src/numeros-reparto.mjs';
 
 test('normaliza el documento del titular y los ceros iniciales del número', () => {
   const registro = asignarNumeroReparto(registroReparto(), ' 00123456-a ', '00104');
@@ -26,4 +26,31 @@ test('rechaza los cambios hechos sobre una asignación anterior y los registros 
   assert.throws(() => asignarNumeroReparto(registro, '00123456A', '107'), /ha cambiado/);
   assert.throws(() => registroReparto([...registro.historial, { documento: '88888888B', numero: 104 }]), /dañado/);
   assert.throws(() => registroReparto([{ documento: '00123456A', numero: null }]), /dañado/);
+});
+
+test('desvincula el número activo para reasignarlo aunque existan reservas del mismo documento', () => {
+  const pasaporte = 'AA123456';
+  const dni = '88888888B';
+  const anterior = registroReparto([{ documento: pasaporte, numero: 104 }, { documento: pasaporte, numero: 107 }]);
+  const liberado = desvincularNumeroReparto(anterior, 107, pasaporte);
+  assert.equal(anterior.porDocumento.get(pasaporte), 107);
+  assert.equal(liberado.porDocumento.has(pasaporte), false);
+  assert.equal(liberado.porNumero.get(104), pasaporte);
+  assert.equal(liberado.porNumero.has(107), false);
+  const reasignado = asignarNumeroReparto(liberado, dni, 107);
+  const recargado = registroReparto(JSON.parse(JSON.stringify(reasignado.historial)));
+  assert.equal(recargado.porDocumento.get(dni), 107);
+  assert.equal(recargado.porNumero.get(107), dni);
+  assert.equal(recargado.porDocumento.has(pasaporte), false);
+  assert.throws(() => desvincularNumeroReparto(recargado, 107, pasaporte), /reserva .* ha cambiado/);
+});
+
+test('desvincula una reserva anterior sin cambiar el número activo', () => {
+  const documento = '00123456A';
+  const registro = registroReparto([{ documento, numero: 104 }, { documento, numero: 107 }]);
+  const liberado = desvincularNumeroReparto(registro, 104, documento);
+  assert.equal(liberado.porDocumento.get(documento), 107);
+  assert.equal(liberado.porNumero.has(104), false);
+  assert.throws(() => desvincularNumeroReparto(liberado, 104, documento), /reserva .* ha cambiado/);
+  assert.throws(() => registroReparto([...liberado.historial, { documento, numero: 104, desvinculado: true }]), /dañado/);
 });

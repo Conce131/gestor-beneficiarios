@@ -13,10 +13,17 @@ export function registroReparto(historial = []) {
   const porDocumento = new Map(), porNumero = new Map();
   if (!Array.isArray(historial)) throw new Error('El registro de números de reparto está dañado.');
   for (const entrada of historial) {
-    const { documento, numero } = entrada ?? {};
+    const { documento, numero, desvinculado = false } = entrada ?? {};
+    const reservado = porNumero.get(numero);
+    const reservaValida = desvinculado ? reservado === documento : reservado === undefined || reservado === documento;
     if (!documento || documentoReparto(documento) !== documento || !Number.isSafeInteger(numero) || numero <= 0
-      || (porNumero.has(numero) && porNumero.get(numero) !== documento)) {
+      || typeof desvinculado !== 'boolean' || !reservaValida) {
       throw new Error('El registro de números de reparto está dañado.');
+    }
+    if (desvinculado) {
+      porNumero.delete(numero);
+      if (porDocumento.get(documento) === numero) porDocumento.delete(documento);
+      continue;
     }
     porNumero.set(numero, documento);
     porDocumento.set(documento, numero);
@@ -36,4 +43,11 @@ export function asignarNumeroReparto(registro, valorDocumento, valorNumero, nume
     throw new Error(`El número ${numero} ya está reservado a otro documento.`);
   }
   return registroReparto([...registro.historial, { documento, numero }]);
+}
+
+export function desvincularNumeroReparto(registro, numero, documento) {
+  if (!documento || registro.porNumero.get(numero) !== documento) {
+    throw new Error(`La reserva del número ${numero} ha cambiado. Vuelve a abrir la desvinculación.`);
+  }
+  return registroReparto([...registro.historial, { documento, numero, desvinculado: true }]);
 }

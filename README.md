@@ -810,7 +810,10 @@ en **N.º de reparto** para introducir el número de su derivación. También pu
 asignarlo desde la ficha. Busca con `@104`, por ejemplo. El número se vincula al
 documento, se conserva entre trimestres y sigue reservado aunque se archive o
 se borre la familia. Si corriges el número, el anterior también queda reservado
-para ese documento. Para trasladar estas asignaciones a otro equipo, incluye el
+para ese documento. Pulsa **Desvincular n.º de reparto** en el listado para
+liberarlo y poder asignarlo a un DNI nuevo o corregido. En **Mensual → Altas y
+bajas** también puedes ver el número y buscarlo con `@104` o `104`.
+Para trasladar estas asignaciones a otro equipo, incluye el
 archivo local `numeros-reparto.json` en la copia de los datos de escritorio.
 
 #### Pendiente para la semana del 30 de noviembre de 2026

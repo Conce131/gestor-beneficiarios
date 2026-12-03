@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { readBrowserData, writeBrowserData } from './browser-storage.js';
-import { asignarNumeroReparto, registroReparto } from './numeros-reparto.mjs';
+import { asignarNumeroReparto, desvincularNumeroReparto, registroReparto } from './numeros-reparto.mjs';
 
 const clave = 'gestor-numeros-reparto';
 
@@ -21,15 +21,23 @@ async function guardar(anterior, historial) {
   if (!confirmado) throw new Error('El registro de reparto cambió mientras estaba abierto. Vuelve a intentarlo.');
 }
 
-export async function guardarNumeroReparto(documento, numero, numeroAnterior) {
-  const asignar = async () => {
+async function actualizarRegistro(cambio) {
+  const actualizar = async () => {
     const { anterior, registro } = await leer();
-    const siguiente = asignarNumeroReparto(registro, documento, numero, numeroAnterior);
+    const siguiente = cambio(registro);
     if (siguiente !== registro) await guardar(anterior, siguiente.historial);
     return siguiente;
   };
   // La aplicación web ya requiere Web Locks para abrir una sesión.
-  return isTauri() ? asignar() : navigator.locks.request(clave, asignar);
+  return isTauri() ? actualizar() : navigator.locks.request(clave, actualizar);
+}
+
+export function guardarNumeroReparto(documento, numero, numeroAnterior) {
+  return actualizarRegistro(registro => asignarNumeroReparto(registro, documento, numero, numeroAnterior));
+}
+
+export function liberarNumeroReparto(numero, documento) {
+  return actualizarRegistro(registro => desvincularNumeroReparto(registro, numero, documento));
 }
 
 export async function borrarNumerosReparto() {

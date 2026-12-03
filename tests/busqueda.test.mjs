@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { coincideNumeroFamilia, analizarBusquedaListado } from '../src/busqueda.mjs';
+import { coincideNumeroFamilia, analizarBusquedaListado, coincideBusquedaEstado } from '../src/busqueda.mjs';
 
 test('Buscar familia 12 excluye 120 y 112', () => {
   assert.deepEqual([12, 120, 112].filter(n => coincideNumeroFamilia(n, '12')), [12]);
@@ -25,4 +25,13 @@ test('la búsqueda única distingue #familia de nombres y documentos numéricos'
   assert.deepEqual(analizarBusquedaListado(''), { numero: '', texto: '' });
   const { numero } = analizarBusquedaListado('#12');
   assert.deepEqual([12, 120, 112].filter(n => coincideNumeroFamilia(n, numero)), [12]);
+});
+
+test('encuentra estados por palabras y admite mayúsculas, tildes y el separador del listado', () => {
+  assert.equal(coincideBusquedaEstado('Próxima · Cita concertada', ' PROXIMA    cita '), true);
+  assert.equal(coincideBusquedaEstado('Caducada · Cita concertada', 'cita concertada'), true);
+  assert.equal(coincideBusquedaEstado('Sin completar', 'complet'), true);
+  assert.equal(coincideBusquedaEstado('De baja', 'baja'), true);
+  assert.equal(coincideBusquedaEstado('Fuera de recuento', 'fuera de plazo'), false);
+  assert.equal(coincideBusquedaEstado('Caducada', 'ada'), false);
 });

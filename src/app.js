@@ -9,7 +9,7 @@ import { herramientasListado } from './listado-herramientas.js';
 import { columnasAjustables, habilitarAnchosListado, tiradorAncho } from './anchos-listado.js';
 import { controlNumeroReparto } from './numero-reparto-view.js';
 import { documentoReparto, numeroRepartoValido } from './numeros-reparto.mjs';
-import { borrarNumerosReparto, cargarNumerosReparto, guardarNumeroReparto } from './numeros-reparto-storage.js';
+import { borrarNumerosReparto, cargarNumerosReparto, guardarNumeroReparto, liberarNumeroReparto } from './numeros-reparto-storage.js';
 import { etiquetasListado as listLabels, listCell, celdaOrigen, diasVigencia, controlEdad, edadListado } from './listado-campos.js';
 import { directorioPersonas, fichaFamilia, actualizarEstadoDerivacion, botonFichaFamilia, observacionesFamilia } from './fichas-familia.js';
 import { entradasObservaciones, agregarObservacion, editarObservacion, quitarObservacion, textoObservaciones } from './observaciones-familia.mjs';
@@ -24,7 +24,7 @@ import { incorporarAlta } from "./alta-listado.mjs";
 import { editarPersona, eliminarMiembro } from "./edicion-listado.mjs";
 import { HistorialCeldas, mismaEstructura } from './historial-celdas.mjs';
 import { vigenciaAplicada, vigenciaProxima, vigenciaFueraDePlazo, citaVencida } from "./vigencia.mjs";
-import { coincideNumeroFamilia, analizarBusquedaListado } from "./busqueda.mjs";
+import { coincideNumeroFamilia, analizarBusquedaListado, coincideBusquedaEstado } from "./busqueda.mjs";
 import { loadDB, saveDB as guardarListadoDB, resetDB } from "./database.js";
 import { persona, familia, estado } from "./familias.js";
 import { actualizarTramoEdad, edadCumplida, menorDeEdad, TRAMOS_EDAD } from './edad.mjs';
@@ -457,8 +457,21 @@ function actualizarTotalesMensuales() {
     totals.innerHTML = totalesMensuales(mensual, totals.dataset.monthTotals, familias);
   });
 }
-function renderAltas() {
-  app.innerHTML = paginaAltas(mensual, familias, busquedaAltas, filtroAltas, { modo: modoAltas });
+function renderAltas(contenedor = app) {
+  contenedor.innerHTML = paginaAltas(mensual, familias, busquedaAltas, filtroAltas, {
+    modo: modoAltas, soloResultados: contenedor !== app, numeroDeReparto: edicionReparto ? numeroDeReparto : null,
+  });
+}
+function mostrarListadoRevision({ filtro = '', ids = null, incluirArchivadas = false }) {
+  familiasCoincidencia = ids;
+  busqueda = ''; numeroFamilia = ''; filtroEstado = filtro;
+  ocultarBajas = false; verArchivadas = incluirArchivadas;
+  fichaAbierta = false; posicionListado = null;
+  modoListado = 'personas';
+  vista = ultimaTrimestral = 'listado';
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  document.querySelector('#sectionNavigation [data-view="listado"][aria-current="page"]')?.focus({ preventScroll: true });
 }
 function renderAtenciones() {
   if (fechaAtenciones.slice(0, 7) !== mensual.mes) fechaAtenciones = fechaParaAtenciones(mensual.mes, todayISO());
@@ -531,6 +544,10 @@ function renderPendingActions() {
   summary.innerHTML = `Tareas <span class="pending-count">${actions.length}</span>`;
   const list = details.querySelector('[data-pending-list]');
   const familiasId = [...idsFamiliasPorRevisar(actions, findDuplicateGroups())];
+  const contadorCompacto = app.querySelector('[data-list-review-count]');
+  contadorCompacto.textContent = familiasId.length;
+  contadorCompacto.title = `${familiasId.length} familias por revisar`;
+  contadorCompacto.hidden = !familiasId.length;
   const botonVer = `<button type="button" class="secondary pending-show-families" data-pending-families="${esc(familiasId.join(','))}">Por revisar (${familiasId.length})</button>`;
   const grupos = [
     ['vigencia', 'Revisar vigencias'],
@@ -1280,17 +1297,31 @@ async function limpiarFilasVacias() {
   return true;
 }
 
+function adaptarHerramientasListado() {
+  const tools = app.querySelector('.list-tools-redesigned');
+  if (!tools) return;
+  const compacto = ventanaBajaListado.matches && typeof HTMLElement.prototype.showPopover === 'function';
+  app.toggleAttribute('data-list-compact', compacto);
+  for (const panel of tools.querySelectorAll('[data-list-compact-panel]')) {
+    const teniaFoco = compacto && !panel.hasAttribute('popover') && panel.contains(document.activeElement);
+    panel.toggleAttribute('popover', compacto);
+    if (teniaFoco) tools.querySelector(`[popovertarget="${panel.id}"]`).focus({ preventScroll: true });
+  }
+}
+
 function sincronizarEncabezadoTabla() {
   const tools = app.querySelector('.list-controls');
   const table = document.getElementById('beneficiaryTable');
   if (!tools || !table || typeof ResizeObserver === 'undefined') return;
   stickyToolsObserver?.disconnect();
   const update = () => {
-    const height = tools.getBoundingClientRect().height;
+    const { height, bottom } = tools.getBoundingClientRect();
     table.style.setProperty('--sticky-tools-height', `${height}px`);
+    tools.style.setProperty('--list-popover-top', `${bottom + 6}px`);
   };
   stickyToolsObserver = new ResizeObserver(update);
   stickyToolsObserver.observe(tools);
+  tools.addEventListener('beforetoggle', update, true);
   update();
 }
 
@@ -1368,6 +1399,7 @@ function renderListado() {
   <div class="list-print-heading"><img src="${companyLogo}" alt="Banco de Alimentos de Tenerife"><h2 id="listPrintTitle">Listado de beneficiarios · ${etiquetaTrimestre()}</h2><p id="listPrintFilters"></p></div>
   <div class="table-wrap" id="beneficiaryTable" tabindex="0" aria-label="Tabla de beneficiarios"><table class="list-table-design">${columnasAjustables(columnasListado)}<thead id="listHead"></thead><tbody id="rows"></tbody></table></div>
   <div class="list-bottom-bar"><p id="counter" class="list-counter" role="status"></p><div class="list-edit-history" role="group" aria-label="Historial de edición"><button type="button" class="secondary" data-action="undoListEdit" title="Deshacer último cambio (Ctrl+Z)" disabled>↶ Deshacer</button><button type="button" class="secondary" data-action="redoListEdit" title="Rehacer último cambio (Ctrl+Mayús+Z o Ctrl+Y)" disabled>↷ Rehacer</button></div><div class="list-table-navigation"><button class="secondary table-nav-button" data-action="tableStart" title="Ir al inicio de la tabla">↑ Inicio</button><button class="secondary table-nav-button" data-action="tableEnd" title="Ir al final de la tabla">↓ Final</button></div><div class="list-zoom-controls" role="group" aria-label="Tamaño de la tabla">${presentacionListado === 'tabla' ? '<button type="button" class="secondary" data-reset-column-widths disabled title="Restaurar anchos originales de las columnas">Restablecer anchos</button>' : ''}<button type="button" class="secondary" data-action="resetListZoom" title="Restablecer tamaño al 100 %" aria-label="Restablecer zoom al 100 %"><output id="listZoomValue">${zoomListado}%</output></button><button type="button" class="secondary" data-action="changeListZoom" data-zoom-step="-10" aria-label="Reducir zoom">−</button><input type="range" min="70" max="150" step="10" value="${zoomListado}" data-list-zoom aria-label="Zoom del listado" aria-describedby="listZoomValue"><button type="button" class="secondary" data-action="changeListZoom" data-zoom-step="10" aria-label="Aumentar zoom">+</button></div></div></section>`;
+  adaptarHerramientasListado();
   aplicarZoomListado(zoomListado);
   app.querySelector('.list-intro').textContent = presentacionListado === 'ficha'
     ? 'Cada fila muestra al titular de una familia. Puedes buscar por cualquier miembro y abrir su ficha.'
@@ -1391,6 +1423,21 @@ function coincideBusquedaPersona(persona, consulta) {
   if (texto.includes(consulta)) return true;
   if (consulta !== 'menor' && consulta !== 'menores') return false;
   return menorDeEdad(persona, finMes(mesListado));
+}
+
+function situacionListado(f) {
+  if (f.seguimiento?.inicio > mesListado) return 'desconocida';
+  return f.deAlta === false ? 'baja' : 'alta';
+}
+
+const etiquetasSituacionListado = { alta: 'De alta', baja: 'De baja', desconocida: 'Sin historial' };
+function coincideBusquedaEstadoFamilia(f, consulta, estadoTexto = estadoListado(f)[1]) {
+  return coincideBusquedaEstado(estadoTexto, consulta)
+    || coincideBusquedaEstado(etiquetasSituacionListado[situacionListado(f)], consulta);
+}
+
+function coincideBusquedaFamilia(f, consulta) {
+  return f.personas.some(p => coincideBusquedaPersona(p, consulta)) || coincideBusquedaEstadoFamilia(f, consulta);
 }
 
 function coincideEstado(f, idsRevision = null) {
@@ -1425,6 +1472,8 @@ function filterTable() {
   app.querySelector('.family-search')?.classList.toggle('filter-active', Boolean(numeroFamilia));
   app.querySelector('.text-search')?.classList.toggle('filter-active', Boolean(busqueda));
   app.querySelector('.list-show-all')?.setAttribute('aria-pressed', String(!hayFiltros));
+  const avisoFiltros = app.querySelector('[data-list-filters-active]');
+  if (avisoFiltros) avisoFiltros.hidden = !(ocultarBajas || verArchivadas || familiasCoincidencia || filtroEstado);
 
   if (modoListado === 'personas') {
     const listado = familiasEnListado();
@@ -1432,7 +1481,7 @@ function filterTable() {
     const all = listado.flatMap(f => f.personas.map(p => ({ f, p })));
     const visibles = listado.filter(f => (!ocultarBajas || f.deAlta !== false)
       && (!familiasCoincidencia || familiasCoincidencia.has(f.id)) && coincideEstado(f, idsRevision)
-      && coincideNumeroFamilia(f.numero, numeroFamilia) && (!q || f.personas.some(p => coincideBusquedaPersona(p, q)))
+      && coincideNumeroFamilia(f.numero, numeroFamilia) && (!q || coincideBusquedaFamilia(f, q))
       && (!buscarPorReparto || numeroDeReparto(f.personas.find(p => p.titular)) === repartoBuscado));
     const grupos = ordenarListado(visibles, (f, col) => {
       const titular = f.personas.find(p => p.titular) ?? f.personas[0];
@@ -1463,9 +1512,8 @@ function filterTable() {
       const primero = index === 0 || list[index - 1].f.id !== f.id;
       const ultimo = index === list.length - 1 || list[index + 1].f.id !== f.id;
       const pendientes = datosPendientesFamilia(f, new Date(), { referenciaEdad }).find(item => item.persona.id === p.id)?.campos ?? [];
-      const sinHistorial = mesListado < (f.seguimiento?.inicio ?? mesListado);
-      const situacion = sinHistorial ? 'desconocida' : f.deAlta === false ? 'baja' : 'alta';
-      const cambiarSituacion = sinHistorial
+      const situacion = situacionListado(f);
+      const cambiarSituacion = situacion === 'desconocida'
         ? '<span class="table-validity-unknown">Sin historial</span>'
         : `<button type="button" class="secondary family-active-button" data-action="changeListedFamily" data-id="${esc(f.id)}" data-next-active="${f.deAlta === false}" aria-label="${f.deAlta === false ? 'Dar de alta' : 'Dar de baja'} a la familia ${f.numero} desde ${esc(nombreMes(mesListado))}" title="${f.deAlta === false ? 'Dar de alta' : 'Dar de baja'} desde ${esc(nombreMes(mesListado))}">${icon('switch')}</button>`;
       const celda = campo => listCell(f, p, campo, pendientes, {
@@ -1474,7 +1522,7 @@ function filterTable() {
           ? `<div class="table-validity-actions" data-family-status="${situacion}">${cambiarSituacion}</div>` : '',
       });
       const [cl, tx] = p.titular ? estadoListado(f) : ['', ''];
-      const match = buscarPorReparto ? p.titular : q && coincideBusquedaPersona(p, q);
+      const match = buscarPorReparto ? p.titular : q && (coincideBusquedaPersona(p, q) || (p.titular && coincideBusquedaEstadoFamilia(f, q, tx)));
       const numeroCelda = !edicionReparto ? '' : p.titular
         ? `<td class="distribution-number-cell" data-distribution-number>${controlNumeroReparto(f, p, numeroDeReparto(p), historialListado())}</td>`
         : '<td aria-hidden="true"></td>';
@@ -1704,7 +1752,7 @@ async function borrarMiembroListado(familiaId, personaId) {
   familias = next;
   historialCeldas.registrar(f, copia, { mes: mesTrabajo, personaId });
   // No ocultar la familia si el único resultado de la búsqueda era la persona borrada.
-  if (!fichaAbierta && busqueda && !copia.personas.some(item => coincideBusquedaPersona(item, busqueda))) busqueda = '';
+  if (!fichaAbierta && busqueda && !coincideBusquedaEstadoFamilia(f, busqueda) && !coincideBusquedaFamilia(copia, busqueda)) busqueda = '';
   // Mantener el filtro mientras haya familias que todavía necesiten revisión.
   if (!fichaAbierta && filtroEstado && !familias.some(family => coincideEstado(family))) filtroEstado = '';
   setSaveState('Persona borrada. Puedes recuperarla con Deshacer.', 'saved');
@@ -1858,6 +1906,8 @@ function reportError(error) {
 }
 
 const app = document.getElementById("app");
+const ventanaBajaListado = matchMedia('(min-width: 600px) and (max-height: 740px)');
+ventanaBajaListado.addEventListener('change', adaptarHerramientasListado);
 const aplicarAnchosListado = habilitarAnchosListado(app, () => zoomListado / 100);
 document.getElementById('retryMonthlySave').addEventListener('click', async event => {
   const boton = event.currentTarget;
@@ -2064,7 +2114,7 @@ const actions = {
     if (!documentoReparto(titular?.documento)) return;
     numerosReparto = await cargarNumerosReparto();
     const anterior = numeroDeReparto(titular);
-    const aviso = anterior ? '\nEl número anterior seguirá reservado a este documento.' : '';
+    const aviso = anterior ? '\nPuedes liberar el número anterior con «Desvincular n.º de reparto» en el listado.' : '';
     const numero = await prompt(`N.º de reparto para el documento ${titular.documento}.${aviso}`, anterior ?? '');
     if (numero === null) return;
     numerosReparto = await guardarNumeroReparto(titular.documento, numero, anterior);
@@ -2077,6 +2127,20 @@ const actions = {
       (nuevoBoton ?? app.querySelector('[data-search]'))?.focus({ preventScroll: true });
     }
     setSaveState('Número de reparto guardado.', 'saved');
+  },
+  unlinkDistributionNumber: async () => {
+    if (!edicionReparto || historialListado()) return;
+    const valor = await prompt('Escribe el n.º de reparto que quieres desvincular.');
+    if (valor === null) return;
+    const numero = numeroRepartoValido(valor.trim().replace(/^@/, ''));
+    if (numero === null) throw new Error('Escribe un número entero mayor que cero.');
+    const { porNumero } = await cargarNumerosReparto();
+    const documento = porNumero.get(numero);
+    if (!documento) throw new Error(`El número ${numero} está libre.`);
+    if (!await confirm(`¿Desvincular el n.º de reparto ${numero} del documento ${documento}?\n\nEl número quedará libre para volver a asignarlo.`)) return;
+    numerosReparto = await liberarNumeroReparto(numero, documento);
+    if (vista === 'listado' && !fichaAbierta) filterTable();
+    setSaveState(`Número de reparto ${numero} desvinculado. Ya puedes volver a asignarlo.`, 'saved');
   },
   addFamilyNote: target => modificarCamposObservaciones(target),
   removeFamilyNote: target => modificarCamposObservaciones(target, true),
@@ -2233,18 +2297,12 @@ const actions = {
     await guardarMensual(); render();
   },
   openExcludedActiveListing: async () => {
-    if (filtroAltas !== 'altas-no-incluidas' || (!mensual.recuentoDesdeAltas && !mensual.recuentoDesdeAtenciones)) return;
+    if (vista === 'atenciones' && filtroAltas !== 'altas-no-incluidas') return;
+    if (!mensual.recuentoDesdeAltas && !mensual.recuentoDesdeAtenciones) return;
     const automatico = mensual.recuentoDesdeAltas && !mensual.cerrado;
     const ids = automatico ? null : new Set(filasAltasMensuales(mensual, familias).filter(esAltaNoIncluida).map(f => f.familia.id));
     if (await seleccionarMesListado(mensual.mes) === false) return;
-    familiasCoincidencia = ids;
-    busqueda = ''; numeroFamilia = ''; filtroEstado = automatico ? 'altas-no-incluidas' : '';
-    ocultarBajas = false; verArchivadas = false;
-    fichaAbierta = false; posicionListado = null;
-    modoListado = 'personas';
-    vista = ultimaTrimestral = 'listado';
-    render();
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    mostrarListadoRevision({ filtro: automatico ? 'altas-no-incluidas' : '', ids });
   },
   filterActiveFamilies: target => {
     busquedaAltas = '';
@@ -2267,16 +2325,10 @@ const actions = {
     const pendientes = familiasRevisionMensual(mensual);
     if (!pendientes.length) return;
     if (await seleccionarMesListado(mensual.mes) === false) return;
-    familiasCoincidencia = new Set(familias.filter(f => pendientes.some(a =>
+    const ids = new Set(familias.filter(f => pendientes.some(a =>
       a.familiaId ? a.familiaId === f.id : a.numero === (familiaEnMes(f, mensual.mes) ?? f).numero
     )).map(f => f.id));
-    busqueda = ''; numeroFamilia = ''; filtroEstado = '';
-    ocultarBajas = false; verArchivadas = true;
-    fichaAbierta = false; posicionListado = null;
-    modoListado = 'personas';
-    vista = ultimaTrimestral = 'listado';
-    render();
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    mostrarListadoRevision({ ids, incluirArchivadas: true });
   },
   activeFamily: async target => {
     if (await seleccionarMesListado(mensual.mes) === false) return;
@@ -2302,7 +2354,7 @@ const actions = {
     if (!resultados) return;
     modoAltas = target.dataset.mode;
     try { localStorage.setItem('gestor-beneficiarios-vista-altas', modoAltas); } catch { /* Sigue funcionando durante esta sesión. */ }
-    resultados.innerHTML = paginaAltas(mensual, familias, busquedaAltas, filtroAltas, { modo: modoAltas, soloResultados: true });
+    renderAltas(resultados);
     resultados.scrollTo(0, 0);
     const pagina = resultados.closest('.attendance-page');
     pagina.dataset.activeView = modoAltas === 'cuadricula' ? 'cuadricula' : 'lista';
@@ -2517,6 +2569,8 @@ async function handleActionClick(event) {
     if (!await listoParaSalirListado()) return;
     const menu = target.closest('.action-menu');
     if (menu) menu.open = false;
+    const panelListado = target.closest('.list-secondary-actions[popover]');
+    if (panelListado?.matches(':popover-open')) panelListado.hidePopover();
     const borrando = ['deleteFamily', 'deleteMember'].includes(target.dataset.action);
     if (borrando) { guardandoAlta = true; actualizarBotonesHistorial(); }
     try { await actions[target.dataset.action]?.(target); }

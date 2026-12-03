@@ -138,6 +138,11 @@
 .active-counts > button[data-warning="true"][aria-pressed="true"] { outline-color: #976600; }
 
 .active-family-results { scrollbar-gutter: stable; }
+.active-families-table[data-distribution] .active-family-holder { min-width: 160px; overflow-wrap: anywhere; }
+.active-families-table :is(th, td).active-family-distribution { width: 1%; min-width: 0; text-align: center; }
+@media screen and (max-width: 960px) {
+  #app[data-view="atenciones"] .active-families-table[data-distribution] .active-family-situation { white-space: normal; }
+}
 .active-family-results:has(> .active-family-grid) { background: #f3f6f8; }
 .active-family-grid {
   display: grid;
@@ -170,7 +175,8 @@
 .active-card-holder { display: block; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
 .active-card-document { display: flex; gap: 5px; margin-top: 3px; font-size: 12px; line-height: 1.3; }
 .active-card-document > :first-child { color: var(--report-muted); }
-.active-card-document > :last-child { min-width: 0; overflow-wrap: anywhere; }
+.active-card-document > :nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.active-card-distribution { flex: none; margin-inline-start: auto; white-space: nowrap; }
 .active-card-footer { margin-top: auto; padding-top: 6px; border-top: 1px solid var(--report-line); column-gap: 6px; }
 .active-card-members { color: var(--report-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .active-card-footer .active-family-actions { margin-inline-start: auto; gap: 5px; }
@@ -197,7 +203,19 @@
 .monthly-review .monthly-status { padding: 8px 12px; gap: 8px 10px; }
 .monthly-review .monthly-status-copy { font-size: 13px; flex-basis: 180px; overflow-wrap: anywhere; }
 .monthly-review .monthly-status-actions { flex-wrap: wrap; margin: 0; }
-.monthly-review .monthly-status-actions > button { white-space: normal; }
+.monthly-review .monthly-status-actions > button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-color: #245b7a;
+  background: #245b7a;
+  color: #fff;
+  font-weight: 700;
+  text-align: left;
+  white-space: normal;
+}
+.monthly-review .monthly-status-actions > button:hover { border-color: #153e55; background: #153e55; color: #fff; }
+.monthly-review .monthly-status-actions > button:active { border-color: #103247; background: #103247; }
+.monthly-status-actions > button .icon { flex: none; width: 15px; height: 15px; }
 
 .monthly-layout { grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); align-items: start; }
 .monthly-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }

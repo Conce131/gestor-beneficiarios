@@ -191,7 +191,7 @@ test('el aviso de Inicio comparte el acceso a las familias que impiden completar
     const f = familia('pendiente', 1);
     const mes = activarAltas(crearMensual('2026-10', 'Entidad'), [f]);
     for (const html of [paginaInicio([f], mes, [], []), paginaMensual(mes, {})]) {
-      assert.match(html, /data-action="reviewMonthlyFamilies">Revisar familias \(1\)/);
+      assert.match(html, /data-action="reviewMonthlyFamilies" aria-describedby="monthlyStatusNotice">.*Revisar en el listado/);
       assert.match(html, /class="monthly-status-details"><summary>Detalles<\/summary>/);
       assert.match(html, /fecha de nacimiento válida/);
     }

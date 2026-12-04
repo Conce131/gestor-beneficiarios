@@ -8,6 +8,7 @@ import { agregarObservacion, editarObservacion } from '../src/observaciones-fami
 const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false } });
 after(() => server.close());
 const { selectorVistaListado, directorioPersonas, fichaFamilia, estadoDerivacion, actualizarEstadoDerivacion, botonFichaFamilia } = await server.ssrLoadModule('/src/fichas-familia.js');
+const { actualizarIndicadoresFicha } = await server.ssrLoadModule('/src/indicador-ficha.js');
 const { listCell } = await server.ssrLoadModule('/src/listado-campos.js');
 const { herramientasListado } = await server.ssrLoadModule('/src/listado-herramientas.js');
 const hoy = new Date(2026, 9, 29, 12);
@@ -24,10 +25,24 @@ test('la edición de reparto ofrece el número del titular en su ficha y en el d
   const opciones = { hoy, numeroDeReparto: p => p.titular ? 104 : undefined };
   assert.match(directorioPersonas([f], '2026-10', opciones), /<td class="distribution-number">104<\/td>/);
   assert.doesNotMatch(directorioPersonas([f], '2026-10', { hoy }), /N\.º de reparto/);
-  assert.match(fichaFamilia(f, '2026-10', opciones), /data-action="editDistributionNumber"[^>]*>104<\/button>/);
+  const ficha = fichaFamilia(f, '2026-10', opciones);
+  assert.match(ficha, /data-action="editDistributionNumber"[^>]*>104<\/button>/);
+  assert.match(ficha, /<dt>Documento del titular<\/dt><dd data-record-holder-document>00123456A<\/dd>/);
+  assert.doesNotMatch(fichaFamilia(f, '2026-10', { hoy }), /data-record-holder-document/);
   const historica = fichaFamilia(f, '2026-10', { ...opciones, soloLectura: true });
   assert.match(historica, /class="distribution-number"[^>]*>104<\/span>/);
   assert.doesNotMatch(historica, /data-action="editDistributionNumber"/);
+});
+
+test('la cabecera permite dar de baja y de alta desde un botón visible', () => {
+  for (const [f, etiqueta] of [[familia, 'Dar de baja'], [otra, 'Dar de alta']]) {
+    const doc = documento(fichaFamilia(f, '2026-10', { hoy }));
+    const boton = elementos(doc, 'button', 'data-next-active')[0];
+    assert.equal(boton.parentNode.getAttribute('class'), 'family-detail-actions');
+    assert.equal(boton.textContent, etiqueta);
+    assert.equal(boton.getAttribute('data-next-active'), String(f.deAlta === false));
+    assert.match(boton.getAttribute('title'), /desde octubre de 2026/);
+  }
 });
 
 test('el selector ofrece dos vistas y marca la activa', () => {
@@ -77,6 +92,37 @@ test('el acceso desde la tabla abre la ficha de la familia y conserva la persona
   assert.equal(boton.getAttribute('data-person-id'), familia.personas[0].id);
   assert.match(boton.getAttribute('aria-label'), /ficha y observaciones/);
   assert.equal(boton.hasAttribute('disabled'), false);
+});
+
+test('el indicador resume datos existentes y cuenta los adjuntos de la derivación consultada', () => {
+  const f = { ...familia, observaciones: [
+    { tipo: 'telefono', valor: '600 000 000' },
+    { tipo: 'observacion', etiqueta: 'Etiqueta sin contenido', valor: '   ' },
+    { tipo: 'fecha', valor: '2026-10-25' }
+  ] };
+  const markup = documento(botonFichaFamilia(f, f.personas[0], { soloLectura: true }));
+  const acceso = markup.getElementsByTagName('button')[0];
+  assert.equal(acceso.getAttribute('data-ficha-notas'), 'teléfono,fecha anotada');
+  assert.equal(acceso.getAttribute('data-ficha-derivacion'), '2026-10-01');
+  assert.doesNotMatch(acceso.toString(), /600 000 000|Etiqueta sin contenido/);
+  const boton = {
+    dataset: { id: f.id, fichaAccion: 'Ver ficha', fichaNotas: 'teléfono,fecha anotada', fichaDerivacion: '2026-10-01' },
+    setAttribute: (atributo, valor) => acceso.setAttribute(atributo, valor),
+    removeAttribute: atributo => acceso.removeAttribute(atributo)
+  };
+  const adjuntos = new Map([[f.id, { total: 3, porFecha: { '2026-10-01': 1, '2026-09-01': 2 } }]]);
+  const contenedor = { querySelectorAll: () => [boton] };
+  actualizarIndicadoresFicha(contenedor, adjuntos);
+  assert.equal(boton.dataset.fichaResumen, 'Teléfono, fecha anotada y 1 archivo adjunto');
+  assert.match(acceso.getAttribute('aria-label'), /1 archivo adjunto/);
+  delete boton.dataset.fichaDerivacion;
+  actualizarIndicadoresFicha(contenedor, adjuntos);
+  assert.match(boton.dataset.fichaResumen, /3 archivos adjuntos/);
+  boton.dataset.fichaSinHistorial = 'true';
+  boton.dataset.fichaNotas = '';
+  actualizarIndicadoresFicha(contenedor, adjuntos);
+  assert.equal(boton.dataset.fichaResumen, undefined);
+  assert.equal(acceso.getAttribute('aria-label'), 'Ver ficha');
 });
 
 test('las observaciones anteriores se muestran en una entrada compacta, escapada y consultable', () => {
@@ -229,12 +275,52 @@ test('una ficha sin historial no presenta los datos de referencia como un alta c
 });
 
 test('actualizar el estado de una baja conserva el mes efectivo en la descripción', () => {
-  const etiqueta = { textContent: '' }, descripcion = { textContent: '' };
-  const bloque = { dataset: {}, querySelector: selector => selector === '[data-referral-label]' ? etiqueta : descripcion };
-  actualizarEstadoDerivacion({ querySelector: () => bloque }, { ...familia, deAlta: false, mesBaja: '2026-08' }, hoy);
+  const campos = new Map();
+  const bloque = { dataset: {}, querySelector(selector) {
+    if (!campos.has(selector)) campos.set(selector, { toggleAttribute() {} });
+    return campos.get(selector);
+  } };
+  const archivos = { dataset: {} };
+  actualizarEstadoDerivacion({ querySelector: selector => selector === '[data-referral-state]' ? bloque : archivos }, { ...familia, deAlta: false, mesBaja: '2026-08' }, hoy);
   assert.equal(bloque.dataset.referralState, 'inactive');
-  assert.equal(etiqueta.textContent, 'De baja');
-  assert.match(descripcion.textContent, /Baja desde agosto de 2026/);
+  assert.equal(campos.get('[data-referral-label]').textContent, 'De baja');
+  assert.match(campos.get('[data-referral-description]').textContent, /Baja desde agosto de 2026/);
+  assert.equal(campos.get('[data-referral-fact="derivacion"]').textContent, '01/10/2026');
+  assert.equal(campos.get('[data-referral-fact="cita"]').textContent, 'Sin cita registrada');
+  assert.equal(archivos.dataset.referralDate, '2026-10-01');
+});
+
+test('la ficha muestra el resumen antes del editor y solo permite adjuntar en el periodo de trabajo de escritorio', () => {
+  for (const [adjuntosDisponibles, soloLectura, permiteAdjuntar] of [[true, false, true], [true, true, false], [false, false, false]]) {
+    const doc = documento(fichaFamilia(familia, '2026-10', { hoy, adjuntosDisponibles, soloLectura }));
+    assert.deepEqual(elementos(doc, 'dd', 'data-referral-fact').map(el => el.textContent), ['01/10/2026', '31/12/2027', 'Sin cita registrada', 'Servicios Sociales']);
+    assert.equal(elementos(doc, 'button', 'data-action').some(el => el.getAttribute('data-action') === 'addReferralFile'), permiteAdjuntar);
+    const archivos = elementos(doc, 'section', 'data-referral-files')[0];
+    assert.equal(archivos?.getAttribute('data-referral-date'), adjuntosDisponibles ? '2026-10-01' : undefined);
+    const editor = [...doc.getElementsByTagName('details')].find(el => el.getAttribute('class') === 'record-referral-editor');
+    assert.equal(editor.hasAttribute('hidden'), soloLectura);
+    const hermanos = [...editor.parentNode.childNodes].filter(el => el.nodeType === 1);
+    assert.equal(hermanos[hermanos.indexOf(editor) - 1].tagName, 'dl');
+  }
+});
+
+test('el bloque inferior presenta los miembros y las anotaciones resumidos antes de editar', () => {
+  let f = agregarObservacion(familia, 'fecha', 'cita');
+  f = editarObservacion(f, 'cita', 'etiqueta', 'Cita con la entidad');
+  f = editarObservacion(f, 'cita', 'valor', '2026-11-06');
+  f = editarObservacion(f, 'cita', 'hora', '10:30');
+  const doc = documento(fichaFamilia(f, '2026-10', { hoy, adjuntosDisponibles: true }));
+  const titular = doc.getElementById('record-person-p1');
+  const resumen = titular.getElementsByTagName('summary')[0];
+  assert.equal(titular.hasAttribute('open'), false);
+  assert.match(resumen.textContent, /Alba Ensayo[\s\S]*Titular[\s\S]*PRUEBA[\s\S]*41 años/);
+  const cita = doc.getElementById('familyNote-cita-editor');
+  assert.equal(cita.hasAttribute('open'), false);
+  assert.match(cita.getElementsByTagName('summary')[0].textContent, /Cita con la entidad06\/11\/2026 · 10:30/);
+  const sinFecha = documento(fichaFamilia(editarObservacion(f, 'cita', 'valor', ''), '2026-10', { hoy }));
+  assert.match(sinFecha.getElementById('familyNote-cita-editor').getElementsByTagName('summary')[0].textContent, /— · 10:30/);
+  const lateral = doc.getElementsByTagName('aside')[0];
+  assert.deepEqual([...lateral.getElementsByTagName('h3')].map(el => el.textContent), ['Teléfonos y observaciones', 'Archivos de derivación']);
 });
 
 test('la ficha identifica errores de edad y escapa los datos introducidos', () => {

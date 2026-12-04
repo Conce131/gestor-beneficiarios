@@ -72,12 +72,24 @@ Las dos vistas utilizan los mismos registros, búsqueda, filtros, guardado autom
 validaciones y botones Deshacer / Rehacer. Puedes añadir y quitar miembros y cambiar
 altas y bajas desde la ficha. La vista elegida se recuerda en este navegador u
 ordenador. En un trimestre en consulta, los datos siguen siendo de solo lectura.
-La ficha presenta las personas en el bloque principal y reúne derivación, vigencia,
-origen, próxima cita, teléfonos y observaciones en **Seguimiento**. En pantallas
-estrechas, Seguimiento aparece debajo de las personas. El estado se resume en una
-etiqueta y sus explicaciones se despliegan con **Ver detalle del estado**.
-El menú de cabecera incluye Imprimir ficha, Dar de alta/baja y Borrar familia.
-**Imprimir ficha** imprime esa familia; **Excel** conserva
+Un punto azul en **Ver ficha** indica que hay teléfonos, observaciones, fechas o
+archivos adjuntos. Pasa el ratón por el botón o selecciónalo con el teclado para
+ver qué contiene la ficha.
+La ficha presenta **Derivación y vigencia** bajo el titular, con su estado, fecha
+de derivación, vencimiento, próxima cita y origen. **Editar derivación** muestra
+los campos que se guardan al salir de cada casilla y **Ver detalle del estado**
+explica el aviso. Debajo, los miembros aparecen en filas con su nombre,
+documento y edad. Abre una fila para editar sus datos. Los teléfonos, las
+observaciones y las fechas se consultan a la derecha, encima de los archivos.
+En la aplicación de escritorio, **Archivos de derivación → Adjuntar archivo**
+guarda una copia local de un PDF, JPG, PNG o WebP de hasta 20 MB. La ficha muestra
+las copias con la fecha de derivación que estaba anotada al adjuntarlas. Puedes
+abrirlas con el programa habitual o retirar la copia de la ficha. En un trimestre
+en consulta solo se pueden abrir los archivos de la derivación consultada.
+La cabecera muestra **Dar de baja** o **Dar de alta** según la situación de la
+familia, junto a **Imprimir**. El menú **Más acciones** contiene **Borrar familia**.
+En la edición Reparto, el número y el documento del titular aparecen juntos bajo
+su nombre. **Imprimir ficha** imprime esa familia; **Excel** conserva
 el contenido del trimestre, con independencia de la vista elegida.
 En **Teléfonos y observaciones** puedes usar **Teléfono**, **Observación** y **Fecha**
 para crear los campos que necesites, incluidos varios
@@ -887,6 +899,11 @@ ese archivo desde `Cargar Excel en este ordenador`. La carga pide confirmación
 antes de sustituir los datos locales. Se puede transportar el archivo en un USB.
 Conviene mantener una sola copia activa del listado y trasladarla antes de empezar
 a trabajar en el otro equipo; no existe sincronización ni mezcla automática de cambios.
+
+Para respaldar o trasladar también los archivos de derivación, copia la carpeta
+local de datos de la aplicación con el subdirectorio `adjuntos-derivacion`. El
+Excel trimestral transporta el listado. Los archivos adjuntos se guardan por
+separado y **Eliminar todos los datos de este ordenador** los borra también.
 
 Al generar el Excel desde Tauri, la aplicación pide dónde guardarlo y luego lo abre
 con el programa asociado a los archivos `.xlsx` del ordenador (por ejemplo, Excel o

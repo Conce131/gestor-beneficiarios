@@ -11,7 +11,9 @@ import { controlNumeroReparto } from './numero-reparto-view.js';
 import { documentoReparto, numeroRepartoValido } from './numeros-reparto.mjs';
 import { borrarNumerosReparto, cargarNumerosReparto, guardarNumeroReparto, liberarNumeroReparto } from './numeros-reparto-storage.js';
 import { etiquetasListado as listLabels, listCell, celdaOrigen, diasVigencia, controlEdad, edadListado } from './listado-campos.js';
-import { directorioPersonas, fichaFamilia, actualizarEstadoDerivacion, botonFichaFamilia, observacionesFamilia } from './fichas-familia.js';
+import { directorioPersonas, fichaFamilia, actualizarEstadoDerivacion, actualizarResumenPersona, actualizarResumenObservacion, botonFichaFamilia, observacionesFamilia } from './fichas-familia.js';
+import { borrarAdjuntosDerivacion, cargarAdjuntosDerivacion, gestionarAdjuntoDerivacion, resumirAdjuntosDerivacion } from './adjuntos-derivacion.js';
+import { actualizarIndicadoresFicha, prepararResumenFicha } from './indicador-ficha.js';
 import { entradasObservaciones, agregarObservacion, editarObservacion, quitarObservacion, textoObservaciones } from './observaciones-familia.mjs';
 import { loadImportReport, saveImportReport } from "./import-report.js";
 import { erroresFamilia, datosPendientesFamilia } from "./validacion.mjs";
@@ -25,7 +27,7 @@ import { editarPersona, eliminarMiembro } from "./edicion-listado.mjs";
 import { HistorialCeldas, mismaEstructura } from './historial-celdas.mjs';
 import { vigenciaAplicada, vigenciaProxima, vigenciaFueraDePlazo, citaVencida } from "./vigencia.mjs";
 import { coincideNumeroFamilia, analizarBusquedaListado, coincideBusquedaEstado } from "./busqueda.mjs";
-import { loadDB, saveDB as guardarListadoDB, resetDB } from "./database.js";
+import { loadDB, saveDB as guardarListadoDB, resetDB, depurarAdjuntosDerivacion } from "./database.js";
 import { persona, familia, estado } from "./familias.js";
 import { actualizarTramoEdad, edadCumplida, menorDeEdad, TRAMOS_EDAD } from './edad.mjs';
 import { caducada, esc, fmt } from "./utils.js";
@@ -138,6 +140,7 @@ function ordenarListado(list, valor) {
   });
 }
 let familias = [], vista = "inicio", editando = null;
+let adjuntosPorFamilia = new Map();
 const dateDrafts = new Map();
 let posicionListado = null;
 let familiasCoincidencia = null;
@@ -342,6 +345,7 @@ function etiquetaTrimestre() {
   return `${primero} – ${nombreMes(meses[2])}`;
 }
 function render() {
+  ocultarResumenFicha();
   listNotice('');
   document.getElementById("app").dataset.view = vista;
   document.getElementById("sectionNavigation").innerHTML = navegacion();
@@ -897,6 +901,14 @@ const notasPendientes = new Map();
 const historialCeldas = new HistorialCeldas();
 let listSaving = Promise.resolve(), guardandoAlta = false;
 const listDates = new Set(['nacimiento', 'derivacion', 'vigencia', 'proximaCita']);
+const editorFicha = ':is(.record-referral-editor,.record-person-entry,.record-note-entry)';
+function abrirEditorFicha(campo) {
+  const editor = campo?.closest(editorFicha);
+  if (editor) editor.open = true;
+}
+function restaurarEditoresFicha(ids) {
+  for (const id of ids) abrirEditorFicha(document.getElementById(id));
+}
 function claveNota(input) { return `${input.dataset.familyId}:${input.dataset.noteId}:${input.dataset.noteField}`; }
 async function guardarObservaciones(input) {
   if (!notasPendientes.has(claveNota(input))) return;
@@ -914,6 +926,7 @@ async function guardarObservaciones(input) {
     notasPendientes.delete(claveNota(input));
     input.removeAttribute('aria-invalid');
     input.setCustomValidity('');
+    actualizarResumenObservacion(input, copia);
     app.querySelector('[data-family-notes-print]').textContent = textoObservaciones(copia);
     listNotice('');
     const pendientes = notasPendientes.size || listDrafts.size;
@@ -921,6 +934,7 @@ async function guardarObservaciones(input) {
     actualizarBotonesHistorial();
   } catch (error) {
     input.setAttribute('aria-invalid', 'true');
+    abrirEditorFicha(input);
     const mensaje = `No se pudieron guardar las observaciones. ${error.message}`;
     input.setCustomValidity(mensaje);
     listNotice(mensaje);
@@ -942,8 +956,11 @@ async function modificarCamposObservaciones(target, quitar = false) {
     setSaveState('Guardando campos de observaciones…', 'saving');
     await saveDB(familias.map(f => f.id === copia.id ? copia : f));
     historialCeldas.registrar(original, copia, { mes: mesTrabajo, campo: 'observaciones', notaId, campoNota: 'valor' });
+    const abiertos = [...seccion.querySelectorAll('.record-note-entry[open]')].map(editor => editor.id);
     seccion.outerHTML = observacionesFamilia(copia);
-    const foco = quitar ? app.querySelector('[data-action="addFamilyNote"]') : app.querySelector(`[data-family-notes][data-note-id="${CSS.escape(notaId)}"]`);
+    restaurarEditoresFicha(abiertos);
+    const foco = quitar ? app.querySelector('[data-action="addFamilyNote"]') : app.querySelector(`[data-family-notes][data-note-id="${CSS.escape(notaId)}"][data-note-field="valor"]`);
+    abrirEditorFicha(foco);
     foco?.focus({ preventScroll: true });
     foco?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     setSaveState(quitar ? 'Campo eliminado. Puedes recuperarlo con Deshacer.' : 'Campo añadido y guardado.', 'saved');
@@ -1132,6 +1149,8 @@ async function guardarCelda(input) {
         const contenedor = app.querySelector(fichaAbierta ? '[data-distribution-number]'
           : `[data-row-person="${CSS.escape(titular.id)}"] [data-distribution-number]`);
         if (contenedor) contenedor.innerHTML = controlNumeroReparto(copia, titular, numeroDeReparto(titular));
+        const documento = app.querySelector('[data-record-holder-document]');
+        if (documento) documento.textContent = titular.documento || 'Sin documento';
       }
     }
     const referenciaEdad = finMes(mesListado);
@@ -1180,8 +1199,10 @@ async function guardarCelda(input) {
     const cabeceraFicha = app.querySelector(`[data-record-family="${CSS.escape(copia.id)}"]`);
     if (cabeceraFicha) {
       const titular = copia.personas.find(p => p.titular) ?? copia.personas[0];
+      const persona = copia.personas.find(p => p.id === input.dataset.personId);
       cabeceraFicha.querySelector('[data-record-holder]').textContent = [titular?.nombre, titular?.apellidos].filter(Boolean).join(' ') || 'Titular sin nombre';
       actualizarEstadoDerivacion(cabeceraFicha, copia, new Date(), { referenciaEdad });
+      actualizarResumenPersona(cabeceraFicha, copia, persona, referenciaEdad, pendientesDatos.find(item => item.persona.id === persona.id)?.campos ?? []);
       cabeceraFicha.querySelector('[data-record-members]').textContent = `${miembros} ${miembros === 1 ? 'miembro' : 'miembros'}`;
     }
     listNotice(listDrafts.size ? 'Hay otras casillas pendientes de corregir o guardar.' : '');
@@ -1193,6 +1214,7 @@ async function guardarCelda(input) {
     actualizarAvisoCampo(input);
     input.setAttribute('aria-invalid', 'true');
     input.setCustomValidity(error.message);
+    abrirEditorFicha(input);
     if (listDates.has(campo)) {
       input.closest('td')?.classList.add('cell-invalid');
       input.title = error.message;
@@ -1258,6 +1280,7 @@ async function recuperarEdicionListado(rehacer = false) {
     const campoRestaurado = (campo === 'observaciones' ? app.querySelector(`[data-family-notes][data-note-id="${CSS.escape(operacion.cambio.notaId ?? '')}"][data-note-field="${operacion.cambio.campoNota ?? 'valor'}"]`) ?? app.querySelector('[data-action="addFamilyNote"]') : app.querySelector(`[data-family-id="${CSS.escape(familiaId)}"][data-person-id="${CSS.escape(personaId ?? '')}"][data-list-field="${campo}"]`))
       ?? app.querySelector(`[data-family-id="${CSS.escape(familiaId)}"][data-person-id="${CSS.escape(personaId ?? '')}"]`)
       ?? app.querySelector(`[data-row-family="${CSS.escape(familiaId)}"] [data-action="openFamilyRecord"], [data-directory-family="${CSS.escape(familiaId)}"] .directory-open`);
+    abrirEditorFicha(campoRestaurado);
     (campoRestaurado ?? nuevaTabla).focus({ preventScroll: true });
     if (operacion.cambio.familia || operacion.cambio.miembros.length) campoRestaurado?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     setSaveState('Cambios guardados.', 'saved');
@@ -1331,7 +1354,7 @@ function renderImportar() {
   <p class="import-reassurance">Revisarás los cambios antes de confirmar.</p>
   <div class="notice import-warning"><strong>Usa el listado más reciente.</strong> Las familias que falten se darán de baja desde ${esc(nombreMes(mesTrabajo))}. Su historial se conserva.</div>
   <details class="backup-help"><summary>Qué archivo usar y cómo se actualiza</summary><div class="import-help-content"><p>Usa el Excel trimestral que se descarga desde Listado. El Excel de Resumen mensual no sirve para cargar familias.</p><p>Tu archivo original no se modifica. Las bajas anteriores no se reactivan y los números de familias archivadas siguen reservados.</p></div></details>
-  ${informeImportacion()}${isTauri() ? `<details class="owner-tools"><summary>Mantenimiento de datos</summary><p>Borra de este ordenador las familias, todos los resúmenes y repartos mensuales, el historial de importación y las copias de recuperación.</p><button type="button" class="danger" data-action="resetAllData">Eliminar todos los datos de este ordenador</button></details>` : ''}</section>`;
+  ${informeImportacion()}${isTauri() ? `<details class="owner-tools"><summary>Mantenimiento de datos</summary><p>Borra de este ordenador las familias, sus archivos de derivación, los resúmenes y repartos mensuales, el historial de importación y las copias de recuperación.</p><button type="button" class="danger" data-action="resetAllData">Eliminar todos los datos de este ordenador</button></details>` : ''}</section>`;
 }
 
 function avisoCambioTrimestre() {
@@ -1380,7 +1403,12 @@ function renderFicha() {
     return;
   }
   const version = familiaEnMes(original, mesListado);
-  app.innerHTML = fichaFamilia(version ?? original, mesListado, { soloLectura: historialListado() || !version, sinHistorial: !version, personaSeleccionada: personaFichaId, logo: companyLogo, trimestre: etiquetaTrimestre(), numeroDeReparto: edicionReparto ? numeroDeReparto : null });
+  const mismaFicha = app.querySelector('[data-record-family]')?.dataset.recordFamily === original.id;
+  const edicionDerivacion = mismaFicha && Boolean(app.querySelector('.record-referral-editor[open]'));
+  const abiertos = mismaFicha ? [...app.querySelectorAll('.record-person-entry[open],.record-note-entry[open]')].map(editor => editor.id) : [];
+  app.innerHTML = fichaFamilia(version ?? original, mesListado, { soloLectura: historialListado() || !version, sinHistorial: !version, personaSeleccionada: personaFichaId, logo: companyLogo, trimestre: etiquetaTrimestre(), numeroDeReparto: edicionReparto ? numeroDeReparto : null, adjuntosDisponibles: isTauri(), edicionDerivacion });
+  restaurarEditoresFicha(abiertos);
+  cargarAdjuntosDerivacion(app.querySelector('[data-referral-files]'));
   const guardado = document.getElementById('saveState');
   const indicadorFicha = app.querySelector('[data-record-save-state]');
   if (guardado && indicadorFicha) { indicadorFicha.textContent = guardado.textContent; indicadorFicha.title = guardado.title; indicadorFicha.dataset.status = guardado.dataset.status; }
@@ -1389,11 +1417,25 @@ function renderFicha() {
   renderExcelNotice();
   renderDuplicateAlert();
 }
+async function cargarIndicadoresAdjuntos(tabla) {
+  if (!isTauri() || !familias.length) return;
+  try {
+    const resumen = await resumirAdjuntosDerivacion(familias.map(familia => familia.id));
+    if (!tabla.isConnected) return;
+    adjuntosPorFamilia = resumen;
+    actualizarIndicadoresFicha(tabla, adjuntosPorFamilia);
+  } catch (error) {
+    console.warn('No se pudieron consultar los adjuntos del listado.', error);
+  }
+}
+
 function renderListado() {
+  ocultarResumenFicha();
   listNotice('');
   app.dataset.listView = presentacionListado;
   app.dataset.listScreen = fichaAbierta ? 'ficha' : 'listado';
   if (fichaAbierta) { renderFicha(); return; }
+  adjuntosPorFamilia = new Map();
   const bajasAnteriores = historialListado() ? [] : bajasTrimestreAnterior(familias, mesListado);
   app.innerHTML = `<section class="card list-print-card" aria-label="Listado de beneficiarios">${herramientasListado({ trimestre: etiquetaTrimestre(), mes: mesListado, numero: numeroLibre(familias), consulta: busqueda || (numeroFamilia ? `#${numeroFamilia.replace(/^#/, '')}` : ''), vista: presentacionListado, ocultarBajas, verArchivadas, soloLectura: historialListado(), bajasAnteriores: bajasAnteriores.length, avisoArchivadas: avisoCambioTrimestre(), edicionReparto })}
   <div class="list-print-heading"><img src="${companyLogo}" alt="Banco de Alimentos de Tenerife"><h2 id="listPrintTitle">Listado de beneficiarios · ${etiquetaTrimestre()}</h2><p id="listPrintFilters"></p></div>
@@ -1406,6 +1448,7 @@ function renderListado() {
     : 'Edita las casillas; los cambios se guardan al salir.';
   actualizarBotonesHistorial();
   filterTable();
+  cargarIndicadoresAdjuntos(document.getElementById('beneficiaryTable'));
   renderPendingActions();
   if (historialListado()) app.querySelectorAll('[data-list-field], [data-list-origin], [data-list-tramo], [data-action="newFamily"], [data-action="addFamilyPerson"], [data-action="deleteFamily"], [data-action="deleteMember"], [data-action="changeListedFamily"]').forEach(el => el.disabled = true);
   renderExcelNotice();
@@ -1460,6 +1503,7 @@ function listadoVacio(hayFiltros) {
   return `<div class="empty-state"><strong>${titulo}</strong><p>${mensaje}</p><div class="actions">${!familias.length ? `<button type="button" class="primary" data-action="newFamily" ${historialListado() ? 'disabled' : ''}>Añadir familia</button><button type="button" class="secondary" data-action="section" data-view="importar">Cargar Excel</button>` : `${hayFiltros ? '<button type="button" class="secondary" data-action="clearListFilters">Quitar filtros</button>' : ''}${ocultarBajas ? '<button type="button" class="secondary" data-action="toggleInactiveMode">Mostrar familias de baja</button>' : ''}`}</div></div>`;
 }
 function filterTable() {
+  ocultarResumenFicha();
   actualizarModoBajas();
   actualizarFiltrosRapidos();
   busqueda = (document.getElementById("search")?.value || "").trim();
@@ -1477,6 +1521,7 @@ function filterTable() {
 
   if (modoListado === 'personas') {
     const listado = familiasEnListado();
+    const soloLectura = historialListado();
     const idsRevision = ['pending', 'duplicates'].includes(filtroEstado) ? familiasPorRevisarListado(filtroEstado, listado) : null;
     const all = listado.flatMap(f => f.personas.map(p => ({ f, p })));
     const visibles = listado.filter(f => (!ocultarBajas || f.deAlta !== false)
@@ -1499,8 +1544,9 @@ function filterTable() {
       const contenedor = document.getElementById('beneficiaryTable');
       contenedor.classList.add('person-directory-wrap');
       contenedor.setAttribute('aria-label', 'Listado de familias por titular de la derivación. Abre una familia para consultar sus miembros.');
-      contenedor.innerHTML = grupos.length ? directorioPersonas(grupos, mesListado, { coincide: p => Boolean(q && coincideBusquedaPersona(p, q)), orden: ordenListado[modoListado], numeroDeReparto: edicionReparto ? numeroDeReparto : null })
+      contenedor.innerHTML = grupos.length ? directorioPersonas(grupos, mesListado, { coincide: p => Boolean(q && coincideBusquedaPersona(p, q)), orden: ordenListado[modoListado], numeroDeReparto: edicionReparto ? numeroDeReparto : null, soloLectura })
         : listadoVacio(hayFiltros);
+      actualizarIndicadoresFicha(contenedor, adjuntosPorFamilia);
       document.getElementById('counter').textContent = `Mostrando ${grupos.length} de ${listado.length} familias visibles · ${grupos.reduce((n, f) => n + f.personas.length, 0)} personas en los resultados`;
       actualizarMarcasDuplicadas();
       return;
@@ -1532,8 +1578,9 @@ function filterTable() {
       const eliminar = !p.titular
         ? `<button type="button" class="danger" data-action="deleteMember" data-id="${esc(f.id)}" data-person-id="${esc(p.id)}" aria-label="Borrar miembro de la familia ${f.numero}" title="Borrar esta persona">${icon('trash')}</button>`
         : '';
-      return `<tr data-row-family="${esc(f.id)}" data-row-person="${esc(p.id)}" class="family-group ${grupo % 2 ? 'group-tinted' : ''} ${primero ? 'family-start' : ''} ${ultimo ? 'family-end' : ''} ${p.titular ? 'titular-row' : ''} ${match ? 'search-match' : ''}">${primero ? `<td class="family-group-number ${f.personas.length === 1 ? 'family-single' : ''}" rowspan="${f.personas.length}"><div class="family-cell-layout"><div class="family-cell-info"><span class="family-number">#${f.numero}</span>${botonFichaFamilia(f, p)}</div></div></td><td class="family-group-members" rowspan="${f.personas.length}"><span data-family-member-count="${esc(f.id)}" aria-label="${miembrosContabilizados(f)} miembros en la familia ${f.numero}">${miembrosContabilizados(f)}</span></td>` : ''}<td class="list-actions-column"><div class="list-row-actions" role="group" aria-label="Acciones de ${p.titular ? 'la persona titular' : 'este miembro'} de la familia ${f.numero}">${acciones}${eliminar}</div></td>${celda('nombre')}${celda('apellidos')}${celda('documento')}${numeroCelda}${celda('nacimiento')}<td class="age-cell">${edadListado(f, p, referenciaEdad, historialListado())}</td>${celda('derivacion')}${celdaOrigen(f, p)}${celda('vigencia')}${celda('proximaCita')}<td data-person-status>${tx ? `<span class="badge ${cl}" title="${esc(p.titular || f.deAlta === false ? descripcionEstado(f) : 'Completa los datos resaltados de esta persona.')}">${tx}</span>` : ''}</td></tr>`;
+      return `<tr data-row-family="${esc(f.id)}" data-row-person="${esc(p.id)}" class="family-group ${grupo % 2 ? 'group-tinted' : ''} ${primero ? 'family-start' : ''} ${ultimo ? 'family-end' : ''} ${p.titular ? 'titular-row' : ''} ${match ? 'search-match' : ''}">${primero ? `<td class="family-group-number ${f.personas.length === 1 ? 'family-single' : ''}" rowspan="${f.personas.length}"><div class="family-cell-layout"><div class="family-cell-info"><span class="family-number">#${f.numero}</span>${botonFichaFamilia(f, p, { soloLectura, sinHistorial: situacion === 'desconocida' })}</div></div></td><td class="family-group-members" rowspan="${f.personas.length}"><span data-family-member-count="${esc(f.id)}" aria-label="${miembrosContabilizados(f)} miembros en la familia ${f.numero}">${miembrosContabilizados(f)}</span></td>` : ''}<td class="list-actions-column"><div class="list-row-actions" role="group" aria-label="Acciones de ${p.titular ? 'la persona titular' : 'este miembro'} de la familia ${f.numero}">${acciones}${eliminar}</div></td>${celda('nombre')}${celda('apellidos')}${celda('documento')}${numeroCelda}${celda('nacimiento')}<td class="age-cell">${edadListado(f, p, referenciaEdad, soloLectura)}</td>${celda('derivacion')}${celdaOrigen(f, p)}${celda('vigencia')}${celda('proximaCita')}<td data-person-status>${tx ? `<span class="badge ${cl}" title="${esc(p.titular || f.deAlta === false ? descripcionEstado(f) : 'Completa los datos resaltados de esta persona.')}">${tx}</span>` : ''}</td></tr>`;
     }).join('') || `<tr><td colspan="${columnasListado.length}" class="empty">${listadoVacio(hayFiltros)}</td></tr>`;
+    actualizarIndicadoresFicha(app, adjuntosPorFamilia);
     aplicarAnchosListado();
     if (historialListado()) app.querySelectorAll('[data-list-field], [data-list-origin], [data-list-tramo], [data-action="addFamilyPerson"], [data-action="deleteFamily"], [data-action="deleteMember"], [data-action="changeListedFamily"]').forEach(el => el.disabled = true);
     actualizarMarcasDuplicadas();
@@ -1581,7 +1628,7 @@ async function iniciarAlta(familiaId = null, cantidadMiembros = 1) {
     }
     listNotice('Las filas vacías no cuentan. Se eliminan al salir del listado o al generar el Excel; mientras editas puedes añadir varios miembros.');
     const mantenerPosicion = () => {
-      if (!posicion) return;
+      if (!posicion || fichaAbierta) return;
       const tabla = document.getElementById('beneficiaryTable');
       const fila = app.querySelector(`[data-row-family="${CSS.escape(familiaId)}"]`);
       if (!tabla || !fila) return;
@@ -1597,6 +1644,7 @@ async function iniciarAlta(familiaId = null, cantidadMiembros = 1) {
       if (posicion && !fichaAbierta) {
         return;
       }
+      abrirEditorFicha(input);
       input?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       input?.focus({ preventScroll: true });
     });
@@ -1906,6 +1954,7 @@ function reportError(error) {
 }
 
 const app = document.getElementById("app");
+const ocultarResumenFicha = prepararResumenFicha(app);
 const ventanaBajaListado = matchMedia('(min-width: 600px) and (max-height: 740px)');
 ventanaBajaListado.addEventListener('change', adaptarHerramientasListado);
 const aplicarAnchosListado = habilitarAnchosListado(app, () => zoomListado / 100);
@@ -2100,10 +2149,10 @@ const actions = {
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
     requestAnimationFrame(() => {
-      const persona = personaFichaId && app.querySelector(`[data-record-person-card][data-row-person="${CSS.escape(personaFichaId)}"]`);
+      const persona = personaFichaId && document.getElementById(`record-person-${personaFichaId}`);
       if (persona?.dataset.selectedPerson === 'true') {
         persona.scrollIntoView({ block: 'center' });
-        persona.querySelector('h4')?.focus({ preventScroll: true });
+        persona.querySelector('summary')?.focus({ preventScroll: true });
       } else app.querySelector('#familyDetailTitle')?.focus({ preventScroll: true });
     });
   },
@@ -2143,6 +2192,9 @@ const actions = {
     setSaveState(`Número de reparto ${numero} desvinculado. Ya puedes volver a asignarlo.`, 'saved');
   },
   addFamilyNote: target => modificarCamposObservaciones(target),
+  addReferralFile: target => gestionarAdjuntoDerivacion(target, confirm),
+  openReferralFile: target => gestionarAdjuntoDerivacion(target, confirm),
+  removeReferralFile: target => gestionarAdjuntoDerivacion(target, confirm),
   removeFamilyNote: target => modificarCamposObservaciones(target, true),
   backToDirectory: volverAlDirectorio,
   changeListZoom: target => aplicarZoomListado(zoomListado + Number(target.dataset.zoomStep)),
@@ -2177,6 +2229,7 @@ const actions = {
     if (!isTauri()) return;
     const confirmation = await prompt('Esto borrará todos los datos y las copias de recuperación de este ordenador. Escribe BORRAR para continuar:');
     if (confirmation !== 'BORRAR') return;
+    guardandoAlta = true;
     try {
       setSaveState('Borrando todos los datos…', 'saving');
       await resetDB();
@@ -2208,12 +2261,13 @@ const actions = {
       busqueda = ''; numeroFamilia = ''; filtroEstado = '';
       vista = 'listado';
       render();
+      await borrarAdjuntosDerivacion();
       setSaveState('Todos los datos de este ordenador se han eliminado.', 'saved');
     } catch (error) {
       console.error(error);
       setSaveState('No se pudieron eliminar todos los datos.', 'error');
-      alert(`No se pudieron eliminar todos los datos. ${error.message}`);
-    }
+      alert(`No se pudieron eliminar todos los datos. ${error.message ?? error}`);
+    } finally { guardandoAlta = false; }
   },
   activateWorkingQuarter: async () => {
     if (await seleccionarMesListado(mesListado, true) === false) return;
@@ -2609,6 +2663,12 @@ app.addEventListener('keydown', async event => {
 });
 // El espacio libre de una celda de la tabla también permite empezar a editar.
 app.addEventListener('click', event => {
+  const resumen = event.target.closest(`${editorFicha}[open] > summary`);
+  const invalido = resumen?.parentElement.querySelector('[aria-invalid="true"]');
+  if (invalido) {
+    event.preventDefault();
+    invalido.focus();
+  }
   if (event.target.closest('input, button, a, label, select, textarea, summary, details, [data-action]')) return;
   const celda = event.target.closest('#beneficiaryTable .list-table-design td.editable-cell');
   const campo = celda?.querySelector('input[data-list-field]');
@@ -3114,6 +3174,7 @@ app.addEventListener("focusout", event => {
 async function init() {
   try {
     familias = await loadDB();
+    await depurarAdjuntosDerivacion().catch(error => console.warn('No se pudieron depurar los archivos de expedientes borrados.', error));
     if (edicionReparto) numerosReparto = await cargarNumerosReparto();
     let seguimientoNuevo = false;
     familias = familias.map(f => { if (f.seguimiento) { validarSeguimiento(f.seguimiento); return f; } seguimientoNuevo = true; return iniciarSeguimiento(f, todayISO().slice(0, 7), 'migracion'); });

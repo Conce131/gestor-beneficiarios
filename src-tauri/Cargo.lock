@@ -1229,6 +1229,8 @@ name = "gestor-beneficiarios"
 version = "0.9.0-beta.4"
 dependencies = [
  "gtk",
+ "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

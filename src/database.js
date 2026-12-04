@@ -5,7 +5,7 @@
  * Los mensuales se guardan aparte: esta operación no los incluye.
  */
 import { openBrowserDatabase } from './browser-database.js';
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { load } from "@tauri-apps/plugin-store";
 
 const STORE = "familias";
@@ -80,6 +80,19 @@ export async function resetDB() {
   await recovery.save();
   // Borra también el almacén antiguo para que no se migre al abrir de nuevo.
   await saveBrowserDB([]);
+}
+
+export async function depurarAdjuntosDerivacion() {
+  if (!isTauri()) return;
+  // El historial de Deshacer es de sesión. Al iniciar, conservar tanto el
+  // listado confirmado como la copia de recuperación antes de retirar archivos.
+  const principal = await getDesktopStore();
+  const recuperacion = await getDesktopStore('familias-recuperacion.json');
+  const [actuales, anteriores] = await Promise.all([principal.get('familias'), recuperacion.get('familias')]);
+  if (!Array.isArray(actuales) || !Array.isArray(anteriores)) return;
+  const candidatas = [...actuales, ...anteriores];
+  if (candidatas.some(familia => !familia || typeof familia.id !== 'string')) return;
+  await invoke('depurar_adjuntos_derivacion', { conservadas: [...new Set(candidatas.map(familia => familia.id))] });
 }
 
 export async function loadDB() {

@@ -1,6 +1,7 @@
 import { erroresFamilia } from './validacion.mjs';
 import { errorProximaCita } from './vigencia.mjs';
 import { actualizarTramoEdad, edadCumplida, fechaLocal } from './edad.mjs';
+import { observacionesConNombresActuales } from './observaciones-familia.mjs';
 
 export function editarPersona(familia, personaId, campo, valor, hoy = new Date(), mes = fechaLocal(hoy).slice(0, 7)) {
   if (!['nombre', 'apellidos', 'documento', 'nacimiento', 'derivacion', 'vigencia', 'proximaCita', 'tramosEdad', 'menor', 'serviciosSociales'].includes(campo)) {
@@ -40,6 +41,7 @@ export function eliminarMiembro(familia, personaId) {
   if (familia.personas.filter(p => p.id === personaId).length !== 1) throw new Error('La persona tiene un identificador duplicado. No se ha borrado ningún dato.');
   if (persona.titular) throw new Error('No se puede borrar al titular desde su fila.');
   const copia = structuredClone(familia);
+  if (Array.isArray(copia.observaciones)) copia.observaciones = observacionesConNombresActuales(copia, personaId);
   copia.personas.splice(indice, 1);
   return copia;
 }

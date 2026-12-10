@@ -59,23 +59,6 @@
   #sectionNavigation button:focus-visible,#sectionNavigation summary:focus-visible{outline:3px solid #17364b;outline-offset:2px}
 
 
-  #app[data-view="inicio"] .home-panel-active .home-status-altas-no-incluidas{grid-column:1/-1}
-  #app[data-view="inicio"] .home-period{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-left:auto}
-  /* Los periodos usan los mismos controles que el resto de Inicio. */
-  #app[data-view="inicio"] .home-quarter,
-  #app[data-view="inicio"] .home-month-selector .month-picker>summary{position:static;display:flex;align-items:center;justify-content:space-between;gap:12px;width:220px;min-width:0;height:auto;min-height:44px;margin:0;padding:8px 12px;border:2px solid var(--home-border);border-radius:6px;background:#fff;color:var(--home-ink);font-family:inherit;font-size:.9375rem;font-weight:600;line-height:1.45;text-align:left}
-  #app[data-view="inicio"] .home-period .home-link .icon{width:20px;height:20px;margin:0;flex:none;color:inherit}
-  #app[data-view="inicio"] .home-quarter:hover,
-  #app[data-view="inicio"] .home-month-selector .month-picker>summary:hover,
-  #app[data-view="inicio"] .home-month-selector .month-picker[open]>summary{border-color:var(--home-pending-accent);background:var(--home-pending-soft)}
-  #app[data-view="inicio"] .home-month-selector{padding:0;border:0;margin:0;background:transparent}
-  #app[data-view="inicio"] .home-month-selector .month-field{width:220px;min-width:0;gap:0}
-  #app[data-view="inicio"] .home-month-selector .month-field>.visually-hidden{min-width:0}
-  #app[data-view="inicio"] .home-month-selector .month-entry>input.visually-hidden{width:1px;height:1px;min-width:0;padding:0;border:0}
-  #app[data-view="inicio"] .home-month-selector .month-picker{width:100%}
-  #app[data-view="inicio"] .month-picker-panel{left:auto;right:0;border:2px solid var(--home-border);border-radius:6px;color:var(--home-ink)}
-  #app[data-view="inicio"] .home-quarter:focus-visible,
-  #app[data-view="inicio"] .home-month-selector .month-picker>summary:focus-visible{outline:3px solid #101820;outline-offset:4px;box-shadow:0 0 0 4px #fff}
   .quarter-picker{position:relative}
   .quarter-picker>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;padding:6px 10px;border:1px solid #b9c3ca;border-radius:6px;background:#fff;color:#193f55;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
   .quarter-picker>summary::-webkit-details-marker{display:none}
@@ -179,16 +162,6 @@
   #app[data-view="listado"] .list-period-tools{margin-left:0;justify-content:flex-start}
 }
 
-@media screen {
-  .home-renewal-notice{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:20px;padding:16px 18px;border:2px solid var(--home-monthly-accent,#9a4514);border-radius:10px;background:var(--home-monthly-soft,#fff2e9);color:var(--home-ink)}
-  .home-renewal-notice>.icon{flex:none;width:26px;height:26px;color:var(--home-monthly-accent,#9a4514)}
-  .home-renewal-notice>div{flex:1 1 240px;min-width:0}
-  .home-renewal-notice h3{margin:0 0 4px;font-size:1.0625rem;line-height:1.4}
-  .home-renewal-notice p{margin:0;font-size:.9375rem;line-height:1.5}
-  .home-page .home-renewal-notice .home-link{border-color:var(--home-monthly-accent,#9a4514);font-weight:700}
-}
-@media (forced-colors:active){.home-renewal-notice{border-color:CanvasText}}
-
 /* Aviso común de revisión del mensual, con sus acciones en la misma franja. */
 .monthly-status{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border:1px solid #c7dfce;border-radius:6px;background:#eff7f1;color:#246438}
 .monthly-status[data-check="error"]{border-color:#e5c7c0;background:#fff4f1;color:#8b3227}
@@ -206,20 +179,6 @@
   .monthly-status{flex-wrap:wrap}
   .monthly-status .monthly-status-copy{flex-basis:calc(100% - 30px)}
   .monthly-status-actions{margin-left:25px;flex-wrap:wrap}
-}
-@media screen {
-  .home-panel-monthly .monthly-status{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:start;gap:8px 10px;margin:0 0 14px;padding:12px;border-color:var(--home-accent);background:#fff;color:var(--home-accent)}
-  .home-panel-monthly .monthly-status>.icon{margin-top:3px}
-  .home-panel-monthly .monthly-status .monthly-status-copy{font-size:.875rem;line-height:1.5;overflow-wrap:anywhere}
-  .home-panel-monthly .monthly-status-copy>strong{display:block;margin:0 0 3px}
-  .home-panel-monthly .monthly-status-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:8px;min-width:0;margin:0}
-  .home-panel-monthly .monthly-status .monthly-status-actions>button{flex:1 1 150px;min-width:0;min-height:36px;padding:6px 10px;background:#fff;color:var(--home-accent);border-color:var(--home-accent);font-size:.875rem;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
-  .home-panel-monthly .monthly-status .monthly-status-actions>button:hover{background:#fff;border-color:var(--home-hover);color:var(--home-hover)}
-  .home-panel-monthly .monthly-status-details{min-width:0;color:var(--home-accent);font-size:.875rem}
-  .home-panel-monthly .monthly-status-details>summary{min-height:36px;padding:6px 3px;line-height:1.5}
-  .home-panel-monthly .monthly-status-details[open]{flex-basis:100%}
-  .home-panel-monthly .monthly-status-details .help-panel{position:static;width:100%;max-width:100%;max-height:none;margin-top:4px;padding:8px 0 0;border:0;border-top:1px solid var(--home-accent);border-radius:0;background:#fff;box-shadow:none;color:var(--home-accent);overflow-wrap:anywhere}
-  .home-panel-monthly .monthly-status-details .help-panel p{font-size:.875rem;line-height:1.5;color:inherit}
 }
 @media print{
   .monthly-status-actions{display:none!important}

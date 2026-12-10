@@ -36,7 +36,7 @@ test('las excluidas incluyen archivadas, omiten fichas vacías y distinguen fami
     const datos = activarAltas(crearMensual('2026-10'), familias);
     for (const modo of ['tabla', 'cuadricula']) {
       const html = paginaAltas(datos, familias, '', 'excluidas', { modo });
-      assert.match(html, /data-filter="excluidas" aria-pressed="true"><span>Fuera del recuento mensual<\/span><strong>2<\/strong>/);
+      assert.match(html, /data-filter="excluidas" aria-pressed="true"><span>Fuera del mensual<\/span><strong>2<\/strong>/);
       assert.match(html, /data-active-row="archivada"/);
       assert.match(html, /data-active-row="futura" data-status="desconocida"|data-active-row="futura"[^>]*data-status="desconocida"/);
       assert.doesNotMatch(html, /data-active-row="alta"|data-active-row="vacia"/);
@@ -54,7 +54,10 @@ test('la pantalla explica las altas al cierre, identifica las cifras manuales y 
     const f = iniciarSeguimiento({ id: 'f-1', numero: 1, personas: [{ titular: true, nombre: '<img src=x>', nacimiento: '1980-01-01', vigencia: '2027-01-01' }] }, '2026-07');
     const baja = cambiarAlta(f, '2026-08', false);
     const datos = activarAltas(crearMensual('2026-08'), [baja]);
-    const html = paginaAltas(datos, [baja]);
+    const html = paginaAltas(datos, [baja], '', '', { meses: { [datos.mes]: datos } });
+    assert.match(html, /class="monthly-totals active-counts"/);
+    assert.match(html, /data-month-period/);
+    assert.match(html, /data-month-history><option[^]*?<option value="2026-08" selected/);
     assert.match(html, /31\/08\/2026/);
     assert.match(html, /prever los alimentos de septiembre de 2026/);
     assert.match(html, /No incluida/);

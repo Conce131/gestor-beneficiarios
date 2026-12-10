@@ -5,6 +5,7 @@ import { numeroRepartoValido } from './numeros-reparto.mjs';
 import { esc, fmt } from './utils.js';
 import { desplazarMes } from './periodos-trabajo.mjs';
 import { icon } from './icons.js';
+import { barraMensual } from './mensual-view.js';
 
 function situacionCierre({ familia, incluida, motivo, desconocida, fueraDeModelo }, automatico) {
   if (!familia) return 'Ficha no disponible';
@@ -66,7 +67,7 @@ function botonRecuento(total, etiqueta, valor, filtro) {
   return `<button type="button" class="monthly-total-tile" data-action="filterActiveFamilies" data-filter="${valor}" aria-pressed="${filtro === valor}"><span>${etiqueta}</span><strong>${total}</strong></button>`;
 }
 
-export function paginaAltas(datos, familias, consulta = '', filtro = '', { modo = 'tabla', soloResultados = false, numeroDeReparto = null } = {}) {
+export function paginaAltas(datos, familias, consulta = '', filtro = '', { modo = 'tabla', soloResultados = false, numeroDeReparto = null, meses = {} } = {}) {
   const cuadricula = modo === 'cuadricula';
   const tieneDetalle = datos.recuentoDesdeAltas || datos.recuentoDesdeAtenciones;
   const automatico = datos.recuentoDesdeAltas && !datos.cerrado;
@@ -119,22 +120,32 @@ export function paginaAltas(datos, familias, consulta = '', filtro = '', { modo 
   const abrirListado = filtro === 'altas-no-incluidas';
 
 
-  return `<section class="card attendance-page attendance-compact" data-active-view="${cuadricula ? 'cuadricula' : 'lista'}"><div class="attendance-heading monthly-section-heading"><div><p class="section-eyebrow">Mensual</p><h2>Altas y bajas <span class="attendance-heading-period monthly-section-period">· ${esc(nombreMes(datos.mes))}</span></h2><p>Recuento al ${fmt(finMes(datos.mes))}${prevision ? ` para prever los alimentos de ${esc(prevision)}` : ''}.</p></div><div class="monthly-section-actions"><button class="secondary" data-action="section" data-view="mensual">Resumen mensual</button></div></div>
-  ${datos.recuentoDesdeAltas && datos.historialIncompleto ? '<p class="notice monthly-section-notice" data-tone="error">No hay historial suficiente para reconstruir este mes. El Excel automático queda pendiente; conserva las cifras anteriores o utiliza el recuento manual.</p>' : ''}
-  ${avisoOrigen ? `<div class="notice monthly-section-notice" data-tone="info"><p>${avisoOrigen}</p>${!datos.recuentoDesdeAltas ? '<button class="secondary" data-action="useActiveFamilies">Usar recuento automático</button>' : ''}</div>` : ''}
-  <div class="active-counts" data-count-source="${tieneDetalle ? 'detalle' : 'manual'}" role="group" aria-label="Recuentos de familias">
+  return `<section class="card attendance-page attendance-compact" data-active-view="${cuadricula ? 'cuadricula' : 'lista'}" aria-labelledby="activeFamiliesTitle">
+  <div class="monthly-heading active-heading">
+    <div><h2 id="activeFamiliesTitle" tabindex="-1">Altas y bajas <span class="monthly-heading-period">${esc(nombreMes(datos.mes))}</span></h2>
+    <p>Recuento al ${fmt(finMes(datos.mes))}${prevision ? ` para prever los alimentos de ${esc(prevision)}` : ''}.</p></div>
+    ${barraMensual(datos, meses)}
+  </div>
+  <div class="monthly-totals active-counts" data-count-source="${tieneDetalle ? 'detalle' : 'manual'}" role="group" aria-label="Recuentos de familias">
     ${tieneDetalle ? botonRecuento(incluidas, 'Familias incluidas', 'incluidas', filtro) : `<div class="monthly-total-tile"><span>Familias en el resumen</span><strong>${incluidas}</strong></div>`}
     ${botonRecuento(estados.length, 'Total de familias', 'registradas', filtro)}
     ${botonRecuento(bajas, 'De baja', 'bajas', filtro)}
-    ${tieneDetalle ? `${botonRecuento(fueraMensual, 'Fuera del recuento mensual', 'excluidas', filtro)}
+    ${tieneDetalle ? `${botonRecuento(fueraMensual, 'Fuera del mensual', 'excluidas', filtro)}
     <button type="button" class="monthly-total-tile" data-action="reviewExcludedActiveFamilies" data-warning="${altasFuera > 0}" aria-pressed="${filtro === 'altas-no-incluidas'}" aria-label="Altas no incluidas: ${altasFuera} familias. Filtrar para revisar."><span>Altas no incluidas</span><strong>${altasFuera}</strong></button>` : ''}
   </div>
+  <div class="active-workspace">
+  ${datos.recuentoDesdeAltas && datos.historialIncompleto ? '<p class="notice monthly-section-notice" data-tone="error">No hay historial suficiente para reconstruir este mes. El Excel automático queda pendiente; conserva las cifras anteriores o utiliza el recuento manual.</p>' : ''}
+  ${avisoOrigen ? `<div class="notice monthly-section-notice" data-tone="info"><p>${avisoOrigen}</p>${!datos.recuentoDesdeAltas ? '<button class="secondary" data-action="useActiveFamilies">Usar recuento automático</button>' : ''}</div>` : ''}
   <div class="attendance-filters">
     <label>Buscar familia<span class="clearable-field"><input type="search" data-active-search value="${esc(consulta)}" ${numeroDeReparto ? 'placeholder="Familia, @reparto, nombre o documento" title="Ejemplo de búsqueda por número de reparto: @104"' : 'placeholder="Número, nombre o documento"'}><button type="button" class="field-clear" data-clear-field aria-label="Limpiar búsqueda" ${consulta ? '' : 'hidden'}>×</button></span></label>
     <label>Mostrar<select data-active-filter><option value="">Del trimestre</option><option value="registradas" ${filtro === 'registradas' ? 'selected' : ''}>Todas (incluye archivadas)</option><option value="altas" ${filtro === 'altas' ? 'selected' : ''}>De alta</option><option value="bajas" ${filtro === 'bajas' ? 'selected' : ''}>De baja (incluye archivadas)</option>${tieneDetalle ? `<option value="altas-no-incluidas" ${filtro === 'altas-no-incluidas' ? 'selected' : ''}>Altas no incluidas</option><option value="incluidas" ${filtro === 'incluidas' ? 'selected' : ''}>Incluidas en el mensual</option><option value="excluidas" ${filtro === 'excluidas' ? 'selected' : ''}>Fuera del mensual</option>` : ''}</select></label>
     ${tieneDetalle ? `<button type="button" class="secondary active-list-action" data-action="openExcludedActiveListing" ${abrirListado ? '' : 'disabled'} title="${abrirListado ? `Abrir todas las altas no incluidas de ${esc(nombreMes(datos.mes))} en el listado` : 'Selecciona Altas no incluidas para abrirlas en el listado'}">${icon('edit')} Ver en listado</button>` : ''}
     <div class="active-view-switch" role="group" aria-label="Vista de familias"><button type="button" class="secondary" data-action="activeView" data-mode="tabla" aria-pressed="${!cuadricula}">${icon('list')} Lista</button><button type="button" class="secondary" data-action="activeView" data-mode="cuadricula" aria-pressed="${cuadricula}">${icon('grid')} Cuadrícula</button></div>
   </div>
-  <details class="attendance-help"><summary>Cómo se cuentan las familias</summary><p>El recuento automático incluye las familias de alta con vigencia válida al cierre del mes. Entre el día 1 y el 90 de caducidad hace falta una cita entre el cierre y el último día de ese plazo. Las altas y bajas se aplican desde ${esc(nombreMes(datos.mes))}.</p></details>
-  <div class="table-wrap attendance-table-wrap active-family-results" tabindex="0" aria-label="Familias del mes">${resultados}</div></section>`;
+  <div class="active-workspace-actions">
+    <details class="attendance-help"><summary>Cómo se cuentan las familias</summary><p>El recuento automático incluye las familias de alta con vigencia válida al cierre del mes. Entre el día 1 y el 90 de caducidad hace falta una cita entre el cierre y el último día de ese plazo. Las altas y bajas se aplican desde ${esc(nombreMes(datos.mes))}.</p></details>
+    <button type="button" class="secondary" data-action="section" data-view="mensual" aria-label="Ver resumen mensual">Ver resumen</button>
+  </div>
+  <div class="table-wrap attendance-table-wrap active-family-results" tabindex="0" aria-label="Familias del mes">${resultados}</div>
+  </div></section>`;
 }

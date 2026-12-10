@@ -8,15 +8,17 @@ import { listCell, celdaOrigen, edadListado } from './listado-campos.js';
 import { menorDeEdad } from './edad.mjs';
 import { esc, fmt } from './utils.js';
 import { icon } from './icons.js';
-import { entradasObservaciones, tiposObservacion, textoObservaciones } from './observaciones-familia.mjs';
+import { entradasObservaciones, tiposObservacion, textoObservaciones, contactoTelefono } from './observaciones-familia.mjs';
 import { controlNumeroReparto } from './numero-reparto-view.js';
 import { adjuntosDerivacion } from './adjuntos-derivacion.js';
 import { atributosIndicadorFicha } from './indicador-ficha.js';
 
 const nombrePersona = p => [p?.nombre, p?.apellidos].filter(Boolean).join(' ') || (p?.menor && !p?.titular ? 'Menor sin nombre' : 'Persona sin nombre');
 
-function resumenObservacion(entrada) {
-  const etiqueta = entrada.etiqueta?.trim() || tiposObservacion[entrada.tipo];
+function resumenObservacion(familia, entrada) {
+  const { nombre, pendiente } = contactoTelefono(familia, entrada);
+  const etiqueta = [nombre, entrada.etiqueta?.trim(), pendiente && 'Revisar contacto'].filter(Boolean).join(' · ')
+    || tiposObservacion[entrada.tipo];
   const valor = entrada.tipo === 'fecha'
     ? `${fmt(entrada.valor)}${entrada.hora ? ` · ${entrada.hora}` : ''}`
     : entrada.valor || '—';
@@ -27,9 +29,58 @@ export function actualizarResumenObservacion(campo, familia) {
   const fila = campo.closest('.record-note-entry');
   const entrada = entradasObservaciones(familia).find(entrada => entrada.id === campo.dataset.noteId);
   if (!fila || !entrada) return;
-  const [etiqueta, valor] = resumenObservacion(entrada);
+  const [etiqueta, valor] = resumenObservacion(familia, entrada);
   fila.querySelector('[data-note-summary-label]').textContent = etiqueta;
   fila.querySelector('[data-note-summary-value]').textContent = valor;
+  if (campo.dataset.noteField === 'contacto') {
+    const nombre = fila.querySelector('[data-note-field="nombreContacto"]');
+    const contactoLibre = Boolean(entrada.contacto && !entrada.contacto.personaId);
+    nombre.parentElement.hidden = !contactoLibre;
+    nombre.value = contactoLibre ? entrada.contacto.nombre : '';
+    const elegida = campo.value;
+    for (const opcion of campo.options) opcion.defaultSelected = opcion.value === elegida;
+    campo.value = elegida;
+    if (!contactoTelefono(familia, entrada).pendiente) campo.querySelector('[data-contact-unavailable]')?.remove();
+  }
+}
+
+function nombreOpcionContacto(persona, indice) {
+  return `${nombrePersona(persona)} · ${persona.titular ? 'Titular' : `Miembro ${indice + 1}`}`;
+}
+
+export function actualizarContactosDeMiembro(ficha, familia, persona) {
+  const indice = familia.personas.findIndex(p => p.id === persona.id);
+  for (const selector of ficha.querySelectorAll('select[data-note-field="contacto"]')) {
+    const opcion = selector.querySelector(`option[value="persona:${CSS.escape(persona.id)}"]`);
+    if (!opcion) continue;
+    opcion.textContent = nombreOpcionContacto(persona, indice);
+    const telefono = selector.closest('.record-note-entry').querySelector('[data-note-field="valor"]');
+    actualizarResumenObservacion(telefono, familia);
+  }
+  ficha.querySelector('[data-family-notes-print]').textContent = textoObservaciones(familia);
+}
+
+function camposContacto(familia, entrada, id, atributos) {
+  const { nombre, pendiente } = contactoTelefono(familia, entrada);
+  const personaId = entrada.contacto?.personaId;
+  const contactoLibre = Boolean(entrada.contacto && !personaId);
+  const opciones = familia.personas.map((persona, indice) => {
+    if (!persona.id || familia.personas.filter(p => p.id === persona.id).length !== 1) return '';
+    return `<option value="persona:${esc(persona.id)}" ${persona.id === personaId ? 'selected' : ''}>${esc(nombreOpcionContacto(persona, indice))}</option>`;
+  }).join('');
+  return `<div class="record-note-contact">
+      <label for="${esc(id)}-contacto">Contacto</label>
+      <select id="${esc(id)}-contacto" ${atributos} data-note-field="contacto">
+        <option value="" ${entrada.contacto ? '' : 'selected'}>Sin asignar</option>
+        ${pendiente ? `<option value="persona:${esc(personaId)}" data-contact-unavailable selected disabled>${esc(nombre || 'Miembro')} · Revisar contacto</option>` : ''}
+        <optgroup label="Miembros de la familia">${opciones}</optgroup>
+        <option value="otro" ${contactoLibre ? 'selected' : ''}>Otro contacto</option>
+      </select>
+    </div>
+    <div class="record-note-contact-name" ${contactoLibre ? '' : 'hidden'}>
+      <label for="${esc(id)}-nombreContacto">Nombre del contacto</label>
+      <input id="${esc(id)}-nombreContacto" type="text" ${atributos} data-note-field="nombreContacto" value="${esc(contactoLibre ? nombre : '')}">
+    </div>`;
 }
 
 export function observacionesFamilia(f, { soloLectura = false } = {}) {
@@ -37,17 +88,21 @@ export function observacionesFamilia(f, { soloLectura = false } = {}) {
   const desactivado = soloLectura ? 'disabled' : '';
   const filas = entradas.map((e, i) => {
     const id = `familyNote-${e.id}`;
-    const atributos = `data-family-notes data-family-id="${esc(f.id)}" data-note-id="${esc(e.id)}" data-note-field="valor" aria-describedby="familyNotesHelp" ${desactivado}`;
+    const atributos = `data-family-notes data-family-id="${esc(f.id)}" data-note-id="${esc(e.id)}" ${desactivado}`;
+    const atributosValor = `${atributos} data-note-field="valor" aria-describedby="familyNotesHelp"`;
     const campo = e.tipo === 'observacion'
-      ? `<textarea id="${esc(id)}" ${atributos} rows="2" placeholder="Escribe una observación…">${esc(e.valor)}</textarea>`
-      : `<input id="${esc(id)}" type="${e.tipo === 'telefono' ? 'tel' : 'date'}" ${atributos} value="${esc(e.valor)}" ${e.tipo === 'telefono' ? 'placeholder="Número de teléfono" autocomplete="off"' : 'min="0001-01-01" max="9999-12-31"'}>`;
-    const [etiqueta, valor] = resumenObservacion(e);
+      ? `<textarea id="${esc(id)}" ${atributosValor} rows="2" placeholder="Escribe una observación…">${esc(e.valor)}</textarea>`
+      : `<input id="${esc(id)}" type="${e.tipo === 'telefono' ? 'tel' : 'date'}" ${atributosValor} value="${esc(e.valor)}" ${e.tipo === 'telefono' ? 'placeholder="Número de teléfono" autocomplete="off"' : 'min="0001-01-01" max="9999-12-31"'}>`;
+    const esTelefono = e.tipo === 'telefono';
+    const [etiqueta, valor] = resumenObservacion(f, e);
+    const etiquetaOpcional = `<div class="record-note-title"><label for="${esc(id)}-etiqueta">Etiqueta opcional</label><input id="${esc(id)}-etiqueta" type="text" ${atributos} data-note-field="etiqueta" value="${esc(e.etiqueta ?? '')}"></div>`;
     return `<details class="record-note-entry" id="${esc(id)}-editor" data-note-entry="${esc(e.id)}" data-note-type="${esc(e.tipo)}">
       <summary><span><strong data-note-summary-label>${esc(etiqueta)}</strong><span data-note-summary-value>${esc(valor)}</span></span>${icon(soloLectura ? 'eye' : 'edit')}</summary>
       <div class="record-note-fields">
-        <div class="record-note-title"><label for="${esc(id)}-etiqueta">Etiqueta opcional</label><input id="${esc(id)}-etiqueta" type="text" data-family-notes data-family-id="${esc(f.id)}" data-note-id="${esc(e.id)}" data-note-field="etiqueta" value="${esc(e.etiqueta ?? '')}" ${desactivado}></div>
+        ${esTelefono ? '' : etiquetaOpcional}
         <div class="record-note-value"><label for="${esc(id)}">${tiposObservacion[e.tipo]}</label>${campo}</div>
-        ${e.tipo === 'fecha' ? `<div class="record-note-time"><label for="${esc(id)}-hora">Hora (opcional)</label><input id="${esc(id)}-hora" type="time" data-family-notes data-family-id="${esc(f.id)}" data-note-id="${esc(e.id)}" data-note-field="hora" value="${esc(e.hora ?? '')}" ${desactivado}></div>` : ''}
+        ${esTelefono ? `${camposContacto(f, e, id, atributos)}${etiquetaOpcional}` : ''}
+        ${e.tipo === 'fecha' ? `<div class="record-note-time"><label for="${esc(id)}-hora">Hora (opcional)</label><input id="${esc(id)}-hora" type="time" ${atributos} data-note-field="hora" value="${esc(e.hora ?? '')}"></div>` : ''}
         <button type="button" class="danger record-note-remove" data-action="removeFamilyNote" data-id="${esc(f.id)}" data-note-id="${esc(e.id)}" aria-label="Quitar ${tiposObservacion[e.tipo].toLocaleLowerCase('es')} ${i + 1}" title="Quitar campo" ${desactivado}>${icon('trash')}</button>
       </div>
     </details>`;
@@ -98,11 +153,15 @@ export function selectorVistaListado(vista) {
   return `<div class="list-view-switch" role="group" aria-label="Vista del listado"><button type="button" class="secondary" data-action="listView" data-mode="tabla" aria-pressed="${vista === 'tabla'}">${icon('list')} Tabla</button><button type="button" class="secondary" data-action="listView" data-mode="ficha" aria-pressed="${vista === 'ficha'}">${icon('grid')} Familias</button></div>`;
 }
 
+export function columnasDirectorio(edicionReparto) {
+  return [['numero', 'Familia'], ...(edicionReparto ? [['numeroReparto', 'N.º de reparto']] : []), ['nombre', 'Titular'], ['documento', 'Documento'], ['miembros', 'Miembros'], ['edad', 'Edad'], ['vigencia', 'Vigencia'], ['estado', 'Estado'], ['alta', 'Situación']];
+}
+
 export function directorioPersonas(familias, mes, { hoy = new Date(), coincide = () => false, orden = { columna: 'numero', direccion: 1 }, numeroDeReparto = null, soloLectura = false } = {}) {
-  const columnas = [['numero', 'Familia'], ...(numeroDeReparto ? [['numeroReparto', 'N.º de reparto']] : []), ['nombre', 'Titular'], ['miembros', 'Miembros'], ['edad', 'Edad'], ['vigencia', 'Vigencia'], ['estado', 'Estado'], ['alta', 'Situación']];
-  const cabecera = columnas.map(([campo, etiqueta]) => {
-    const activa = campo && orden.columna === campo;
-    return `<th scope="col" ${campo ? `aria-sort="${activa ? orden.direccion === 1 ? 'ascending' : 'descending' : 'none'}"` : ''}>${campo ? `<button type="button" class="column-sort" data-action="sortColumn" data-column="${campo}" aria-pressed="${Boolean(activa)}">${etiqueta} <span aria-hidden="true">${activa ? orden.direccion === 1 ? '↑' : '↓' : '↕'}</span></button>` : etiqueta}</th>`;
+  const cabecera = columnasDirectorio(Boolean(numeroDeReparto)).map(([campo, etiqueta]) => {
+    if (campo === 'documento') return `<th scope="col" class="directory-print-document" data-list-col="${campo}">${etiqueta}</th>`;
+    const activa = orden.columna === campo;
+    return `<th scope="col" data-list-col="${campo}" aria-sort="${activa ? orden.direccion === 1 ? 'ascending' : 'descending' : 'none'}"><button type="button" class="column-sort" data-action="sortColumn" data-column="${campo}" aria-pressed="${activa}">${etiqueta} <span aria-hidden="true">${activa ? orden.direccion === 1 ? '↑' : '↓' : '↕'}</span></button></th>`;
   }).join('');
   const filas = filasAltas(familias, mes).map(({ familia: f, incluida, desconocida = false }) => {
     const titular = f.personas.find(p => p.titular) ?? f.personas[0];
@@ -113,9 +172,19 @@ export function directorioPersonas(familias, mes, { hoy = new Date(), coincide =
     const otros = coincidencias.filter(persona => !persona.titular);
     const [clase, texto] = estado(f, hoy, { referenciaEdad: finMes(mes) });
     const miembros = miembrosContabilizados(f);
-    const reparto = numeroDeReparto ? `<td class="distribution-number">${numeroDeReparto(titular) ?? '—'}</td>` : '';
+    const reparto = numeroDeReparto ? `<td class="distribution-number" data-list-col="numeroReparto">${numeroDeReparto(titular) ?? '—'}</td>` : '';
     const acceso = atributosIndicadorFicha(f, `Ver ficha de la familia ${f.numero}, ${nombrePersona(p)}`, { soloLectura, sinHistorial: desconocida });
-    return `<tr class="directory-person ${incluida ? 'attendance-marked' : ''} ${coincidencias.length ? 'directory-match' : ''}" data-directory-person="${esc(seleccionada.id)}" data-directory-family="${esc(f.id)}" data-family-status="${f.deAlta === false ? 'baja' : 'alta'}" data-included="${incluida}" data-action="openFamilyRecord" data-id="${esc(f.id)}" data-person-id="${esc(seleccionada.id)}"><td class="attendance-family-number">#${f.numero}</td>${reparto}<td class="directory-name active-family-holder"><strong>${esc(nombrePersona(p))}</strong><small>${esc(p.documento || 'Sin documento')}</small>${otros.length ? `<small class="directory-match-note">Coincide con: ${otros.map(persona => esc(nombrePersona(persona))).join(', ')}</small>` : ''}</td><td class="attendance-members" aria-label="${miembros} ${miembros === 1 ? 'miembro' : 'miembros'}">${miembros}</td><td>${edadListado(f, p, finMes(mes), true)}</td><td>${esc(fmt(vigenciaAplicada(titular)) || '—')}</td><td><span class="badge ${clase}" title="${esc(descripcionEstado(f, hoy))}">${texto}</span></td><td><span class="directory-situation" data-active="${!desconocida && f.deAlta !== false}" data-unknown="${desconocida}">${desconocida ? 'Sin historial' : f.deAlta === false ? `De baja${f.mesBaja ? ` · ${nombreMes(f.mesBaja)}` : ''}` : 'De alta'}</span></td><td><button type="button" class="secondary directory-open" data-action="openFamilyRecord" data-id="${esc(f.id)}" data-person-id="${esc(seleccionada.id)}" ${acceso}>Ver ficha ${icon('back')}</button></td></tr>`;
+    return `<tr class="directory-person ${incluida ? 'attendance-marked' : ''} ${coincidencias.length ? 'directory-match' : ''}" data-directory-person="${esc(seleccionada.id)}" data-directory-family="${esc(f.id)}" data-family-status="${f.deAlta === false ? 'baja' : 'alta'}" data-included="${incluida}" data-action="openFamilyRecord" data-id="${esc(f.id)}" data-person-id="${esc(seleccionada.id)}">
+      <td class="attendance-family-number" data-list-col="numero">#${f.numero}</td>${reparto}
+      <td class="directory-name active-family-holder" data-list-col="nombre"><strong>${esc(nombrePersona(p))}</strong><small class="directory-document-on-screen">${esc(p.documento || 'Sin documento')}</small>${otros.length ? `<small class="directory-match-note">Coincide con: ${otros.map(persona => esc(nombrePersona(persona))).join(', ')}</small>` : ''}</td>
+      <td class="directory-print-document" data-list-col="documento">${esc(p.documento || '—')}</td>
+      <td class="attendance-members" data-list-col="miembros" aria-label="${miembros} ${miembros === 1 ? 'miembro' : 'miembros'}">${miembros}</td>
+      <td data-list-col="edad">${edadListado(f, p, finMes(mes), true)}</td>
+      <td data-list-col="vigencia">${esc(fmt(vigenciaAplicada(titular)) || '—')}</td>
+      <td data-list-col="estado"><span class="badge ${clase}" title="${esc(descripcionEstado(f, hoy))}">${texto}</span></td>
+      <td data-list-col="alta"><span class="directory-situation" data-active="${!desconocida && f.deAlta !== false}" data-unknown="${desconocida}">${desconocida ? 'Sin historial' : f.deAlta === false ? `De baja${f.mesBaja ? ` · ${nombreMes(f.mesBaja)}` : ''}` : 'De alta'}</span></td>
+      <td><button type="button" class="secondary directory-open" data-action="openFamilyRecord" data-id="${esc(f.id)}" data-person-id="${esc(seleccionada.id)}" ${acceso}>Ver ficha ${icon('back')}</button></td>
+    </tr>`;
   }).join('');
   return `<table class="person-directory attendance-table active-families-table"><thead><tr>${cabecera}<th scope="col">Acciones</th></tr></thead><tbody>${filas}</tbody></table>`;
 }

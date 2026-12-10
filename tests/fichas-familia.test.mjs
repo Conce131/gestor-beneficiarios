@@ -23,7 +23,7 @@ const elementos = (doc, tag, atributo) => [...doc.getElementsByTagName(tag)].fil
 test('la edición de reparto ofrece el número del titular en su ficha y en el directorio', () => {
   const f = { ...familia, personas: [{ ...familia.personas[0], documento: '00123456A' }, familia.personas[1]] };
   const opciones = { hoy, numeroDeReparto: p => p.titular ? 104 : undefined };
-  assert.match(directorioPersonas([f], '2026-10', opciones), /<td class="distribution-number">104<\/td>/);
+  assert.match(directorioPersonas([f], '2026-10', opciones), /<td class="distribution-number" data-list-col="numeroReparto">104<\/td>/);
   assert.doesNotMatch(directorioPersonas([f], '2026-10', { hoy }), /N\.º de reparto/);
   const ficha = fichaFamilia(f, '2026-10', opciones);
   assert.match(ficha, /data-action="editDistributionNumber"[^>]*>104<\/button>/);
@@ -152,6 +152,9 @@ test('la ficha ofrece los tres tipos de campo, varios teléfonos y fecha con hor
   f = agregarObservacion(f, 'observacion', 'o1');
   f = agregarObservacion(f, 'fecha', 'd1');
   f = editarObservacion(f, 't1', 'valor', '+34 600123456');
+  f = editarObservacion(f, 't1', 'contacto', 'persona:p1');
+  f = editarObservacion(f, 't2', 'contacto', 'otro');
+  f = editarObservacion(f, 't2', 'nombreContacto', 'Carmen, vecina');
   f = editarObservacion(f, 'd1', 'valor', '2026-11-05');
   f = editarObservacion(f, 'd1', 'hora', '10:30');
   for (const soloLectura of [false, true]) {
@@ -160,8 +163,15 @@ test('la ficha ofrece los tres tipos de campo, varios teléfonos y fecha con hor
     const altas = botones.filter(b => b.getAttribute('data-action') === 'addFamilyNote');
     assert.deepEqual(altas.map(b => b.getAttribute('data-note-type')), ['telefono', 'observacion', 'fecha']);
     assert.equal(botones.filter(b => b.getAttribute('data-action') === 'removeFamilyNote').length, 4);
-    const campos = [...elementos(doc, 'input', 'data-family-notes'), ...elementos(doc, 'textarea', 'data-family-notes')];
-    assert.equal(campos.length, 9);
+    const contactos = elementos(doc, 'select', 'data-family-notes');
+    const campos = [...elementos(doc, 'input', 'data-family-notes'), ...elementos(doc, 'textarea', 'data-family-notes'), ...contactos];
+    assert.equal(campos.length, 13);
+    const valorSeleccionado = select => elementos(select, 'option', 'selected')[0].getAttribute('value');
+    assert.deepEqual(contactos.map(valorSeleccionado), ['persona:p1', 'otro']);
+    const nombresLibres = campos.filter(c => c.getAttribute('data-note-field') === 'nombreContacto');
+    assert.ok(nombresLibres[0].parentNode.hasAttribute('hidden'));
+    assert.ok(!nombresLibres[1].parentNode.hasAttribute('hidden'));
+    assert.equal(nombresLibres[1].getAttribute('value'), 'Carmen, vecina');
     assert.deepEqual(campos.filter(c => c.getAttribute('type') === 'tel').map(c => c.getAttribute('data-note-id')), ['t1', 't2']);
     assert.equal(campos.find(c => c.getAttribute('type') === 'date').getAttribute('value'), '2026-11-05');
     const hora = campos.find(c => c.getAttribute('type') === 'time');
@@ -172,7 +182,21 @@ test('la ficha ofrece los tres tipos de campo, varios teléfonos y fecha con hor
     assert.ok(botones.filter(b => ['addFamilyNote', 'removeFamilyNote'].includes(b.getAttribute('data-action'))).every(b => b.hasAttribute('disabled') === soloLectura));
     assert.ok(campos.every(c => [...doc.getElementsByTagName('label')].some(l => l.getAttribute('for') === c.getAttribute('id'))));
     assert.equal(new Set(campos.map(c => c.getAttribute('id'))).size, campos.length);
+    assert.match(elementos(doc, 'div', 'data-family-notes-print')[0].textContent, /N.º de teléfono \(Alba Ensayo\): \+34 600123456/);
     assert.match(elementos(doc, 'div', 'data-family-notes-print')[0].textContent, /Fecha: 05\/11\/2026 · 10:30/);
+  }
+});
+
+test('la ficha muestra el requisito del documento después de la casilla', () => {
+  const doc = documento(fichaFamilia(familia, '2026-10', { hoy }));
+  const campos = elementos(doc, 'input', 'data-list-field').filter(el => el.getAttribute('data-list-field') === 'documento');
+  assert.equal(campos.length, 2);
+  for (const [indice, campo] of campos.entries()) {
+    const hijos = [...campo.parentNode.childNodes].filter(el => el.nodeType === 1);
+    const ayuda = hijos[hijos.indexOf(campo) + 1];
+    assert.equal(hijos[0].textContent, 'Documento');
+    assert.equal(ayuda.textContent, indice === 0 ? '(obligatorio)' : '(opcional)');
+    assert.ok(campo.getAttribute('aria-describedby').split(' ').includes(ayuda.getAttribute('id')));
   }
 });
 
@@ -184,8 +208,9 @@ test('el directorio muestra una fila por titular y el número de miembros', () =
   assert.equal(filas.length, 2);
   assert.deepEqual(filas.map(fila => [fila.getAttribute('data-id'), fila.getAttribute('data-person-id')]), [['f1', 'p1'], ['f2', 'p3']]);
   assert.ok(filas.every(fila => fila.getAttribute('data-action') === 'openFamilyRecord'));
-  assert.equal(filas[0].getElementsByTagName('td')[2].getAttribute('aria-label'), '2 miembros');
-  assert.equal(filas[0].getElementsByTagName('td')[1].getElementsByTagName('small')[0].textContent, 'PRUEBA');
+  const celdas = elementos(filas[0], 'td', 'data-list-col');
+  assert.equal(celdas.find(td => td.getAttribute('data-list-col') === 'miembros').getAttribute('aria-label'), '2 miembros');
+  assert.equal(celdas.find(td => td.getAttribute('data-list-col') === 'nombre').getElementsByTagName('small')[0].textContent, 'PRUEBA');
   const botones = elementos(doc, 'button', 'data-person-id');
   assert.equal(botones.length, 2);
   assert.ok(botones.every(b => b.textContent.includes('Ver ficha')));
@@ -234,7 +259,8 @@ test('tabla y ficha editan los mismos campos y valores con etiquetas accesibles'
     const f = elementos(ficha, 'input', 'data-list-field')[0];
     for (const atributo of ['data-list-field', 'data-family-id', 'data-person-id', 'value']) assert.equal(t.getAttribute(atributo), f.getAttribute(atributo));
     assert.ok([...ficha.getElementsByTagName('label')].some(label => label.getAttribute('for') === f.getAttribute('id')));
-    assert.ok(ficha.getElementById(f.getAttribute('aria-describedby')));
+    const descripciones = f.getAttribute('aria-describedby').split(' ');
+    assert.ok(descripciones.every(id => ficha.getElementById(id)));
   }
 });
 
@@ -339,6 +365,21 @@ test('el directorio destaca a quien coincide con la búsqueda sin editar ni excl
   assert.equal(filas.length, 1);
   assert.match(filas[0].textContent, /Alba Ensayo.*PRUEBA.*Coincide con: Menor sin nombre/);
   assert.deepEqual(filas.filter(fila => fila.getAttribute('class').includes('directory-match')).map(fila => fila.getAttribute('data-person-id')), ['p2']);
+});
+
+test('el directorio alinea las columnas seleccionables e imprime el documento separado del titular', () => {
+  for (const opciones of [{ hoy }, { hoy, numeroDeReparto: () => 104 }]) {
+    const doc = documento(directorioPersonas([familia], '2026-10', opciones));
+    const cabeceras = elementos(doc, 'th', 'data-list-col').map(celda => celda.getAttribute('data-list-col'));
+    const celdas = elementos(doc, 'td', 'data-list-col');
+    assert.deepEqual(celdas.map(celda => celda.getAttribute('data-list-col')), cabeceras);
+    const nombre = celdas.find(celda => celda.getAttribute('data-list-col') === 'nombre');
+    assert.equal(nombre.getElementsByTagName('strong')[0].textContent, 'Alba Ensayo');
+    assert.equal(nombre.getElementsByTagName('small')[0].getAttribute('class'), 'directory-document-on-screen');
+    const documentoImpreso = celdas.find(celda => celda.getAttribute('data-list-col') === 'documento');
+    assert.equal(documentoImpreso.getAttribute('class'), 'directory-print-document');
+    assert.equal(documentoImpreso.textContent, 'PRUEBA');
+  }
 });
 
 test('el estado de derivación depende de sus fechas, sin mezclar datos personales pendientes', () => {

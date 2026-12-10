@@ -9,6 +9,7 @@ import { diaFecha, motivoExclusion, vigenciaAplicada } from './vigencia.mjs';
 import { tieneDatosBeneficiario, resumen } from './reparto.mjs';
 import { MAX_MIEMBROS_MENSUAL, personaParaRecuento, recuentoAtenciones, validarAtenciones } from './atenciones.mjs';
 import { registrosRecuentoMensual } from './mensual.mjs';
+import { observacionesConNombresActuales } from './observaciones-familia.mjs';
 
 const mesValido = m => typeof m === 'string' && /^(?:19|[2-9]\d)\d{2}-(?:0[1-9]|1[0-2])$/.test(m);
 export function finMes(mes) {
@@ -56,6 +57,26 @@ export function mesBajaFamilia(familia, mes) {
     alta = estado.alta;
   }
   return baja;
+}
+
+export function movimientosFamiliasPorMes(familias) {
+  const movimientos = new Map();
+  function contar(mes, tipo) {
+    if (!movimientos.has(mes)) movimientos.set(mes, { altas: 0, bajas: 0 });
+    movimientos.get(mes)[tipo]++;
+  }
+  for (const f of familias) {
+    const s = f.seguimiento;
+    if (!s || (!f.personas.some(tieneDatosBeneficiario) && !s.versiones.some(v => v.personas.some(tieneDatosBeneficiario)))) continue;
+    // El inicio conserva el alta de una ficha nueva aunque luego cause baja ese mes.
+    if (s.origen === 'alta') contar(s.inicio, 'altas');
+    let altaAnterior = s.origen === 'alta' || s.origen === 'migracion' ? true : undefined;
+    for (const { mes, alta } of [...s.estados].sort((a, b) => a.mes.localeCompare(b.mes))) {
+      if (alta !== altaAnterior) contar(mes, alta ? 'altas' : 'bajas');
+      altaAnterior = alta;
+    }
+  }
+  return movimientos;
 }
 
 /** Ficha vigente y estado del mes; null sin participación. Compatibilidad con versiones sin migrar. */
@@ -205,22 +226,32 @@ function incorporarBajaImportada(base, importada, mes) {
   return cambiarAlta(base, baja, false);
 }
 
-function conservarConfirmaciones(personas, anteriores) {
+function conservarDatosPersonales(personas, anteriores) {
   const normalizar = valor => String(valor ?? '').trim().toLocaleLowerCase('es');
-  const identificar = p => {
-    if (p.titular) return 'titular';
+  const identificar = (p, exigeIdentidad) => {
+    if (!exigeIdentidad && p.titular) return 'titular';
     const documento = normalizar(p.documento);
     if (documento) return `doc:${documento}`;
     const nombre = [normalizar(p.nombre), normalizar(p.apellidos)].join(' ').trim();
-    return nombre || p.nacimiento ? `persona:${nombre}|${p.nacimiento ?? ''}` : '';
+    const nacimiento = p.nacimiento ?? '';
+    const identificable = exigeIdentidad ? nombre && nacimiento : nombre || nacimiento;
+    return identificable ? `persona:${nombre}|${nacimiento}` : '';
+  };
+  const encontrar = (p, exigeIdentidad) => {
+    const identidad = identificar(p, exigeIdentidad);
+    if (!identidad || personas.filter(persona => identificar(persona, exigeIdentidad) === identidad).length !== 1) return;
+    const coincidencias = anteriores.filter(persona => identificar(persona, exigeIdentidad) === identidad);
+    if (coincidencias.length === 1) return coincidencias[0];
   };
   return personas.map(p => {
-    const identidad = identificar(p);
-    if (!identidad || personas.filter(persona => identificar(persona) === identidad).length !== 1) return p;
-    const coincidencias = anteriores.filter(persona => identificar(persona) === identidad);
-    if (coincidencias.length !== 1 || !coincidencias[0].tramosEdad) return p;
-    const porMes = new Map([...coincidencias[0].tramosEdad, ...(p.tramosEdad ?? [])].map(tramo => [tramo.mes, tramo]));
-    return { ...p, tramosEdad: [...porMes.values()] };
+    const id = encontrar(p, true)?.id;
+    const idDisponible = id && anteriores.filter(persona => persona.id === id).length === 1
+      && !personas.some(persona => persona !== p && persona.id === id);
+    const anterior = encontrar(p, false);
+    const actual = idDisponible ? { ...p, id } : p;
+    if (!anterior?.tramosEdad) return actual;
+    const porMes = new Map([...anterior.tramosEdad, ...(p.tramosEdad ?? [])].map(tramo => [tramo.mes, tramo]));
+    return { ...actual, tramosEdad: [...porMes.values()] };
   });
 }
 
@@ -240,8 +271,8 @@ export function incorporarImportacion(anteriores, importadas, mes) {
       return incorporarBajaImportada(iniciarSeguimiento(f, inicio, 'importacion'), f, mes);
     }
     usadas.add(anterior.id);
-    const base = { ...f, id: anterior.id, observaciones: anterior.observaciones ?? '',
-      personas: conservarConfirmaciones(f.personas, anterior.personas),
+    const base = { ...f, id: anterior.id, observaciones: observacionesConNombresActuales(anterior) ?? '',
+      personas: conservarDatosPersonales(f.personas, anterior.personas),
       seguimiento: structuredClone(iniciarSeguimiento(anterior, mes).seguimiento) };
     return incorporarBajaImportada(base, f, mes);
   });

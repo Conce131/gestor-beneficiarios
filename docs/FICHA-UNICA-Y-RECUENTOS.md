@@ -22,9 +22,9 @@ No hay botones ni avisos de abrir o cerrar meses. Consultar un resumen anterior
 mantiene sus cifras guardadas. Las fichas siguen actualizadas; sus correcciones
 no recalculan los resúmenes conservados.
 
-Si hay que corregir un resumen anterior, el bloque de recuento pregunta si se
-quieren recalcular las cifras con las fichas actuales. «Recalcular cifras» pide
-confirmación. «Opciones del recuento» permite editarlas manualmente. También
+Si hay que corregir un resumen anterior, abre «Opciones del recuento» y pulsa
+«Recalcular cifras». La aplicación pide confirmación antes de usar las fichas
+actuales. El mismo menú permite editar las cifras manualmente. También
 se pueden corregir la entidad y las cantidades del reparto mediante el guardado
 habitual. Pasar al siguiente mes vuelve a conservar ese resumen. Si el siguiente
 mes ya está guardado, se recuperan sus cifras y cantidades en lugar de sustituirlas.

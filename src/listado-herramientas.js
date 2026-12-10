@@ -14,7 +14,7 @@ export function herramientasListado({ trimestre, numero, consulta = '', vista = 
           <button type="button" class="secondary list-compact-trigger" popovertarget="listActionPanel">${icon('more')} Más</button>
           <div class="list-secondary-actions" id="listActionPanel" data-list-compact-panel role="region" aria-label="Más acciones del listado">
             <button type="button" class="secondary" data-action="exportExcel" title="Generar Excel trimestral">${icon('excel')} Excel</button>
-            <button type="button" class="secondary" data-action="printListado">${icon('print')} Imprimir listado</button>
+            <button type="button" class="secondary" data-action="printListado" aria-haspopup="dialog">${icon('print')} Imprimir listado</button>
             ${edicionReparto ? `<button type="button" class="secondary" data-action="unlinkDistributionNumber" ${soloLectura ? 'disabled' : ''}>Desvincular n.º de reparto</button>` : ''}
             <details class="status-legend"><summary>${icon('help')} Ayuda del listado</summary><div class="help-panel">
       <h3>Buscar y editar familias</h3>

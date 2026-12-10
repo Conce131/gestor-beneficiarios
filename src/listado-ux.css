@@ -358,8 +358,61 @@
 .list-print-card .distribution-number-button {min-height:26px;padding:2px 8px;font-size:12px}
 .record-distribution-number {display:inline-flex;align-items:center;gap:5px}
 @media screen { .record-distribution-number .cell-print {display:none} }
+
+@media screen {
+  .list-print-dialog {
+    width: 500px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 22px;
+    border: 0;
+    border-radius: 10px;
+    color: var(--ui-ink);
+    box-shadow: 0 12px 40px #193f5540;
+  }
+  .list-print-dialog::backdrop {background:#193f5570}
+  .list-print-dialog h2 {margin:0 0 6px;font-size:22px}
+  .list-print-dialog p {margin:0;color:var(--ui-muted);font-size:13px;line-height:1.5}
+  .list-print-options {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:2px 8px;
+    margin:14px 0 10px;
+    padding:6px;
+    border:1px solid var(--ui-line);
+    border-radius:6px;
+    background:var(--ui-surface);
+  }
+  .list-print-options label {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    min-height:36px;
+    margin:0;
+    padding:6px 8px;
+    border-radius:4px;
+    font-weight:normal;
+    cursor:pointer;
+  }
+  .list-print-options label:hover {background:#e8eef2}
+  .list-print-options input {flex:none;width:16px;height:16px;margin:0;accent-color:#245b7a}
+  .list-print-dialog-tools {display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+  .list-print-dialog-tools button {min-height:34px;padding:6px 10px;font-size:13px}
+  .list-print-dialog-tools p:empty {display:none}
+  .list-print-dialog .actions {justify-content:flex-end;margin-top:16px}
+  .person-directory .directory-print-document {display:none}
+}
+@media screen and (max-width:400px) {
+  .list-print-dialog {padding:16px}
+  .list-print-options {gap:2px}
+  .list-print-options label {min-height:42px}
+}
 @media print {
   .list-table-design colgroup, .list-column-resize, .distribution-number-button {display:none!important}
   #beneficiaryTable :is(.list-table-design,.person-directory) .column-sort {margin-inline:auto}
   #beneficiaryTable .list-table-design .column-sort .list-heading-full {display:inline;font:inherit}
+  .list-print-dialog,
+  #app[data-list-screen="listado"] :is(.list-edit-history,.directory-document-on-screen,.directory-match-note,.empty-state,.list-table-design td.empty) {display:none!important}
+  #beneficiaryTable .person-directory .active-family-holder {min-width:0}
+  #beneficiaryTable .person-directory .directory-situation {white-space:normal}
 }

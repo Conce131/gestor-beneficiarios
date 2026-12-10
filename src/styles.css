@@ -563,7 +563,6 @@ input[aria-invalid="true"]{border-color:#b00020;background:#fff8f8}
   body:has(#app[data-view="mensual"]) main{display:flex;flex:1;min-height:0;width:100%;max-width:none;margin:0;padding:8px 16px}
   #app[data-view="mensual"]{display:flex;flex:1;flex-direction:column;align-items:center;gap:8px;min-height:0;min-width:0}
   body:has(#app[data-view="mensual"]) .page-nav{display:none}
-  #app[data-view="mensual"]>.excel-notice{position:fixed;z-index:60;right:20px;bottom:18px;width:min(560px,calc(100vw - 40px));max-height:30vh;overflow:auto;margin:0;box-shadow:0 4px 16px #193f5530}
 }
 @media screen and (max-width:650px){
   body:has(#app[data-view="mensual"]) main{padding:6px 8px}

@@ -22,9 +22,34 @@ test('Inicio muestra enero como trimestre de trabajo y diciembre como cierre men
     assert.match(html, /1\.º trimestre de 2027/);
     assert.match(html, /Mes de cierre: diciembre de 2026/);
     assert.match(html, /data-home-month/);
+    assert.match(html, /value="grafico" data-home-movements checked/);
+    assert.equal([...html.matchAll(/class="home-movement-ring" aria-hidden="true" data-empty/g)].length, 2);
+    const enero = familia('enero', 1, '2027-01');
+    const diciembre = cambiarAlta(familia('diciembre', 2, '2026-11'), '2026-12', false);
+    const febrero = cambiarAlta(familia('febrero', 3, '2026-12'), '2027-02', false);
+    const inicio = paginaInicio([enero, diciembre, febrero], crearMensual('2026-12', 'Entidad'), [], [], { mesTrabajo: '2027-01' });
+    const secciones = [...new DOMParser().parseFromString(inicio, 'text/html').getElementsByTagName('section')];
+    const recuento = titulo => {
+      const seccion = secciones.find(s => s.getAttribute('aria-labelledby') === titulo);
+      const etiquetas = [...seccion.getElementsByTagName('dt')].map(dt => dt.textContent);
+      assert.deepEqual(etiquetas, ['Familias', 'Beneficiarios', 'Altas', 'Bajas']);
+      const recuento = [...seccion.getElementsByTagName('dl')].find(dl => dl.getAttribute('class') === 'home-counts');
+      const movimientos = [...seccion.getElementsByTagName('dl')].find(dl => dl.getAttribute('class') === 'home-movement-legend');
+      assert.deepEqual([...recuento.getElementsByTagName('dt')].map(dt => dt.textContent), ['Familias', 'Beneficiarios']);
+      assert.deepEqual([...movimientos.getElementsByTagName('dt')].map(dt => dt.textContent), ['Altas', 'Bajas']);
+      const anillo = [...seccion.getElementsByTagName('div')].find(div => div.getAttribute('class') === 'home-movement-ring');
+      assert.equal(anillo.getAttribute('style'), '--proporcion-altas:50%');
+      assert.equal(anillo.getElementsByTagName('strong')[0].textContent, '2');
+      return [...seccion.getElementsByTagName('dd')].map(dd => dd.textContent);
+    };
+    assert.deepEqual(recuento('homeMonthlyTitle'), ['0', '0', '1', '1']);
+    assert.deepEqual(recuento('homeQuarterTitle'), ['2', '4', '1', '1']);
+    assert.match(inicio, /data-view="resumen"[^>]*>Ver resumen trimestral/);
     const conCitas = paginaInicio([], crearMensual('2026-12', 'Entidad'), [], [], { citasProximas: 3 });
     assert.match(conCitas, /data-home-filter="upcomingAppointment"[^>]*>[\s\S]*?<span>Citas próximas<\/span><strong>3<\/strong>/);
     assert.match(conCitas, /Citas de hoy y los próximos 7 días/);
+    assert.doesNotMatch(conCitas, /data-home-filter="(?:overdue|pastAppointment|incomplete|altas-no-incluidas)"/);
+    assert.match(paginaInicio([], crearMensual('2026-12', 'Entidad'), [], [], { mostrarGrafico: false }), /value="cifras" data-home-movements checked/);
 
     assert.match(html, /class="month-picker"/);
   } finally { await server.close(); }
@@ -74,7 +99,7 @@ test('inicio respeta las cifras manuales y muestra los problemas que impiden gen
     assert.match(html, /Recuento manual guardado/);
     assert.match(html, /data-home-filter="nueva"/);
     assert.match(html, /data-view="mensual"/);
-    assert.match(html, /data-view="reparto"/);
+    assert.doesNotMatch(html, /data-view="reparto"/);
     assert.match(html, /octubre de 2026/);
     mes.edades[3] = 6;
     assert.doesNotMatch(paginaInicio([], mes, [], []), /Listo para generar Excel|Sin beneficiarios este mes/);
@@ -100,7 +125,7 @@ test('la cifra de familias por revisar abre el filtro del listado y el pie permi
     const { paginaInicio } = await server.ssrLoadModule('/src/inicio-view.js');
     const f = familia('pendiente', 1);
     const mes = crearMensual('2026-10', 'Entidad');
-    const pendientes = [{ tipo: 'datos', family: f }, { tipo: 'vigencia', family: f }];
+    const pendientes = [{ tipo: 'datos', family: f }, { tipo: 'datos', family: f }, { tipo: 'vigencia', family: f }];
     const documento = new DOMParser().parseFromString(paginaInicio([f], mes, pendientes, []), 'text/html');
     const botones = [...documento.getElementsByTagName('button')];
     const acceso = botones.find(boton => (boton.getAttribute('class') ?? '').split(' ').includes('home-main-value'));
@@ -112,7 +137,10 @@ test('la cifra de familias por revisar abre el filtro del listado y el pie permi
     const completo = botones.find(boton => boton.textContent.includes('Ver listado completo'));
     assert.equal(completo.getAttribute('data-view'), 'listado');
     assert.ok(!completo.getAttribute('data-home-filter'));
-    assert.doesNotMatch(paginaInicio([f], mes, [], []), /data-home-filter="pending"/);
+    assert.match(documento.toString(), /data-home-filter="incomplete"[^>]*><span>Datos incompletos<\/span><strong>1<\/strong>/);
+    const sinCoincidencias = paginaInicio([f], mes, [], [], { hoy: new Date(2026, 9, 1) });
+    assert.doesNotMatch(sinCoincidencias, /data-home-filter="(?:pending|incomplete)"/);
+    assert.match(sinCoincidencias, /Sin familias por revisar/);
   } finally { await server.close(); }
 });
 
@@ -146,7 +174,8 @@ test('los accesos a altas y bajas muestran la situación, incluidas bajas archiv
     assert.deepEqual(ids(paginaAltas(mes, familias, '', 'incluidas')), ['alta']);
     assert.deepEqual(ids(paginaAltas(mes, familias, '', 'altas-no-incluidas')), ['caducada']);
     assert.equal(resumenInicio(familias, mes).altasNoIncluidas, 1);
-    assert.match(paginaInicio(familias, mes, [], []), /data-home-filter="altas-no-incluidas"/);
+    const inicio = paginaInicio(familias, mes, [], []);
+    assert.match(inicio, /1 familia de alta fuera del resumen mensual[\s\S]*data-home-filter="altas-no-incluidas"[\s\S]*Pendientes del listado/);
     assert.doesNotMatch(paginaAltas(mes, familias), /Edades por revisar|<span>Beneficiarios<\/span>/);
     assert.deepEqual(ids(paginaAltas(mes, familias, '', 'bajas', { modo: 'cuadricula' })), ['baja']);
   } finally { await server.close(); }
@@ -163,22 +192,19 @@ test('Inicio avisa de las renovaciones desde hoy con acceso al listado aunque el
     const mes = crearMensual('2026-12', 'Entidad');
     const html = paginaInicio([f], mes, [], [], { hoy, mesTrabajo: '2027-01' });
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    assert.match(html, /1 familia con vigencia próxima a vencer/);
-    assert.match(html, /próximos 30 días desde hoy/);
-    assert.match(html, /soliciten cita para la renovación/);
+    assert.match(html, /Vigencias sin cita en los próximos 30 días<\/span><strong>1<\/strong>/);
     const boton = [...doc.getElementsByTagName('button')].find(b => b.getAttribute('data-home-filter') === 'upcoming');
     assert.equal(boton.getAttribute('data-action'), 'openHomeSection');
     assert.equal(boton.getAttribute('data-view'), 'listado');
-    assert.match(boton.getAttribute('aria-label'), /Ver 1 familia/);
     const otra = { ...structuredClone(f), id: 'otra' };
-    assert.match(paginaInicio([f, otra], mes, [], [], { hoy }), /2 familias con vigencia próxima a vencer/);
+    assert.match(paginaInicio([f, otra], mes, [], [], { hoy }), /Vigencias sin cita en los próximos 30 días<\/span><strong>2<\/strong>/);
     const conCita = structuredClone(otra);
     conCita.seguimiento.versiones[0].personas[0].proximaCita = '2026-11-10';
-    assert.doesNotMatch(paginaInicio([conCita], mes, [], [], { hoy }), /home-renewal-notice/);
-    assert.match(paginaInicio([f, conCita], mes, [], [], { hoy }), /1 familia con vigencia próxima a vencer sin cita concertada/);
+    assert.doesNotMatch(paginaInicio([conCita], mes, [], [], { hoy }), /data-home-filter="upcoming"/);
+    assert.match(paginaInicio([f, conCita], mes, [], [], { hoy }), /Vigencias sin cita en los próximos 30 días<\/span><strong>1<\/strong>/);
     const baja = cambiarAlta(f, '2026-10', false);
     for (const familias of [[], [baja]]) {
-      assert.doesNotMatch(paginaInicio(familias, mes, [], [], { hoy }), /home-renewal-notice|data-home-filter="upcoming"/);
+      assert.doesNotMatch(paginaInicio(familias, mes, [], [], { hoy }), /data-home-filter="upcoming"/);
     }
   } finally { await server.close(); }
 });

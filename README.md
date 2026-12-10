@@ -24,11 +24,9 @@ nacimiento al editar el listado y al cargar un Excel.
 
 ## Inicio
 
-La aplicación abre en **Inicio**, con un resumen breve de los periodos elegidos: familias
-y beneficiarios registrados, pendientes del listado, familias de alta y de baja
-y cifras del mensual. Los accesos abren cada apartado con su filtro y periodo.
-Las cifras registradas incluyen bajas y familias archivadas; el recuento mensual
-mantiene el criterio guardado para ese mes, tanto automático como manual.
+La aplicación abre en **Inicio**, con los pendientes del listado, las cifras
+del resumen mensual y el recuento del trimestre de trabajo. Si hay familias
+de alta fuera del resumen mensual, el aviso abre Altas y bajas con ese filtro.
 
 En **Mensual → Resumen mensual** están visibles las acciones **Copiar imagen**,
 **Preparar correo** y **Generar Excel mensual**. El correo permite guardar un

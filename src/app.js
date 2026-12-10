@@ -6,12 +6,13 @@ import "./fichas-familia.css";
 import "./listado-ux.css";
 import { prepararPasoResumen, guardarPasoResumen } from './flujo-mensual.mjs';
 import { herramientasListado } from './listado-herramientas.js';
+import { imprimirListado } from './listado-impresion.js';
 import { columnasAjustables, habilitarAnchosListado, tiradorAncho } from './anchos-listado.js';
 import { controlNumeroReparto } from './numero-reparto-view.js';
 import { documentoReparto, numeroRepartoValido } from './numeros-reparto.mjs';
 import { borrarNumerosReparto, cargarNumerosReparto, guardarNumeroReparto, liberarNumeroReparto } from './numeros-reparto-storage.js';
 import { etiquetasListado as listLabels, listCell, celdaOrigen, diasVigencia, controlEdad, edadListado } from './listado-campos.js';
-import { directorioPersonas, fichaFamilia, actualizarEstadoDerivacion, actualizarResumenPersona, actualizarResumenObservacion, botonFichaFamilia, observacionesFamilia } from './fichas-familia.js';
+import { columnasDirectorio, directorioPersonas, fichaFamilia, actualizarEstadoDerivacion, actualizarResumenPersona, actualizarResumenObservacion, actualizarContactosDeMiembro, botonFichaFamilia, observacionesFamilia } from './fichas-familia.js';
 import { borrarAdjuntosDerivacion, cargarAdjuntosDerivacion, gestionarAdjuntoDerivacion, resumirAdjuntosDerivacion } from './adjuntos-derivacion.js';
 import { actualizarIndicadoresFicha, prepararResumenFicha } from './indicador-ficha.js';
 import { entradasObservaciones, agregarObservacion, editarObservacion, quitarObservacion, textoObservaciones } from './observaciones-familia.mjs';
@@ -44,7 +45,7 @@ import { prepararReparto, MAX_REPARTO_FILAS, resumen, envases, miembrosContabili
 import { loadReparto, resetReparto } from "./reparto-storage.js";
 import { crearMensual, mesValido, recuentoValido, resumenMensual, erroresRecuentoMensual, erroresExportacionMensual, nombreMes, familiasRevisionMensual } from './mensual.mjs';
 import { loadMensuales, saveMensuales, resetMensuales } from './mensual-storage.js';
-import { barraMensual, paginaMensual, totalesMensuales } from './mensual-view.js';
+import { barraMensual, opcionesHistorialMensual, paginaMensual, totalesMensuales } from './mensual-view.js';
 import { resumenParaEnviar } from './mensual-envio.js';
 import { generarImagenMensual, copiarImagenMensual } from './imagen-mensual.js';
 import { confirmarCopiado, confirmarExcelGenerado } from './copy-feedback.js';
@@ -69,6 +70,7 @@ let importandoExcel = false;
 let stickyToolsObserver = null;
 let reparto = [], modoListado = "personas", busqueda = "", numeroFamilia = "", filtroEstado = "";
 let presentacionListado = 'tabla', familiaFichaId = null;
+let mostrarGraficoInicio = true;
 let fichaAbierta = false, personaFichaId = null;
 try { if (localStorage.getItem('gestor-beneficiarios-vista-listado') === 'ficha') presentacionListado = 'ficha'; } catch { /* La preferencia es opcional. */ }
 let mensuales = {}, mensual = crearMensual(todayISO().slice(0, 7));
@@ -317,9 +319,10 @@ function navegacion() {
   const esMensual = ['mensual', 'atenciones', 'reparto'].includes(vista);
   const boton = (id, texto, activo, descripcion = '') => `<button data-action="section" data-view="${id}" class="${activo ? 'primary' : 'secondary'}" aria-current="${activo ? 'page' : 'false'}" ${descripcion ? `title="${descripcion}"` : ''}>${texto}</button>`;
   const subpaginas = esInicio ? [] : esMensual ? [['atenciones', 'Altas y bajas'], ['mensual', 'Resumen mensual'], ['reparto', 'Reparto']] : [['listado', 'Listado'], ['resumen', 'Resumen del listado'], ['importar', 'Cargar Excel']];
-  const periodo = esMensual ? barraMensual(mensual, mensuales) : ['listado', 'resumen', 'importar'].includes(vista)
+  const periodo = vista === 'reparto' ? barraMensual(mensual, mensuales) : ['listado', 'resumen', 'importar'].includes(vista)
     ? `<div class="quarter-period"><div class="quarter-working-month"><span>Mes de trabajo</span><strong>${esc(nombreMes(mesTrabajo))}</strong></div><div class="monthly-period">${selectorTrimestre(mesListado)}</div><span>${historialListado() ? 'Consulta' : 'Trimestre de trabajo'}: ${etiquetaTrimestre()}</span>${historialListado() ? '<button type="button" class="secondary" data-action="activateWorkingQuarter">Trabajar en este trimestre</button>' : ''}</div>` : '';
-  return `<div class="navigation-top"><nav class="app-sections section-groups" aria-label="Secciones principales">${boton('inicio', 'Inicio', esInicio)}${boton(ultimaMensual, 'Mensual', esMensual, 'Altas y bajas, previsión del mes y reparto de alimentos')}${boton(ultimaTrimestral, 'Trimestral', !esInicio && !esMensual, 'Familias registradas, listado del trimestre y carga de Excel')}</nav>${periodo}</div><div class="navigation-bottom">${esInicio ? '<span class="navigation-description">Tu trimestre de trabajo y el mes de cierre, de un vistazo.</span>' : `<nav class="section-pages" aria-label="${esMensual ? 'Mensual' : 'Trimestral'}">${subpaginas.map(([id, texto]) => boton(id, texto, vista === id)).join('')}</nav>`}<details class="workflow-help"><summary>Ayuda</summary><div class="help-panel"><h3>Del listado al envío</h3><ol><li><strong>Registra y actualiza las familias</strong> en Trimestral → Listado, o carga un Excel. Los cambios se guardan al salir de cada casilla.</li><li><strong>Revisa las altas y bajas</strong> en Mensual → Altas y bajas. Comprueba qué familias entran en el recuento al cierre del mes.</li><li><strong>Prepara el envío</strong> en Resumen mensual. El Excel incluye el resumen y el reparto de alimentos.</li></ol><p>El Excel trimestral se genera desde Listado. Conserva las familias que participaron durante el trimestre, aunque después se den de baja.</p><p class="help-storage">Guardado automático en ${isTauri() ? 'este ordenador' : 'este navegador'}. Conserva también los Excel que generes.</p></div></details></div>`;
+  const ayuda = `<details class="workflow-help"><summary>Ayuda</summary><div class="help-panel"><h3>Del listado al envío</h3><ol><li><strong>Registra y actualiza las familias</strong> en Trimestral → Listado, o carga un Excel. Los cambios se guardan al salir de cada casilla.</li><li><strong>Revisa las altas y bajas</strong> en Mensual → Altas y bajas. Comprueba qué familias entran en el recuento al cierre del mes.</li><li><strong>Prepara el envío</strong> en Resumen mensual. El Excel incluye el resumen y el reparto de alimentos.</li></ol><p>El Excel trimestral se genera desde Listado. Conserva las familias que participaron durante el trimestre, aunque después se den de baja.</p><p class="help-storage">Guardado automático en ${isTauri() ? 'este ordenador' : 'este navegador'}. Conserva también los Excel que generes.</p></div></details>`;
+  return `<div class="navigation-top"><nav class="app-sections section-groups" aria-label="Secciones principales">${boton('inicio', 'Inicio', esInicio)}${boton(ultimaMensual, 'Mensual', esMensual, 'Altas y bajas, previsión del mes y reparto de alimentos')}${boton(ultimaTrimestral, 'Trimestral', !esInicio && !esMensual, 'Familias registradas, listado del trimestre y carga de Excel')}</nav>${esInicio ? ayuda : periodo}</div>${esInicio ? '' : `<div class="navigation-bottom"><nav class="section-pages" aria-label="${esMensual ? 'Mensual' : 'Trimestral'}">${subpaginas.map(([id, texto]) => boton(id, texto, vista === id)).join('')}</nav>${ayuda}</div>`}`;
 }
 function mensualDeInicio() {
   const datos = mensual.mes === mesTrabajo ? mensual
@@ -332,8 +335,9 @@ function listadoDeInicio() {
 }
 function renderInicio() {
   const listado = listadoDeInicio();
-  app.innerHTML = paginaInicio(familias, mensualDeInicio(), getPendingActions(listado), findDuplicateGroups(listado), {
+  app.innerHTML = paginaInicio(familias, mensualDeInicio(), getPendingActions(listado, mesTrabajo), findDuplicateGroups(listado), {
     mesTrabajo,
+    mostrarGrafico: mostrarGraficoInicio,
     caducadas: listado.filter(f => coincideFiltro(f, 'overdue')).length,
     citas: listado.filter(f => coincideFiltro(f, 'pastAppointment')).length,
     citasProximas: listado.filter(f => coincideFiltro(f, 'upcomingAppointment')).length,
@@ -398,8 +402,11 @@ async function guardarMensual() {
 function actualizarHistorialMensual() {
   const select = document.querySelector('[data-month-history]');
   if (!select) return;
-  select.innerHTML = '<option value="">Seleccionar mes…</option>' + Object.keys(mensuales).sort().reverse()
-    .map(mes => `<option value="${mes}" ${mes === mensual.mes ? 'selected' : ''}>${esc(nombreMes(mes))}</option>`).join('');
+  const guardados = Object.keys(mensuales).sort().reverse();
+  const historial = select.closest('.month-history');
+  historial.hidden = !guardados.length;
+  historial.querySelector('summary span').textContent = guardados.length;
+  select.innerHTML = opcionesHistorialMensual(guardados, mensual.mes);
 }
 async function cambiarMes(mes, { cambiarTrabajo = false } = {}) {
   if (guardandoAlta || !mesValido(mes) || !validarCamposMensuales()) return false;
@@ -463,7 +470,7 @@ function actualizarTotalesMensuales() {
 }
 function renderAltas(contenedor = app) {
   contenedor.innerHTML = paginaAltas(mensual, familias, busquedaAltas, filtroAltas, {
-    modo: modoAltas, soloResultados: contenedor !== app, numeroDeReparto: edicionReparto ? numeroDeReparto : null,
+    modo: modoAltas, soloResultados: contenedor !== app, numeroDeReparto: edicionReparto ? numeroDeReparto : null, meses: mensuales,
   });
 }
 function mostrarListadoRevision({ filtro = '', ids = null, incluirArchivadas = false }) {
@@ -534,8 +541,8 @@ function actualizarAtenciones() {
   }
   table.scrollTop = top; table.scrollLeft = left;
 }
-function getPendingActions(familiasRevisar = familiasEnListado()) {
-  return tareasListado(familiasRevisar, { ...listLabels, nacimiento: 'fecha de nacimiento o tramo de edad' }, new Date(), { referenciaEdad: finMes(mesListado) });
+function getPendingActions(familiasRevisar = familiasEnListado(), mes = mesListado) {
+  return tareasListado(familiasRevisar, { ...listLabels, nacimiento: 'fecha de nacimiento o tramo de edad' }, new Date(), { referenciaEdad: finMes(mes) });
 }
 function familiasPorRevisarListado(tipo = 'pending', listado = familiasEnListado()) {
   return idsFamiliasPorRevisar(tipo === 'pending' ? getPendingActions(listado) : [], findDuplicateGroups(listado));
@@ -867,14 +874,15 @@ function zonaAvisos() {
   return zona;
 }
 function renderExcelNotice() {
+  const destino = app.querySelector('[data-month-feedback]') ?? zonaAvisos();
   let notice = document.getElementById('excelNotice');
   if (!notice) {
     notice = document.createElement('div');
     notice.id = 'excelNotice';
     notice.className = 'notice excel-notice';
     notice.setAttribute('role', 'status');
-    zonaAvisos().append(notice);
   }
+  if (notice.parentElement !== destino) destino.append(notice);
   const requiereRevision = /^(No |Revisa )/.test(avisoExcel);
   notice.classList.toggle('excel-notice-blocked', requiereRevision);
   notice.classList.toggle('excel-notice-error', requiereRevision);
@@ -913,6 +921,7 @@ function claveNota(input) { return `${input.dataset.familyId}:${input.dataset.no
 async function guardarObservaciones(input) {
   if (!notasPendientes.has(claveNota(input))) return;
   const original = familias.find(f => f.id === input.dataset.familyId);
+  const eraContactoEnFoco = input.dataset.noteField === 'contacto' && document.activeElement === input;
   input.setCustomValidity('');
   const valido = input.validity.valid;
   input.disabled = true;
@@ -939,7 +948,10 @@ async function guardarObservaciones(input) {
     input.setCustomValidity(mensaje);
     listNotice(mensaje);
     setSaveState('No se pudieron guardar las observaciones.', 'error');
-  } finally { input.disabled = historialListado(); }
+  } finally {
+    input.disabled = historialListado();
+    if (eraContactoEnFoco && document.activeElement === document.body) input.focus({ preventScroll: true });
+  }
 }
 async function modificarCamposObservaciones(target, quitar = false) {
   if (!fichaAbierta || historialListado() || guardandoAlta) return;
@@ -1084,8 +1096,8 @@ function actualizarEdadListado(input, person) {
     nombre.placeholder = menor ? 'MENOR' : '';
     nombre.previousElementSibling.textContent = nombre.value || (menor ? 'MENOR' : '—');
   }
-  const etiquetaDocumento = row.querySelector('[data-field-label="documento"]');
-  if (etiquetaDocumento) etiquetaDocumento.textContent = menor ? 'Documento (opcional)' : 'Documento (obligatorio)';
+  const requisitoDocumento = row.querySelector('[data-document-requirement]');
+  if (requisitoDocumento) requisitoDocumento.textContent = menor ? '(opcional)' : '(obligatorio)';
   const nota = row.querySelector('[data-record-person-note]');
   if (nota && !person.titular) nota.textContent = menor
     ? 'Menor: indica la fecha de nacimiento o confirma el tramo. Nombre, apellidos y documento opcionales.'
@@ -1203,6 +1215,7 @@ async function guardarCelda(input) {
       cabeceraFicha.querySelector('[data-record-holder]').textContent = [titular?.nombre, titular?.apellidos].filter(Boolean).join(' ') || 'Titular sin nombre';
       actualizarEstadoDerivacion(cabeceraFicha, copia, new Date(), { referenciaEdad });
       actualizarResumenPersona(cabeceraFicha, copia, persona, referenciaEdad, pendientesDatos.find(item => item.persona.id === persona.id)?.campos ?? []);
+      if (campo === 'nombre' || campo === 'apellidos') actualizarContactosDeMiembro(cabeceraFicha, copia, persona);
       cabeceraFicha.querySelector('[data-record-members]').textContent = `${miembros} ${miembros === 1 ? 'miembro' : 'miembros'}`;
     }
     listNotice(listDrafts.size ? 'Hay otras casillas pendientes de corregir o guardar.' : '');
@@ -1570,15 +1583,23 @@ function filterTable() {
       const [cl, tx] = p.titular ? estadoListado(f) : ['', ''];
       const match = buscarPorReparto ? p.titular : q && (coincideBusquedaPersona(p, q) || (p.titular && coincideBusquedaEstadoFamilia(f, q, tx)));
       const numeroCelda = !edicionReparto ? '' : p.titular
-        ? `<td class="distribution-number-cell" data-distribution-number>${controlNumeroReparto(f, p, numeroDeReparto(p), historialListado())}</td>`
-        : '<td aria-hidden="true"></td>';
+        ? `<td class="distribution-number-cell" data-list-col="numeroReparto" data-distribution-number>${controlNumeroReparto(f, p, numeroDeReparto(p), historialListado())}</td>`
+        : '<td data-list-col="numeroReparto" aria-hidden="true"></td>';
       const acciones = primero
         ? `<button type="button" class="secondary family-more-actions" data-action="openFamilyActions" data-id="${esc(f.id)}" title="Más acciones de la familia ${f.numero}" aria-label="Más acciones de la familia ${f.numero}">${icon('more')}</button>`
         : '';
       const eliminar = !p.titular
         ? `<button type="button" class="danger" data-action="deleteMember" data-id="${esc(f.id)}" data-person-id="${esc(p.id)}" aria-label="Borrar miembro de la familia ${f.numero}" title="Borrar esta persona">${icon('trash')}</button>`
         : '';
-      return `<tr data-row-family="${esc(f.id)}" data-row-person="${esc(p.id)}" class="family-group ${grupo % 2 ? 'group-tinted' : ''} ${primero ? 'family-start' : ''} ${ultimo ? 'family-end' : ''} ${p.titular ? 'titular-row' : ''} ${match ? 'search-match' : ''}">${primero ? `<td class="family-group-number ${f.personas.length === 1 ? 'family-single' : ''}" rowspan="${f.personas.length}"><div class="family-cell-layout"><div class="family-cell-info"><span class="family-number">#${f.numero}</span>${botonFichaFamilia(f, p, { soloLectura, sinHistorial: situacion === 'desconocida' })}</div></div></td><td class="family-group-members" rowspan="${f.personas.length}"><span data-family-member-count="${esc(f.id)}" aria-label="${miembrosContabilizados(f)} miembros en la familia ${f.numero}">${miembrosContabilizados(f)}</span></td>` : ''}<td class="list-actions-column"><div class="list-row-actions" role="group" aria-label="Acciones de ${p.titular ? 'la persona titular' : 'este miembro'} de la familia ${f.numero}">${acciones}${eliminar}</div></td>${celda('nombre')}${celda('apellidos')}${celda('documento')}${numeroCelda}${celda('nacimiento')}<td class="age-cell">${edadListado(f, p, referenciaEdad, soloLectura)}</td>${celda('derivacion')}${celdaOrigen(f, p)}${celda('vigencia')}${celda('proximaCita')}<td data-person-status>${tx ? `<span class="badge ${cl}" title="${esc(p.titular || f.deAlta === false ? descripcionEstado(f) : 'Completa los datos resaltados de esta persona.')}">${tx}</span>` : ''}</td></tr>`;
+      return `<tr data-row-family="${esc(f.id)}" data-row-person="${esc(p.id)}" class="family-group ${grupo % 2 ? 'group-tinted' : ''} ${primero ? 'family-start' : ''} ${ultimo ? 'family-end' : ''} ${p.titular ? 'titular-row' : ''} ${match ? 'search-match' : ''}">
+        ${primero ? `<td class="family-group-number ${f.personas.length === 1 ? 'family-single' : ''}" data-list-col="numero" rowspan="${f.personas.length}"><div class="family-cell-layout"><div class="family-cell-info"><span class="family-number">#${f.numero}</span>${botonFichaFamilia(f, p, { soloLectura, sinHistorial: situacion === 'desconocida' })}</div></div></td>
+        <td class="family-group-members" data-list-col="miembros" rowspan="${f.personas.length}"><span data-family-member-count="${esc(f.id)}" aria-label="${miembrosContabilizados(f)} miembros en la familia ${f.numero}">${miembrosContabilizados(f)}</span></td>` : ''}
+        <td class="list-actions-column"><div class="list-row-actions" role="group" aria-label="Acciones de ${p.titular ? 'la persona titular' : 'este miembro'} de la familia ${f.numero}">${acciones}${eliminar}</div></td>
+        ${celda('nombre')}${celda('apellidos')}${celda('documento')}${numeroCelda}${celda('nacimiento')}
+        <td class="age-cell" data-list-col="edad">${edadListado(f, p, referenciaEdad, soloLectura)}</td>
+        ${celda('derivacion')}${celdaOrigen(f, p)}${celda('vigencia')}${celda('proximaCita')}
+        <td data-list-col="estado" data-person-status>${tx ? `<span class="badge ${cl}" title="${esc(p.titular || f.deAlta === false ? descripcionEstado(f) : 'Completa los datos resaltados de esta persona.')}">${tx}</span>` : ''}</td>
+      </tr>`;
     }).join('') || `<tr><td colspan="${columnasListado.length}" class="empty">${listadoVacio(hayFiltros)}</td></tr>`;
     actualizarIndicadoresFicha(app, adjuntosPorFamilia);
     aplicarAnchosListado();
@@ -2018,7 +2039,9 @@ app.addEventListener('keydown', event => {
   if (input.hasAttribute('data-family-notes') && !input.disabled && !event.isComposing && event.key === 'Escape') {
     event.preventDefault();
     const entrada = entradasObservaciones(familias.find(f => f.id === input.dataset.familyId)).find(e => e.id === input.dataset.noteId);
-    input.value = entrada?.[input.dataset.noteField] ?? '';
+    const campo = input.dataset.noteField;
+    if (campo === 'contacto') input.value = [...input.options].find(opcion => opcion.defaultSelected)?.value ?? '';
+    else input.value = (campo === 'nombreContacto' ? entrada?.contacto?.nombre : entrada?.[campo]) ?? '';
     notasPendientes.delete(claveNota(input));
     input.setCustomValidity('');
     input.removeAttribute('aria-invalid');
@@ -2334,7 +2357,11 @@ const actions = {
     const base = { ...mensual, cerrado: false };
     if (anterior.cerrado) base.recuentoAnterior = { tamanos: [...anterior.tamanos], edades: [...anterior.edades], desdeAtenciones: Boolean(anterior.recuentoDesdeAtenciones) };
     mensual = activarAltas(base, familias);
-    try { await guardarMensual(); render(); }
+    try {
+      await guardarMensual();
+      render();
+      if (vista === 'mensual') app.querySelector('.count-settings > summary')?.focus({ preventScroll: true });
+    }
     catch (error) {
       mensual = anterior;
       if (guardadoAnterior) mensuales[anterior.mes] = guardadoAnterior;
@@ -2522,7 +2549,9 @@ const actions = {
     }
   },
   printReparto: () => window.print(),
-  printListado: () => window.print(),
+  printListado: boton => fichaAbierta ? window.print() : imprimirListado(
+    presentacionListado === 'tabla' ? columnasListado : columnasDirectorio(edicionReparto), presentacionListado, boton,
+  ),
   addRepartoRow: async () => {
     if (reparto.length >= MAX_REPARTO_FILAS) return;
     reparto.push({ nombre: "Nuevo alimento", cantidad: "" });
@@ -2851,7 +2880,7 @@ window.addEventListener("beforeprint", () => {
   const estadoSeleccionado = nombreFiltroListado(filtroEstado);
   document.getElementById("listPrintFilters").textContent = (fichaAbierta
     ? [`Generado el ${fmt(todayISO())}`, `Datos de ${nombreMes(mesListado)}`]
-    : [`Generado el ${fmt(todayISO())}`, numeroFamilia && `Familia: ${numeroFamilia}`, consulta.texto && `Búsqueda: ${busqueda}`, ocultarBajas && 'Familias de baja ocultas', filtroEstado && `Filtro: ${estadoSeleccionado}`]).filter(Boolean).join(" · ");
+    : [`Generado el ${fmt(todayISO())}`, busqueda && 'Búsqueda aplicada', ocultarBajas && 'Familias de baja ocultas', filtroEstado && `Filtro: ${estadoSeleccionado}`]).filter(Boolean).join(" · ");
 });
 document.addEventListener("input", async event => {
   if (!event.target.closest("#app, #sectionNavigation")) return;
@@ -2996,6 +3025,10 @@ document.addEventListener("input", async event => {
 document.addEventListener("change", async event => {
   if (!event.target.closest("#app, #sectionNavigation")) return;
   const target = event.target;
+  if (target.hasAttribute('data-home-movements')) {
+    mostrarGraficoInicio = target.value === 'grafico';
+    return;
+  }
   if (target.hasAttribute('data-show-archived')) {
     if (!await listoParaSalirListado()) { target.checked = !target.checked; return; }
     verArchivadas = target.checked; renderListado(); return;
@@ -3058,8 +3091,10 @@ document.addEventListener("change", async event => {
       target.value = anterior;
       return;
     }
-    try { if (!await cambiarMes(mes, { cambiarTrabajo: desdeInicio })) target.value = anterior; }
-    catch (error) { target.value = anterior; reportError(error); }
+    try {
+      if (!await cambiarMes(mes, { cambiarTrabajo: desdeInicio })) target.value = anterior;
+      else if (!target.isConnected) app.querySelector(desdeInicio ? '.home-month-selector summary' : '#monthlyTitle, #activeFamiliesTitle')?.focus();
+    } catch (error) { target.value = anterior; reportError(error); }
     return;
   }
   if (target.hasAttribute('data-list-tramo') || target.hasAttribute('data-list-origin')) {
@@ -3099,6 +3134,7 @@ document.addEventListener("change", async event => {
     return;
   }
   if (target.hasAttribute('data-family-notes')) {
+    if (target.dataset.noteField === 'contacto') notasPendientes.set(claveNota(target), target);
     listSaving = listSaving.then(() => guardarObservaciones(target)).catch(reportError);
     await listSaving;
     return;
@@ -3185,9 +3221,11 @@ async function init() {
     catch (error) { console.error('No se pudieron recuperar las revisiones de duplicados.', error); }
     mensuales = await loadMensuales();
     // Conservar primero los recuentos existentes antes de activar la ficha única.
-    const mesesProtegidos = Object.fromEntries(Object.entries(mensuales).map(([mes, dato]) => [mes, { ...dato, cerrado: dato.cerrado ?? true }]));
-    await saveMensuales(mesesProtegidos);
-    mensuales = mesesProtegidos;
+    if (Object.values(mensuales).some(dato => dato.cerrado === undefined)) {
+      const mesesProtegidos = Object.fromEntries(Object.entries(mensuales).map(([mes, dato]) => [mes, { ...dato, cerrado: dato.cerrado ?? true }]));
+      await saveMensuales(mesesProtegidos);
+      mensuales = mesesProtegidos;
+    }
     const migradas = familias.map(actualizarFichaUnica);
     if (familias.some(f => !f.fichaActual)) await guardarListadoDB(migradas);
     familias = migradas;

@@ -33,12 +33,15 @@ export function diasVigencia(fecha, hoy = new Date(), deBaja = false) {
 }
 
 export function celdaOrigen(f, p, { ficha = false, soloLectura = false } = {}) {
-  if (!p.titular) return '<td class="shared-date-empty" aria-hidden="true"></td>';
-  return `<td class="services-origin-cell">${ficha ? `<span class="record-field-label">Servicios sociales</span><span class="cell-print">${p.serviciosSociales === false ? 'No procede de Servicios Sociales' : 'Procede de Servicios Sociales'}</span>` : ''}<label class="list-minor-toggle"><input type="checkbox" data-list-origin data-family-id="${esc(f.id)}" data-person-id="${esc(p.id)}" ${p.serviciosSociales === false ? 'checked' : ''} ${soloLectura ? 'disabled' : ''} aria-label="No procede de Servicios Sociales, familia ${f.numero}" title="Marca si no procede de Servicios Sociales">${ficha ? 'No procede de Servicios Sociales' : 'No'}</label></td>`;
+  if (!p.titular) return '<td class="shared-date-empty" data-list-col="serviciosSociales" aria-hidden="true"></td>';
+  const texto = ficha
+    ? (p.serviciosSociales === false ? 'No procede de Servicios Sociales' : 'Procede de Servicios Sociales')
+    : (p.serviciosSociales === false ? 'No' : 'Sí');
+  return `<td class="services-origin-cell" data-list-col="serviciosSociales">${ficha ? '<span class="record-field-label">Servicios sociales</span>' : ''}<span class="cell-print">${texto}</span><label class="list-minor-toggle"><input type="checkbox" data-list-origin data-family-id="${esc(f.id)}" data-person-id="${esc(p.id)}" ${p.serviciosSociales === false ? 'checked' : ''} ${soloLectura ? 'disabled' : ''} aria-label="No procede de Servicios Sociales, familia ${f.numero}" title="Marca si no procede de Servicios Sociales">${ficha ? 'No procede de Servicios Sociales' : 'No'}</label></td>`;
 }
 
 export function listCell(f, p, campo, pendientes = [], { ficha = false, soloLectura = false, hoy = new Date(), referenciaEdad = fechaLocal(hoy), accionesVigencia = '' } = {}) {
-  if (!p.titular && ['derivacion', 'vigencia', 'proximaCita'].includes(campo)) return '<td class="shared-date-empty" aria-hidden="true"></td>';
+  if (!p.titular && ['derivacion', 'vigencia', 'proximaCita'].includes(campo)) return `<td class="shared-date-empty" data-list-col="${campo}" aria-hidden="true"></td>`;
   const fechaVigencia = vigenciaAplicada(p);
   const dato = campo === 'vigencia' ? fechaVigencia : p[campo];
   const valor = fechas.has(campo) ? (dato ? fmt(dato) : '') : dato ?? '';
@@ -54,6 +57,16 @@ export function listCell(f, p, campo, pendientes = [], { ficha = false, soloLect
   const mensaje = erroresFamilia(f, hoy, { referenciaEdad }).find(error => f.personas[error.indice]?.id === p.id && error.campo === campo)?.mensaje || '';
   const aviso = mensaje || (pendiente ? 'Dato pendiente de completar' : proximaAVencer ? 'La vigencia vence en los próximos 30 días. Prepara y actualiza la renovación.' : '');
   const id = `record-${p.id}-${campo}`;
-  const etiqueta = `${etiquetasListado[campo]}${ficha && campo === 'documento' ? (menor ? ' (opcional)' : ' (obligatorio)') : ''}`;
-  return `<td ${aviso ? `title="${esc(aviso)}"` : ''} class="editable-cell ${ficha ? `record-field-${campo}` : ''} ${campo === 'vigencia' ? `cell-validity ${!deBaja && dato && !caducada ? 'cell-current' : ''}` : ''} ${pendiente ? 'cell-missing' : ''} ${proximaAVencer ? 'cell-upcoming' : ''} ${(campo === 'vigencia' && caducada) || (!deBaja && campo === 'proximaCita' && citaVencida(p, hoy)) ? 'cell-expired' : ''}">${accionesVigencia ? '<div class="table-validity-layout"><div class="table-validity-data">' : ''}${ficha ? `<label class="record-field-label" data-field-label="${campo}" for="${esc(id)}">${etiqueta}</label>` : ''}<span class="cell-print">${esc(valor || (campo === 'nombre' && menor ? 'MENOR' : '—'))}</span><input type="text" ${ficha ? `id="${esc(id)}" aria-describedby="${esc(id)}-message"` : ''} ${campo === 'vigencia' && p.serviciosSociales === false ? 'readonly' : ''} ${soloLectura ? 'disabled' : ''} value="${esc(valor)}" data-list-field="${campo}" data-family-id="${esc(f.id)}" data-person-id="${esc(p.id)}" aria-label="${etiquetasListado[campo]}, familia ${f.numero}, ${esc(p.nombre || 'persona')}${p.titular ? ', titular' : ''}${pendiente ? ', dato pendiente' : ''}" ${aviso ? `title="${esc(aviso)}"` : ''} ${campo === 'nombre' && menor ? 'placeholder="MENOR"' : ''} ${fechas.has(campo) ? 'placeholder="dd/mm/aaaa" inputmode="numeric"' : ''}>${campo === 'vigencia' ? diasVigencia(fechaVigencia, hoy, deBaja) : ''}${accionesVigencia ? `</div>${accionesVigencia}</div>` : ''}${ficha ? `<small id="${esc(id)}-message" class="record-field-message" data-field-message ${aviso ? '' : 'hidden'}>${esc(aviso)}</small>` : ''}</td>`;
+  const requisitoDocumento = ficha && campo === 'documento';
+  const ayuda = requisitoDocumento ? `${id}-requisito ${id}-message` : `${id}-message`;
+  return `<td data-list-col="${campo}" ${aviso ? `title="${esc(aviso)}"` : ''} class="editable-cell ${ficha ? `record-field-${campo}` : ''} ${campo === 'vigencia' ? `cell-validity ${!deBaja && dato && !caducada ? 'cell-current' : ''}` : ''} ${pendiente ? 'cell-missing' : ''} ${proximaAVencer ? 'cell-upcoming' : ''} ${(campo === 'vigencia' && caducada) || (!deBaja && campo === 'proximaCita' && citaVencida(p, hoy)) ? 'cell-expired' : ''}">
+    ${accionesVigencia ? '<div class="table-validity-layout"><div class="table-validity-data">' : ''}
+    ${ficha ? `<label class="record-field-label" for="${esc(id)}">${etiquetasListado[campo]}</label>` : ''}
+    <span class="cell-print">${esc(valor || (campo === 'nombre' && menor ? 'MENOR' : '—'))}</span>
+    <input type="text" ${ficha ? `id="${esc(id)}" aria-describedby="${esc(ayuda)}"` : ''} ${campo === 'vigencia' && p.serviciosSociales === false ? 'readonly' : ''} ${soloLectura ? 'disabled' : ''} value="${esc(valor)}" data-list-field="${campo}" data-family-id="${esc(f.id)}" data-person-id="${esc(p.id)}" aria-label="${etiquetasListado[campo]}, familia ${f.numero}, ${esc(p.nombre || 'persona')}${p.titular ? ', titular' : ''}${pendiente ? ', dato pendiente' : ''}" ${aviso ? `title="${esc(aviso)}"` : ''} ${campo === 'nombre' && menor ? 'placeholder="MENOR"' : ''} ${fechas.has(campo) ? 'placeholder="dd/mm/aaaa" inputmode="numeric"' : ''}>
+    ${requisitoDocumento ? `<small id="${esc(id)}-requisito" class="record-field-hint" data-document-requirement>${menor ? '(opcional)' : '(obligatorio)'}</small>` : ''}
+    ${campo === 'vigencia' ? diasVigencia(fechaVigencia, hoy, deBaja) : ''}
+    ${accionesVigencia ? `</div>${accionesVigencia}</div>` : ''}
+    ${ficha ? `<small id="${esc(id)}-message" class="record-field-message" data-field-message ${aviso ? '' : 'hidden'}>${esc(aviso)}</small>` : ''}
+  </td>`;
 }

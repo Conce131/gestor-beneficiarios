@@ -11,17 +11,32 @@ import keyArrowLeft from './assets/key-arrow-left.svg';
 import keyArrowRight from './assets/key-arrow-right.svg';
 
 export function barraMensual(datos, meses, { exportar = false } = {}) {
-  const guardados = Object.keys(meses).sort().reverse();
   return `<div class="monthly-period" aria-label="Periodo del resumen mensual">
     ${selectorMes(datos.mes)}
-    ${guardados.length ? `<details class="month-history"><summary>Meses guardados <span>${guardados.length}</span></summary><div class="help-panel"><label>Abrir un mes guardado<select data-month-history><option value="">Seleccionar mes…</option>${guardados.map(mes => `<option value="${mes}" ${mes === datos.mes ? 'selected' : ''}>${esc(nombreMes(mes))}</option>`).join('')}</select></label><p>También puedes consultar cualquier mes con el selector de mes de cierre.</p></div></details>` : ''}
+    ${historialMensual(datos.mes, meses)}
     ${exportar ? `<button class="primary" data-action="exportMonthly">${icon('excel')} Generar Excel mensual</button>` : ''}
   </div>`;
 }
 
+function historialMensual(mesActual, meses) {
+  const guardados = Object.keys(meses).sort().reverse();
+  return `<details class="month-history"${guardados.length ? '' : ' hidden'}>
+    <summary>Meses guardados <span>${guardados.length}</span></summary>
+    <div class="help-panel">
+      <label>Abrir un mes guardado<select data-month-history>${opcionesHistorialMensual(guardados, mesActual)}</select></label>
+      <p>También puedes consultar cualquier mes con el selector de mes de cierre.</p>
+    </div>
+  </details>`;
+}
+
+export function opcionesHistorialMensual(guardados, mesActual) {
+  return '<option value="">Seleccionar mes…</option>' + guardados.map(mes =>
+    `<option value="${mes}" ${mes === mesActual ? 'selected' : ''}>${esc(nombreMes(mes))}</option>`).join('');
+}
+
 export function totalesMensuales(datos, bloque = 'estado', familias = []) {
   if (bloque === 'estado') {
-    return avisoMensual(datos, familias);
+    return avisoMensual(datos, familias, { enResumen: true });
   }
   const r = resumenMensual(datos);
   const porFamilias = bloque === 'familias';
@@ -30,7 +45,7 @@ export function totalesMensuales(datos, bloque = 'estado', familias = []) {
     <div class="monthly-total-tile monthly-beneficiary-total" data-match="${r.coincide ? 'ok' : 'error'}"><span>Beneficiarios por ${grupo}</span><strong>${porFamilias ? r.personas : r.porEdad}</strong></div>`;
 }
 
-export function paginaMensual(datos, _meses, familias = []) {
+export function paginaMensual(datos, meses, familias = []) {
   const automatico = datos.recuentoDesdeAtenciones || datos.recuentoDesdeAltas;
   const input = (grupo, indice, label) => {
     const valor = datos[grupo][indice];
@@ -47,15 +62,15 @@ export function paginaMensual(datos, _meses, familias = []) {
     `<tr><th scope="row">${i + 1}</th><td>${input('tamanos', i, `Familias de ${i + 1} miembros`)}</td></tr>`).join('');
   const filasEdades = GRUPOS_MENSUALES.map((label, i) =>
     `<tr><th scope="row">${label}</th><td>${input('edades', i + 1, label)}</td></tr>`).join('');
-  const origen = datos.cerrado ? 'Cifras guardadas' : datos.recuentoDesdeAltas ? 'Recuento automático' : datos.recuentoDesdeAtenciones ? 'Recuento desde atenciones' : 'Recuento manual';
-  const descripcion = datos.cerrado ? 'Se conservan las cifras de este mes.' : datos.recuentoDesdeAltas ? 'Calculado desde el listado al cierre del mes.' : datos.recuentoDesdeAtenciones ? 'Calculado con las atenciones de este mes.' : 'Introduce las cifras. Ambos totales de beneficiarios deben coincidir.';
-  const ayuda = datos.cerrado ? 'Puedes corregir estas cifras manualmente.' : datos.recuentoDesdeAltas ? 'Las cifras se actualizan desde el listado. Para corregirlas, revisa los datos de las familias.' : 'Puedes contar automáticamente las familias de alta al cierre del mes. Se conservará una copia de las cifras actuales.';
+  const descripcion = datos.cerrado ? 'Cifras conservadas al cierre del mes.' : datos.recuentoDesdeAltas ? 'Calculado desde el listado al cierre del mes.' : datos.recuentoDesdeAtenciones ? 'Calculado con las atenciones de este mes.' : 'Introduce las cifras. Los dos totales de beneficiarios deben coincidir.';
+  const ayuda = datos.cerrado ? `Puedes recalcular las cifras de ${esc(nombreMes(datos.mes))} con las fichas actuales.` : datos.recuentoDesdeAltas ? 'Las cifras se actualizan desde el listado. Para corregirlas, revisa los datos de las familias.' : 'Puedes contar automáticamente las familias de alta al cierre del mes. Se conservará una copia de las cifras actuales.';
   const mesSiguiente = datos.mes === '9999-12' ? '' : esc(nombreMes(desplazarMes(datos.mes, 1)));
 
   return `<section class="monthly-page" aria-labelledby="monthlyTitle">
     <div class="monthly-heading">
       <h2 id="monthlyTitle" tabindex="-1">Resumen mensual <span class="monthly-heading-period">${esc(nombreMes(datos.mes))}</span></h2>
       <label class="monthly-entity">Entidad <input maxlength="200" data-month-entity value="${esc(datos.entidad)}" placeholder="Nombre de la entidad" autocomplete="organization" data-select-on-focus></label>
+      ${barraMensual(datos, meses)}
     </div>
     <div class="monthly-totals" role="group" aria-label="Totales del mes">
       <div data-month-totals="familias">${totalesMensuales(datos, 'familias')}</div>
@@ -66,39 +81,37 @@ export function paginaMensual(datos, _meses, familias = []) {
       ${avisoAltasNoIncluidas(datos, familias)}
     </div>
     <div class="monthly-layout">
-      <section class="monthly-counting-panel" aria-label="Desglose del recuento">
+      <section class="monthly-counting-panel" aria-labelledby="monthlyCountTitle">
+        <h3 id="monthlyCountTitle" tabindex="-1">Desglose del recuento</h3>
         <div class="monthly-attendance-source">
-          <p><strong>${origen}</strong><span>${descripcion}</span></p>
+          <p>${descripcion}</p>
           <div class="actions">
-            <button type="button" class="secondary" data-action="section" data-view="atenciones">Altas y bajas</button>
+            <button type="button" class="secondary" data-action="section" data-view="atenciones">Ver altas y bajas</button>
             <details class="count-settings">
               <summary>Opciones del recuento</summary>
               <div class="help-panel">
-                <p>${ayuda}</p>
+                <p${datos.cerrado ? ' id="monthlyRecalculationDescription"' : ''}>${ayuda}</p>
                 <p>Cada mes nuevo empieza con recuento automático. Al abrir un mes guardado se recupera su modo de recuento.</p>
                 <div class="actions">
-                  ${!datos.cerrado && !datos.recuentoDesdeAltas ? '<button type="button" class="primary" data-action="useActiveFamilies">Usar recuento automático</button>' : ''}
+                  ${datos.cerrado ? '<button type="button" class="primary" data-action="useActiveFamilies" aria-describedby="monthlyRecalculationDescription">Recalcular cifras</button>' :
+                    !datos.recuentoDesdeAltas ? '<button type="button" class="primary" data-action="useActiveFamilies">Usar recuento automático</button>' : ''}
                   ${automatico ? '<button type="button" class="secondary" data-action="useManualCounts">Editar cifras manualmente</button>' : ''}
                   ${datos.recuentoAnterior ? '<button type="button" class="secondary" data-action="restorePreviousCounts">Restaurar cifras anteriores</button>' : ''}
                 </div>
               </div>
             </details>
           </div>
-          ${datos.cerrado ? `<div class="monthly-recalculation">
-            <p id="monthlyRecalculationQuestion">¿Recalcular las cifras de ${esc(nombreMes(datos.mes))} con las fichas actuales?</p>
-            <button type="button" class="secondary" data-action="useActiveFamilies" aria-describedby="monthlyRecalculationQuestion">Recalcular cifras</button>
-          </div>` : ''}
         </div>
         <div class="monthly-grid">
           <section class="monthly-panel" aria-labelledby="monthlyFamiliesTitle">
-            <h3 id="monthlyFamiliesTitle">Familias por tamaño</h3>
+            <h4 id="monthlyFamiliesTitle">Familias por tamaño</h4>
             <table class="monthly-counts" aria-labelledby="monthlyFamiliesTitle">
               <thead><tr><th scope="col">Miembros</th><th scope="col">Familias</th></tr></thead>
               <tbody>${filasFamilias || '<tr><td colspan="2" class="monthly-empty">No hay familias en el recuento.</td></tr>'}</tbody>
             </table>
           </section>
           <section class="monthly-panel" aria-labelledby="monthlyAgesTitle">
-            <h3 id="monthlyAgesTitle">Beneficiarios por edad</h3>
+            <h4 id="monthlyAgesTitle">Beneficiarios por edad</h4>
             <table class="monthly-counts" aria-labelledby="monthlyAgesTitle">
               <thead><tr><th scope="col">Rango de edad</th><th scope="col">Personas</th></tr></thead>
               <tbody>${filasEdades}</tbody>
@@ -112,7 +125,7 @@ export function paginaMensual(datos, _meses, familias = []) {
           </section>
         </div>
       </section>
-      <div class="monthly-actions-panel">
+      <aside class="monthly-actions-panel" aria-label="Envío y cierre">
         <section class="monthly-panel" aria-labelledby="monthlyShareTitle">
           <h3 id="monthlyShareTitle">Enviar al almacén</h3>
           <p><a href="mailto:${CORREO_ALMACEN}">${CORREO_ALMACEN}</a></p>
@@ -121,6 +134,7 @@ export function paginaMensual(datos, _meses, familias = []) {
             <button type="button" class="secondary" data-action="copyMonthlyImage">${icon('copy')} Copiar imagen</button>
             <button type="button" class="secondary" data-action="prepareMonthlyEmail">${icon('mail')} Preparar correo</button>
           </div>
+          <div data-month-feedback></div>
         </section>
         <section class="monthly-panel monthly-period-actions" aria-labelledby="monthlyWorkPeriodTitle">
           <h3 id="monthlyWorkPeriodTitle">Fin de mes</h3>
@@ -129,12 +143,11 @@ export function paginaMensual(datos, _meses, familias = []) {
             <button type="button" class="primary monthly-finish-button" data-action="nextMonthlyPeriod" ${mesSiguiente ? `title="Pasar el resumen y el mes de trabajo a ${mesSiguiente}"` : 'disabled'}>
               ${icon('check')}
               <span><strong>Resumen enviado</strong><span>Pasar ${mesSiguiente ? `a ${mesSiguiente}` : 'al mes siguiente'}</span></span>
-              <span aria-hidden="true">→</span>
             </button>
-            <button type="button" class="secondary" data-action="previousMonthlyPeriod" ${datos.mes === '1900-01' ? 'disabled' : `title="Volver el resumen y el mes de trabajo a ${esc(nombreMes(desplazarMes(datos.mes, -1)))}"`}>← Volver al mes anterior</button>
+            <button type="button" class="secondary" data-action="previousMonthlyPeriod" ${datos.mes === '1900-01' ? 'disabled' : `title="Volver el resumen y el mes de trabajo a ${esc(nombreMes(desplazarMes(datos.mes, -1)))}"`}>${icon('back')} Volver al mes anterior</button>
           </div>
         </section>
-      </div>
+      </aside>
     </div>
   </section>`;
 }

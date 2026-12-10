@@ -187,6 +187,17 @@ test('el Excel nuevo conserva el origen y la fecha manual al exportar, importar 
   assert.equal(importWorkbook(libroSocial)[0].personas[0].serviciosSociales, true);
 });
 
+test('el Excel trimestral no contiene teléfonos, contactos, observaciones ni fechas de la ficha', async () => {
+  const plantilla = await readFile(new URL('../Modelo  listado v(2.0).xlsx', import.meta.url));
+  const observaciones = [
+    { tipo: 'telefono', valor: '+34 922 987 123', contacto: { personaId: 'ID-LINK-FICHA', nombre: 'CONTACTO-INTERNO' } },
+    { tipo: 'observacion', valor: 'COMENTARIO-INTERNO' },
+    { tipo: 'fecha', valor: '2096-08-27', etiqueta: 'FECHA-INTERNA', hora: '11:17' },
+  ];
+  const familia = { numero: 1, observaciones, personas: [{ ...person, titular: true }] };
+  assert.deepEqual(unzipSync(buildWorkbook(plantilla, [familia])), unzipSync(buildWorkbook(plantilla, [{ ...familia, observaciones: [] }])));
+});
+
 test('el Excel deja Observaciones visible y vacía e ignora las notas escritas al importar', async () => {
   const plantilla = await readFile(new URL('../Modelo  listado v(2.0).xlsx', import.meta.url));
   const notaApp = 'Seguimiento interno de la aplicación';

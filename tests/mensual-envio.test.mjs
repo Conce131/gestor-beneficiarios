@@ -73,8 +73,13 @@ test('el resumen muestra las acciones directas y el correo del almacén sin desc
   const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false } });
   try {
     const { paginaMensual } = await server.ssrLoadModule('/src/mensual-view.js');
-    const html = paginaMensual(crearMensual('2026-10', 'Entidad'), {});
+    const octubre = crearMensual('2026-10', 'Entidad');
+    const html = paginaMensual(octubre, { '2026-10': octubre });
     assert.ok(html.indexOf('data-month-totals="estado"') < html.indexOf('<div class="monthly-layout">'));
+    assert.match(html, /^<section class="monthly-page"[\s\S]*data-month-entity[\s\S]*Mes de cierre[\s\S]*Meses guardados/);
+    assert.match(html, /Desglose del recuento[\s\S]*<aside class="monthly-actions-panel"/);
+    assert.match(html, /data-action="prepareMonthlyEmail"[\s\S]*data-month-feedback[\s\S]*Fin de mes/);
+    assert.match(html, /data-month-history><option[\s\S]*?<option value="2026-10" selected>/);
     assert.doesNotMatch(html, /data-action="reviewMonthlyFamilies"/);
     const crearFamilia = (numero, vigencia) => iniciarSeguimiento({ id: `f-${numero}`, numero,
       personas: [{ titular: true, nombre: 'Ana', nacimiento: '1980-01-01', derivacion: '2026-01-01', vigencia }],
@@ -98,6 +103,8 @@ test('el resumen muestra las acciones directas y el correo del almacén sin desc
     const conDiferencia = paginaMensual(pendientes, {});
     assert.match(conDiferencia, /2 personas por familias y 1 por edades \(diferencia: 1\)/);
     assert.match(conDiferencia, /Datos pendientes en 1 familia/);
+    const manualDescuadrado = { ...octubre, tamanos: pendientes.tamanos, edades: pendientes.edades };
+    assert.match(paginaMensual(manualDescuadrado, {}), /href="#monthlyCountTitle">Revisar cifras<\/a>/);
     assert.doesNotMatch(conDiferencia, /monthly-review-group|monthly-review-row/);
     const acciones = html.slice(html.indexOf('monthly-share-actions'), html.indexOf('monthly-period-actions'));
     assert.match(acciones, /data-action="exportMonthly"/);
@@ -117,12 +124,13 @@ test('el resumen muestra las acciones directas y el correo del almacén sin desc
       const vista = paginaMensual({ ...crearMensual('2026-11', 'Entidad'), cerrado }, {});
       assert.doesNotMatch(vista, /Reabrir mes|Cerrar mes|Mes cerrado|Mes abierto|monthly-lock|reopenMonthly|closeMonthly/);
       assert.match(vista, /<strong>Resumen enviado<\/strong><span>Pasar a diciembre de 2026<\/span>/);
+      const opciones = vista.match(/<details class="count-settings">([\s\S]*?)<\/details>/)[1];
       if (cerrado) {
-        assert.match(vista, /class="monthly-recalculation"[\s\S]*¿Recalcular las cifras de noviembre de 2026 con las fichas actuales\?/);
-        assert.match(vista, /data-action="useActiveFamilies" aria-describedby="monthlyRecalculationQuestion">Recalcular cifras/);
-        assert.ok(vista.indexOf('monthly-recalculation') > vista.indexOf('</details>', vista.indexOf('class="count-settings"')));
+        assert.match(vista, /data-check="saved"[\s\S]*Cifras guardadas\./);
+        assert.match(opciones, /id="monthlyRecalculationDescription">Puedes recalcular las cifras de noviembre de 2026 con las fichas actuales/);
+        assert.match(opciones, /data-action="useActiveFamilies" aria-describedby="monthlyRecalculationDescription">Recalcular cifras/);
         assert.equal([...vista.matchAll(/data-action="useActiveFamilies"/g)].length, 1);
-      } else assert.doesNotMatch(vista, /monthly-recalculation/);
+      } else assert.doesNotMatch(vista, /Recalcular cifras/);
     }
     assert.match(html, /mes de trabajo a noviembre de 2026/);
     assert.match(html, /mes de trabajo a septiembre de 2026/);
@@ -142,7 +150,7 @@ test('el resumen muestra las acciones directas y el correo del almacén sin desc
     assert.match(automatico, /data-action="useManualCounts"/);
     assert.match(automatico, /readonly title="Calculado automáticamente"/);
     assert.match(automatico, /No hay familias en el recuento/);
-    assert.doesNotMatch(automatico, /Atajos de teclado|data-month-adjust|monthly-recalculation/);
+    assert.doesNotMatch(automatico, /Atajos de teclado|data-month-adjust|Recalcular cifras/);
     const conTamanos = { ...crearMensual('2026-10', 'Entidad'), tamanos: [0, 0, 2, 0, 0, 1, 0, 0, 0, 0] };
     const autoFiltrado = paginaMensual({ ...conTamanos, recuentoDesdeAltas: true }, {});
     assert.match(autoFiltrado, /data-month-count="tamanos:2"/);

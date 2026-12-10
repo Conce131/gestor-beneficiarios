@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { entradasObservaciones, agregarObservacion, editarObservacion, quitarObservacion, textoObservaciones } from '../src/observaciones-familia.mjs';
+import { entradasObservaciones, agregarObservacion, editarObservacion, quitarObservacion, textoObservaciones, contactoTelefono } from '../src/observaciones-familia.mjs';
 import { HistorialCeldas } from '../src/historial-celdas.mjs';
+import { incorporarImportacion } from '../src/actividad.mjs';
+import { eliminarMiembro } from '../src/edicion-listado.mjs';
 
 const familia = () => ({ id: 'f1', numero: 1, personas: [{ id: 'p1', titular: true, nombre: 'Ana' }] });
 
@@ -109,4 +111,51 @@ test('las etiquetas opcionales se guardan, se imprimen y se pueden deshacer', ()
   assert.deepEqual(op.familias[0], antes);
   h.confirmar(op);
   assert.deepEqual(h.preparar(op.familias, '2026-11', true).familias[0], despues);
+});
+
+test('solo el teléfono admite un miembro de su familia o un contacto escrito', () => {
+  let ficha = agregarObservacion(familia(), 'telefono', 't1');
+  ficha = editarObservacion(ficha, 't1', 'valor', '600123456');
+  ficha = editarObservacion(ficha, 't1', 'etiqueta', 'WhatsApp');
+  assert.throws(() => editarObservacion(ficha, 't1', 'contacto', 'persona:otra-familia'), /miembro de esta familia/);
+  ficha = editarObservacion(ficha, 't1', 'contacto', 'persona:p1');
+  assert.deepEqual(ficha.observaciones[0].contacto, { personaId: 'p1', nombre: 'Ana' });
+  ficha.personas[0].nombre = 'Ana María';
+  assert.equal(textoObservaciones(ficha), 'N.º de teléfono (Ana María · WhatsApp): 600123456');
+  assert.throws(() => editarObservacion(ficha, 't1', 'nombreContacto', 'Otro nombre'), /no se puede editar/);
+  const conMiembro = ficha;
+  ficha = editarObservacion(ficha, 't1', 'contacto', 'otro');
+  ficha = editarObservacion(ficha, 't1', 'nombreContacto', '  Carmen, vecina  ');
+  assert.deepEqual(ficha.observaciones[0].contacto, { nombre: 'Carmen, vecina' });
+  const h = new HistorialCeldas();
+  h.registrar(conMiembro, ficha, { mes: '2026-11', campo: 'observaciones' });
+  assert.deepEqual(h.preparar([ficha], '2026-11').familias[0], conMiembro);
+  ficha = editarObservacion(ficha, 't1', 'contacto', '');
+  assert.equal(ficha.observaciones[0].contacto, undefined);
+  for (const tipo of ['observacion', 'fecha']) {
+    const conNota = agregarObservacion(ficha, tipo, 'n1');
+    assert.throws(() => editarObservacion(conNota, 'n1', 'contacto', 'persona:p1'), /no se puede editar/);
+  }
+});
+
+test('la importación conserva el vínculo solo con una coincidencia de identidad única', () => {
+  const titular = { id: 'p1', titular: true, nombre: 'Ana', documento: 'DOC-TITULAR' };
+  const miembro = { id: 'p2', nombre: 'Mario', apellidos: 'Pérez', nacimiento: '2000-12-01' };
+  let ficha = agregarObservacion({ ...familia(), personas: [titular, miembro] }, 'telefono', 't1');
+  ficha = editarObservacion(ficha, 't1', 'contacto', 'persona:p2');
+  const titularImportada = { ...titular, id: 'n1' };
+  const miembroImportado = { ...miembro, id: 'n2' };
+  const importar = personas => incorporarImportacion([ficha], [{ numero: 1, id: 'importada', personas }], '2026-11')[0];
+  const reconocida = importar([titularImportada, miembroImportado]);
+  assert.equal(reconocida.personas[1].id, miembro.id);
+  assert.deepEqual(contactoTelefono(reconocida, reconocida.observaciones[0]), { nombre: 'Mario Pérez', pendiente: false });
+
+  const ambigua = importar([titularImportada, miembroImportado, { ...miembroImportado, id: 'n3' }]);
+  assert.deepEqual(ambigua.personas.slice(1).map(p => p.id), ['n2', 'n3']);
+  assert.deepEqual(contactoTelefono(ambigua, ambigua.observaciones[0]), { nombre: 'Mario Pérez', pendiente: true });
+
+  ficha.personas[1].nombre = 'Mario José';
+  const sinMiembro = eliminarMiembro(ficha, 'p2');
+  assert.deepEqual(contactoTelefono(sinMiembro, sinMiembro.observaciones[0]), { nombre: 'Mario José Pérez', pendiente: true });
+  assert.match(textoObservaciones(sinMiembro), /Mario José Pérez · Revisar contacto/);
 });

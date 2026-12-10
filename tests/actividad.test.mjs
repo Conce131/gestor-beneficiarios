@@ -1,10 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { iniciarSeguimiento, cambiarAlta, familiaEnMes, guardarVersiones, visibleEnTrimestre, activarAltas, actualizarAltas, familiasRecuentoTrimestral, resumenTrimestral, incorporarImportacion, validarSeguimiento, altasNoIncluidas } from '../src/actividad.mjs';
+import { iniciarSeguimiento, cambiarAlta, familiaEnMes, guardarVersiones, visibleEnTrimestre, activarAltas, actualizarAltas, familiasRecuentoTrimestral, resumenTrimestral, incorporarImportacion, validarSeguimiento, altasNoIncluidas, movimientosFamiliasPorMes } from '../src/actividad.mjs';
 import { tareasListado } from '../src/tareas-listado.mjs';
 import { crearMensual, validarMensual, erroresExportacionMensual, resumenMensual } from '../src/mensual.mjs';
 const familia = (numero = 12) => ({ id: `f-${numero}`, numero, personas: [{ id: `p-${numero}`, titular: true, nombre: 'Ana', apellidos: 'Prueba', documento: `DOC-${numero}`, nacimiento: '1980-01-01', derivacion: '2026-01-01', vigencia: '2027-01-01' }] });
 const mensual = mes => crearMensual(mes, 'Entidad');
+
+test('los movimientos mensuales cuentan altas iniciales, reactivaciones y cambios efectivos de estado', () => {
+  const anterior = iniciarSeguimiento(familia(1), '2026-09');
+  const baja = cambiarAlta(anterior, '2026-10', false);
+  const reactivada = cambiarAlta(cambiarAlta(baja, '2026-11', false), '2026-12', true);
+  const bajaAlCrear = cambiarAlta(iniciarSeguimiento(familia(2), '2026-11'), '2026-11', false);
+  const migrada = iniciarSeguimiento(familia(3), '2026-11', 'migracion');
+  const importada = iniciarSeguimiento(familia(4), '2026-12', 'importacion');
+  const importadaDeBaja = cambiarAlta(iniciarSeguimiento(familia(5), '2026-12', 'importacion'), '2026-12', false);
+  const borrador = iniciarSeguimiento({ ...familia(6), personas: [{ titular: true }] }, '2026-12');
+  const familias = [reactivada, bajaAlCrear, migrada, importada, importadaDeBaja, borrador, familia(7)];
+  const original = structuredClone(familias);
+  assert.deepEqual(movimientosFamiliasPorMes(familias), new Map([
+    ['2026-09', { altas: 1, bajas: 0 }],
+    ['2026-10', { altas: 0, bajas: 1 }],
+    ['2026-11', { altas: 1, bajas: 1 }],
+    ['2026-12', { altas: 2, bajas: 1 }],
+  ]));
+  assert.deepEqual(familias, original);
+});
 
 test('la baja de agosto sale del mensual de agosto, permanece en su trimestre y se archiva en octubre', () => {
   const original = iniciarSeguimiento(familia(), '2026-07');
